@@ -1,0 +1,17 @@
+# 依赖与构建产物
+node_modules/
+lr-world/node_modules/
+dist/
+lr-world/dist/
+
+# 临时实机测试截图与日志
+.qa_shots/
+lr-world/.qa_shots/
+*.log
+npm-debug.log*
+
+# 系统与编辑器缓存
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

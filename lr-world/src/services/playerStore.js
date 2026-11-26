@@ -1,0 +1,137 @@
+// ============================================================================
+// 玩家历史档案、唯一专属数字编号与收集背包适配层（PlayerStore）
+// 设计原则：渲染与交互代码只依赖此统一接口；底层支持 LocalAdapter（离线/静态托管立即可用）
+// 与 CloudAdapter（未来确定服务器后无缝切换至 Supabase / CloudBase / Node+SQLite）。
+// ============================================================================
+
+const PROFILE_KEY = 'lyu_player_profile_v1';
+
+class LocalPlayerAdapter {
+  async loadProfile() {
+    try {
+      const raw = localStorage.getItem(PROFILE_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (_) {}
+    return null;
+  }
+
+  async saveProfile(profile) {
+    try {
+      localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+    } catch (_) {}
+    return profile;
+  }
+
+  async claimSerialNumber() {
+    // 本地阶段生成带校验感的 6 位纪念编号（上线后由后端原子自增序列 INCR 下发真实全球唯一号）
+    const base = 1000 + Math.floor(Math.random() * 8999);
+    return `NO.00${base}`;
+  }
+}
+
+class CloudPlayerAdapter {
+  constructor(endpoint) {
+    this.endpoint = endpoint;
+  }
+  async loadProfile(uid) {
+    const r = await fetch(`${this.endpoint}/profile?uid=${encodeURIComponent(uid)}`);
+    return r.ok ? r.json() : null;
+  }
+  async saveProfile(profile) {
+    const r = await fetch(`${this.endpoint}/profile`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(profile),
+    });
+    return r.ok ? r.json() : profile;
+  }
+  async claimSerialNumber(uid) {
+    const r = await fetch(`${this.endpoint}/claim-serial`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ uid }),
+    });
+    const data = await r.json();
+    return data.serialNo;
+  }
+}
+
+export class PlayerStore {
+  constructor({ apiEndpoint = null } = {}) {
+    this.adapter = apiEndpoint ? new CloudPlayerAdapter(apiEndpoint) : new LocalPlayerAdapter();
+    this.profile = null;
+    this.listeners = new Set();
+  }
+
+  async init() {
+    let p = await this.adapter.loadProfile();
+    if (!p) {
+      p = {
+        uid: crypto.randomUUID ? crypto.randomUUID() : 'u_' + Date.now().toString(36),
+        serialNo: null,          // 玩家领取专属纪念卡/编号后写入，如 "NO.008924"
+        createdAt: new Date().toISOString(),
+        visitedStages: [],       // 已唤醒探索过的场景 ID
+        inventory: [],           // 收集到的物品背包 [{ id, name, icon, acquiredAt, meta }]
+        stats: { goalsScored: 0, stepsWalked: 0 },
+      };
+      await this.adapter.saveProfile(p);
+    }
+    this.profile = p;
+    return p;
+  }
+
+  onChange(fn) {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+
+  emit() {
+    this.listeners.forEach(fn => fn(this.profile));
+  }
+
+  // 领取玩家专属唯一数字编号（幂等：领过则直接返回已有编号）
+  async ensureSerialNumber() {
+    if (!this.profile) await this.init();
+    if (!this.profile.serialNo) {
+      this.profile.serialNo = await this.adapter.claimSerialNumber(this.profile.uid);
+      await this.adapter.saveProfile(this.profile);
+      this.emit();
+    }
+    return this.profile.serialNo;
+  }
+
+  // 收集物品进入背包（防重复收集可配置 unique）
+  async collectItem(item, { unique = true } = {}) {
+    if (!this.profile) await this.init();
+    if (unique && this.profile.inventory.some(x => x.id === item.id)) {
+      return false;
+    }
+    this.profile.inventory.push({
+      id: item.id,
+      name: item.name,
+      category: item.category || 'souvenir',
+      acquiredAt: new Date().toISOString(),
+      meta: item.meta || {},
+    });
+    await this.adapter.saveProfile(this.profile);
+    this.emit();
+    return true;
+  }
+
+  async markStageVisited(stageId) {
+    if (!this.profile) await this.init();
+    if (!this.profile.visitedStages.includes(stageId)) {
+      this.profile.visitedStages.push(stageId);
+      await this.adapter.saveProfile(this.profile);
+      this.emit();
+    }
+  }
+
+  async incrementStat(key, delta = 1) {
+    if (!this.profile) await this.init();
+    this.profile.stats[key] = (this.profile.stats[key] || 0) + delta;
+    await this.adapter.saveProfile(this.profile);
+  }
+}
+
+export const playerStore = new PlayerStore();

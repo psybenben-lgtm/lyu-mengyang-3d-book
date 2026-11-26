@@ -1,0 +1,1588 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>足球更衣室 · 0到1搭建动效工作台</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #EAE4DA;
+    --panel: rgba(255, 253, 249, 0.94);
+    --border: rgba(120, 102, 82, 0.14);
+    --ink: #3B342D;
+    --muted: #7C7267;
+    --accent: #5F82C2;
+    --accent-soft: rgba(95, 130, 194, 0.13);
+    --warm: #E2854B;
+  }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Inter", sans-serif;
+    user-select: none; -webkit-user-select: none;
+  }
+  .layout {
+    display: flex; width: 100%; height: 100%;
+  }
+  #stage {
+    position: relative; flex: 1; min-width: 0; height: 100%;
+    background: radial-gradient(circle at 48% 44%, #F2EDE4 0%, #E4DDD1 100%);
+    overflow: hidden;
+  }
+  canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+  canvas:active { cursor: grabbing; }
+
+  /* Top Floating Bar */
+  .hud-top {
+    position: absolute; top: 14px; left: 16px; right: 16px; z-index: 10;
+    display: flex; align-items: center; justify-content: space-between;
+    pointer-events: none;
+  }
+  .hud-top-left, .hud-top-right { display: flex; align-items: center; gap: 8px; pointer-events: auto; }
+  .pill {
+    background: var(--panel);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    color: var(--ink); font-size: 12px; font-weight: 600;
+    padding: 7px 13px; border-radius: 999px;
+    box-shadow: 0 3px 14px rgba(74, 58, 40, 0.08);
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .pill-btn {
+    cursor: pointer; border: 1px solid var(--border);
+    transition: background 0.16s ease, transform 0.12s ease, color 0.16s ease;
+  }
+  .pill-btn:hover { background: #FFFFFF; }
+  .pill-btn:active { transform: scale(0.96); }
+  .pill-btn.active { background: var(--accent); color: #FFFFFF; border-color: var(--accent); }
+  .pill-btn.recording { background: #CC463B; color: #FFFFFF; border-color: #CC463B; }
+
+  .toast {
+    position: absolute; top: 56px; left: 50%; transform: translate(-50%, -6px);
+    z-index: 15;
+    background: rgba(59, 52, 45, 0.90); color: #FFFDF8;
+    font-size: 12px; font-weight: 500;
+    padding: 6px 14px; border-radius: 999px;
+    opacity: 0; transition: opacity 0.2s ease, transform 0.2s ease;
+    pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* Bottom Timeline Scrubber */
+  .timeline-bar {
+    position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
+    z-index: 10; width: min(640px, calc(100% - 32px));
+    background: var(--panel);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border: 1px solid var(--border);
+    border-radius: 16px; padding: 10px 14px;
+    box-shadow: 0 8px 28px rgba(74, 58, 40, 0.11);
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .tl-controls {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  }
+  .tl-btn {
+    border: none; background: transparent; color: var(--ink);
+    font-size: 12px; font-weight: 600; padding: 6px 11px; border-radius: 8px;
+    cursor: pointer; transition: background 0.15s ease, transform 0.1s ease;
+  }
+  .tl-btn:hover { background: var(--accent-soft); }
+  .tl-btn:active { transform: scale(0.95); }
+  .tl-btn.primary { background: var(--accent); color: #FFFFFF; }
+  .tl-btn.primary:hover { background: #5072B2; }
+  .tl-time {
+    margin-left: auto; font-size: 12px; font-variant-numeric: tabular-nums;
+    color: var(--muted); font-weight: 600;
+  }
+  .scrubber-wrap { display: flex; align-items: center; gap: 10px; }
+  input[type="range"] {
+    -webkit-appearance: none; appearance: none;
+    width: 100%; height: 5px; border-radius: 999px;
+    background: rgba(120, 102, 82, 0.18); outline: none; cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 14px; height: 14px; border-radius: 50%;
+    background: var(--accent); border: 2px solid #FFFFFF;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.22);
+  }
+
+  /* Right Workbench Drawer */
+  #drawer {
+    width: 328px; height: 100%; flex-shrink: 0;
+    background: #FAF7F2;
+    border-left: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    transition: width 0.22s ease, opacity 0.2s ease;
+    overflow: hidden;
+  }
+  #drawer.collapsed { width: 0; border-left: none; opacity: 0; pointer-events: none; }
+
+  .drawer-tabs {
+    display: flex; padding: 12px 12px 0; gap: 6px;
+    border-bottom: 1px solid var(--border);
+    background: #FFFDF9;
+  }
+  .tab-btn {
+    flex: 1; border: none; background: transparent;
+    padding: 9px 6px; font-size: 12px; font-weight: 600; color: var(--muted);
+    cursor: pointer; border-bottom: 2px solid transparent;
+    transition: color 0.15s ease, border-color 0.15s ease;
+  }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  .tab-pane { display: none; flex: 1; overflow-y: auto; padding: 12px; }
+  .tab-pane.active { display: flex; flex-direction: column; gap: 10px; }
+
+  .section-box {
+    background: #FFFFFF; border: 1px solid var(--border);
+    border-radius: 12px; padding: 10px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .section-title {
+    font-size: 11px; font-weight: 700; color: var(--muted);
+    letter-spacing: 0.03em; display: flex; justify-content: space-between; align-items: center;
+  }
+  .chip-row { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip {
+    flex: 1; min-width: 68px; border: 1px solid var(--border);
+    background: #FAF7F2; color: var(--ink);
+    font-size: 11px; font-weight: 600; padding: 6px 8px; border-radius: 8px;
+    cursor: pointer; text-align: center;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+  .chip:hover { background: var(--accent-soft); border-color: rgba(95,130,194,0.35); }
+  .chip.active { background: var(--accent); color: #FFFFFF; border-color: var(--accent); }
+
+  .slider-row {
+    display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted);
+  }
+  .slider-row span.val {
+    min-width: 36px; text-align: right; color: var(--ink); font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Group Card */
+  .group-list { display: flex; flex-direction: column; gap: 7px; }
+  .group-card {
+    background: #FFFFFF; border: 1px solid var(--border);
+    border-radius: 10px; padding: 8px 9px;
+    display: flex; flex-direction: column; gap: 6px;
+    transition: border-color 0.15s ease;
+  }
+  .group-card:hover { border-color: rgba(95, 130, 194, 0.45); }
+  .group-card.dimmed { opacity: 0.52; }
+  .gc-head {
+    display: flex; align-items: center; gap: 7px;
+  }
+  .gc-head input[type="checkbox"] { accent-color: var(--accent); cursor: pointer; }
+  .gc-name { font-size: 12px; font-weight: 600; flex: 1; color: var(--ink); }
+  .gc-solo {
+    border: none; background: var(--accent-soft); color: var(--accent);
+    font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 6px;
+    cursor: pointer;
+  }
+  .gc-solo:hover { background: var(--accent); color: #FFFFFF; }
+  .gc-controls {
+    display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 6px; align-items: center;
+  }
+  .gc-field { display: flex; flex-direction: column; gap: 2px; }
+  .gc-field label { font-size: 10px; color: var(--muted); }
+  .gc-field select, .gc-field input[type="number"] {
+    width: 100%; border: 1px solid var(--border); border-radius: 6px;
+    background: #FAF7F2; color: var(--ink);
+    font-size: 11px; padding: 4px 5px; outline: none;
+  }
+  .gc-field select:focus, .gc-field input[type="number"]:focus { border-color: var(--accent); background: #FFFFFF; }
+
+  .toggle-row {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 12px; color: var(--ink); font-weight: 500;
+  }
+  .toggle-row input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+
+  @media (max-width: 820px) {
+    .layout { flex-direction: column; }
+    #drawer { width: 100%; height: 42%; border-left: none; border-top: 1px solid var(--border); }
+    #drawer.collapsed { width: 100%; height: 0; border-top: none; }
+    .timeline-bar { bottom: 10px; padding: 8px 10px; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+  <div id="stage">
+    <div class="hud-top">
+      <div class="hud-top-left">
+        <div class="pill">足球更衣室 · 搭建工作台</div>
+      </div>
+      <div class="hud-top-right">
+        <button class="pill pill-btn active" id="btn-sound" type="button">音效 开</button>
+        <button class="pill pill-btn" id="btn-record" type="button">录制动画</button>
+        <button class="pill pill-btn" id="btn-toggle-drawer" type="button">收起面板</button>
+      </div>
+    </div>
+
+    <div class="toast" id="toast">已更新</div>
+
+    <div class="timeline-bar">
+      <div class="tl-controls">
+        <button class="tl-btn primary" id="btn-play" type="button">播放 0→1</button>
+        <button class="tl-btn" id="btn-reset0" type="button">清空到 0</button>
+        <button class="tl-btn" id="btn-show1" type="button">全部显示</button>
+        <span class="tl-time" id="tl-time">0.00s / 4.80s</span>
+      </div>
+      <div class="scrubber-wrap">
+        <input type="range" id="scrubber" min="0" max="4.8" step="0.01" value="4.8" />
+      </div>
+    </div>
+  </div>
+
+  <aside id="drawer">
+    <div class="drawer-tabs">
+      <button class="tab-btn active" id="tab-groups" type="button">分组动效 (15)</button>
+      <button class="tab-btn" id="tab-camera" type="button">机位与光影</button>
+    </div>
+
+    <!-- Tab 1: Per-group timing & animation -->
+    <div class="tab-pane active" id="pane-groups">
+      <div class="section-box">
+        <div class="section-title">
+          <span>节奏预设</span>
+          <span id="speed-label">倍速 1.0x</span>
+        </div>
+        <div class="chip-row">
+          <button class="chip active" id="preset-seq" type="button">依次搭建</button>
+          <button class="chip" id="preset-fast" type="button">紧凑快剪</button>
+          <button class="chip" id="preset-rain" type="button">全员叮当</button>
+        </div>
+        <div class="slider-row">
+          <span>倍速</span>
+          <input type="range" id="speed-slider" min="0.5" max="2.0" step="0.1" value="1.0" />
+          <span class="val" id="speed-val">1.0x</span>
+        </div>
+      </div>
+
+      <div class="group-list" id="group-list"></div>
+    </div>
+
+    <!-- Tab 2: Camera, Lighting & Config Export -->
+    <div class="tab-pane" id="pane-camera">
+      <div class="section-box">
+        <div class="section-title"><span>机位预设</span></div>
+        <div class="chip-row">
+          <button class="chip active" id="cam-iso" type="button">等轴测</button>
+          <button class="chip" id="cam-locker" type="button">球衣柜</button>
+          <button class="chip" id="cam-low" type="button">低角仰拍</button>
+          <button class="chip" id="cam-top" type="button">俯视</button>
+        </div>
+        <div class="chip-row">
+          <button class="chip" id="cam-lock" type="button">锁定当前机位</button>
+          <button class="chip" id="cam-reset" type="button">还原默认</button>
+        </div>
+        <label class="toggle-row">
+          <span>播放时缓慢环绕运镜</span>
+          <input type="checkbox" id="chk-orbit" />
+        </label>
+      </div>
+
+      <div class="section-box">
+        <div class="section-title"><span>光影与亮度</span></div>
+        <div class="chip-row">
+          <button class="chip active" id="light-warm" type="button">柔和暖阳</button>
+          <button class="chip" id="light-soft" type="button">清透阴天</button>
+          <button class="chip" id="light-night" type="button">夜训暖灯</button>
+        </div>
+        <div class="slider-row">
+          <span>画面亮度</span>
+          <input type="range" id="exp-slider" min="0.60" max="1.15" step="0.02" value="0.86" />
+          <span class="val" id="exp-val">0.86</span>
+        </div>
+      </div>
+
+      <div class="section-box">
+        <div class="section-title"><span>参数存档</span></div>
+        <div class="chip-row">
+          <button class="chip" id="btn-export-cfg" type="button">导出配置 JSON</button>
+          <button class="chip" id="btn-import-cfg" type="button">导入配置</button>
+        </div>
+        <input type="file" id="file-import" accept=".json" style="display:none" />
+      </div>
+    </div>
+  </aside>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function() {
+  const stage = document.getElementById('stage');
+  const toastEl = document.getElementById('toast');
+  let toastTimer = null;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1800);
+  }
+
+  // -------------------------------------------------------------------------
+  // Cute Synthesized Web Audio SFX (Pop / Clatter Ding-Dong / Slide)
+  // -------------------------------------------------------------------------
+  let audioCtx = null;
+  let soundEnabled = true;
+  function ensureAudio() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  }
+  function playCuteSfx(effect, pitchOffset = 0) {
+    if (!soundEnabled) return;
+    try {
+      ensureAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      if (effect === 'clatter') {
+        // Cute wooden double tap "叮当"
+        [0, 0.11].forEach((dt, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'triangle';
+          const baseF = (idx === 0 ? 520 : 690) + pitchOffset * 28;
+          osc.frequency.setValueAtTime(baseF, now + dt);
+          osc.frequency.exponentialRampToValueAtTime(baseF * 0.65, now + dt + 0.08);
+          gain.gain.setValueAtTime(0.001, now + dt);
+          gain.gain.linearRampToValueAtTime(idx === 0 ? 0.11 : 0.07, now + dt + 0.01);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dt + 0.09);
+          osc.connect(gain); gain.connect(audioCtx.destination);
+          osc.start(now + dt); osc.stop(now + dt + 0.1);
+        });
+      } else if (effect === 'pop') {
+        // Soft bubble pop
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        const f0 = 320 + pitchOffset * 24;
+        osc.frequency.setValueAtTime(f0, now);
+        osc.frequency.exponentialRampToValueAtTime(f0 * 2.1, now + 0.09);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.10, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(now); osc.stop(now + 0.12);
+      } else {
+        // Soft marimba chime
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        const f0 = 440 + pitchOffset * 32;
+        osc.frequency.setValueAtTime(f0, now);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.08, now + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(now); osc.stop(now + 0.15);
+      }
+    } catch (e) {}
+  }
+
+  // -------------------------------------------------------------------------
+  // Three.js Renderer, Scene & Cozy Balanced Lighting (Fixed over-exposure!)
+  // -------------------------------------------------------------------------
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(stage.clientWidth, stage.clientHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.86;
+  stage.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(26, stage.clientWidth / stage.clientHeight, 0.5, 100);
+
+  const target = new THREE.Vector3(0.0, 0.95, 0.0);
+  const camState = {
+    theta: -Math.PI * 0.25, phi: 0.98, radius: 17.5,
+    tTheta: -Math.PI * 0.25, tPhi: 0.98, tRadius: 17.5,
+    tTarget: new THREE.Vector3(0.0, 0.95, 0.0)
+  };
+  let lockedCam = null;
+
+  function updateCameraImmediate() {
+    const sinP = Math.sin(camState.phi);
+    camera.position.set(
+      target.x + camState.radius * sinP * Math.sin(camState.theta),
+      target.y + camState.radius * Math.cos(camState.phi),
+      target.z + camState.radius * sinP * Math.cos(camState.theta)
+    );
+    camera.lookAt(target);
+  }
+  updateCameraImmediate();
+
+  // Balanced Cozy Studio Lighting (No washed-out highlights)
+  const hemiLight = new THREE.HemisphereLight(0xFFF6E6, 0xC8A682, 0.58);
+  scene.add(hemiLight);
+
+  const sunLight = new THREE.DirectionalLight(0xFFE3B3, 0.68);
+  sunLight.position.set(9.5, 12.5, 6.5);
+  sunLight.castShadow = true;
+  sunLight.shadow.mapSize.set(2048, 2048);
+  sunLight.shadow.camera.near = 2;
+  sunLight.shadow.camera.far = 32;
+  const sd = 6.2;
+  sunLight.shadow.camera.left = -sd; sunLight.shadow.camera.right = sd;
+  sunLight.shadow.camera.top = sd; sunLight.shadow.camera.bottom = -sd;
+  sunLight.shadow.bias = -0.0005;
+  sunLight.shadow.normalBias = 0.02;
+  scene.add(sunLight);
+
+  const fillLight = new THREE.DirectionalLight(0xFFDDC0, 0.18);
+  fillLight.position.set(-8, 6, 8);
+  scene.add(fillLight);
+
+  const lampLight = new THREE.PointLight(0xFFC56B, 0.22, 7.5, 1.6);
+  lampLight.position.set(-2.2, 1.72, -1.4);
+  scene.add(lampLight);
+
+  // Subtle warm parchment isometric paper grid backdrop
+  function makeGridTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#EAE4DA';
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.strokeStyle = 'rgba(138, 124, 108, 0.18)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(0, 0, 256, 256);
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(32, 32);
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+  const backdropPlane = new THREE.Mesh(
+    new THREE.PlaneGeometry(50, 50),
+    new THREE.MeshBasicMaterial({ map: makeGridTexture() })
+  );
+  backdropPlane.rotation.x = -Math.PI / 2;
+  backdropPlane.position.y = -0.25;
+  scene.add(backdropPlane);
+
+  const shadowFloor = new THREE.Mesh(
+    new THREE.PlaneGeometry(16, 16),
+    new THREE.ShadowMaterial({ opacity: 0.16, color: 0x584432 })
+  );
+  shadowFloor.rotation.x = -Math.PI / 2;
+  shadowFloor.position.y = -0.24;
+  shadowFloor.receiveShadow = true;
+  scene.add(shadowFloor);
+
+  // -------------------------------------------------------------------------
+  // Procedural Textures (Richer warm tones)
+  // -------------------------------------------------------------------------
+  function makeWoodTexture() {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 512;
+    const ctx = c.getContext('2d');
+    const planks = 12, pw = 512 / planks;
+    const cols = ['#E8BA7A', '#E2B06E', '#ECC184', '#DDA966'];
+    for (let i = 0; i < planks; i++) {
+      ctx.fillStyle = cols[i % cols.length];
+      ctx.fillRect(i * pw, 0, pw + 1, 512);
+      ctx.fillStyle = 'rgba(148, 96, 48, 0.09)';
+      for (let g = 0; g < 8; g++) {
+        ctx.fillRect(i * pw + 4 + ((g * 19 + i * 7) % (pw - 8)), (g * 67 + i * 41) % 440, 2, 70);
+      }
+      ctx.strokeStyle = '#C49258';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(i * pw, 0); ctx.lineTo(i * pw, 512); ctx.stroke();
+      const jy = ((i * 173 + 90) % 420) + 45;
+      ctx.beginPath(); ctx.moveTo(i * pw, jy); ctx.lineTo((i + 1) * pw, jy); ctx.stroke();
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.encoding = THREE.sRGBEncoding;
+    t.anisotropy = 4;
+    return t;
+  }
+
+  function makeTurfTexture() {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 384;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#92C79A';
+    ctx.fillRect(0, 0, 512, 384);
+    for (let i = 0; i < 8; i++) {
+      if (i % 2 === 0) {
+        ctx.fillStyle = '#86BE8F';
+        ctx.fillRect(i * 64, 0, 64, 384);
+      }
+    }
+    ctx.strokeStyle = '#E8F5EA';
+    ctx.lineWidth = 6;
+    const m = 26;
+    ctx.strokeRect(m, m, 512 - m * 2, 384 - m * 2);
+    ctx.beginPath(); ctx.moveTo(256, m); ctx.lineTo(256, 384 - m); ctx.stroke();
+    ctx.beginPath(); ctx.arc(256, 192, 60, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#E8F5EA';
+    ctx.beginPath(); ctx.arc(256, 192, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeRect(m, 118, 64, 148);
+    ctx.strokeRect(512 - m - 64, 118, 64, 148);
+    const t = new THREE.CanvasTexture(c);
+    t.encoding = THREE.sRGBEncoding;
+    return t;
+  }
+
+  function makeTacticsTexture() {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 320;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#F2F7F0'; ctx.fillRect(0, 0, 512, 320);
+    ctx.fillStyle = '#7BB688'; ctx.fillRect(20, 20, 472, 280);
+    ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 4;
+    ctx.strokeRect(20, 20, 472, 280);
+    ctx.beginPath(); ctx.moveTo(256, 20); ctx.lineTo(256, 300); ctx.stroke();
+    ctx.beginPath(); ctx.arc(256, 160, 42, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = '#FFE25C'; ctx.lineWidth = 5;
+    [[275,130,348,108], [275,200,350,218], [185,95,260,125]].forEach(([x1,y1,x2,y2]) => {
+      ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+    });
+    const drawDot = (x, y, col) => {
+      ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, 13, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 3; ctx.stroke();
+    };
+    [[110,160],[185,95],[185,225],[275,130],[275,200],[355,160]].forEach(p => drawDot(p[0], p[1], '#557DC4'));
+    [[410,160],[330,90],[330,230]].forEach(p => drawDot(p[0], p[1], '#D95A4E'));
+    const t = new THREE.CanvasTexture(c);
+    t.encoding = THREE.sRGBEncoding;
+    return t;
+  }
+
+  function makeClockTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#FBF6EA'; ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      ctx.strokeStyle = '#6E665C';
+      ctx.lineWidth = i % 3 === 0 ? 5 : 3;
+      ctx.beginPath();
+      ctx.moveTo(128 + Math.cos(a) * 90, 128 + Math.sin(a) * 90);
+      ctx.lineTo(128 + Math.cos(a) * 106, 128 + Math.sin(a) * 106);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = '#3B3632'; ctx.lineCap = 'round'; ctx.lineWidth = 9;
+    ctx.beginPath(); ctx.moveTo(128, 128); ctx.lineTo(128, 60); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(128, 128); ctx.lineTo(176, 140); ctx.stroke();
+    ctx.fillStyle = '#E0AE38';
+    ctx.beginPath(); ctx.arc(128, 128, 9, 0, Math.PI * 2); ctx.fill();
+    const t = new THREE.CanvasTexture(c);
+    t.encoding = THREE.sRGBEncoding;
+    return t;
+  }
+
+  function makePennantTexture(accent) {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#F9F1DF'; ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = accent;
+    ctx.beginPath(); ctx.moveTo(68, 48); ctx.lineTo(188, 48); ctx.lineTo(188, 152); ctx.lineTo(128, 212); ctx.lineTo(68, 152); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#FBF0CC';
+    ctx.beginPath(); ctx.moveTo(84, 64); ctx.lineTo(172, 64); ctx.lineTo(172, 146); ctx.lineTo(128, 190); ctx.lineTo(84, 146); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#F2BC46';
+    ctx.beginPath(); ctx.arc(128, 120, 24, 0, Math.PI * 2); ctx.fill();
+    const t = new THREE.CanvasTexture(c);
+    t.encoding = THREE.sRGBEncoding;
+    return t;
+  }
+
+  function makeFaceTexture() {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#F2BC46'; ctx.fillRect(0, 0, 512, 256);
+    const cx = 256, cy = 128;
+    ctx.fillStyle = '#EE907A';
+    ctx.beginPath(); ctx.ellipse(cx - 56, cy + 20, 18, 12, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(cx + 56, cy + 20, 18, 12, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#3A2C22';
+    ctx.fillRect(cx - 46, cy - 26, 30, 8);
+    ctx.fillRect(cx + 16, cy - 26, 30, 8);
+    ctx.beginPath(); ctx.arc(cx - 31, cy - 4, 8.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx + 31, cy - 4, 8.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath(); ctx.arc(cx - 34, cy - 7, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx + 28, cy - 7, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#FDF8EE';
+    ctx.beginPath(); ctx.arc(cx - 10, cy + 16, 13, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx + 10, cy + 16, 13, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#362A22';
+    ctx.beginPath(); ctx.ellipse(cx, cy + 8, 8, 6, 0, 0, Math.PI * 2); ctx.fill();
+    const t = new THREE.CanvasTexture(c);
+    t.encoding = THREE.sRGBEncoding;
+    return t;
+  }
+
+  function makeBallTexture() {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#F5F2EA'; ctx.fillRect(0, 0, 512, 256);
+    ctx.fillStyle = '#40434C';
+    const pts = [[64,72],[192,72],[320,72],[448,72],[128,184],[256,184],[384,184],[0,184],[512,184],[256,18],[128,242]];
+    pts.forEach(([x, y]) => {
+      ctx.beginPath();
+      for (let k = 0; k < 5; k++) {
+        const a = (k * 72 - 90) * Math.PI / 180;
+        const px = x + 28 * Math.cos(a), py = y + 28 * Math.sin(a);
+        if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath(); ctx.fill();
+    });
+    const t = new THREE.CanvasTexture(c);
+    t.encoding = THREE.sRGBEncoding;
+    return t;
+  }
+
+  function makeJerseyTexture(numStr) {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#6083BE'; ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = 'rgba(255,252,244,0.22)';
+    for (let x = 20; x < 256; x += 48) ctx.fillRect(x, 0, 18, 256);
+    ctx.fillStyle = '#FDFBF4';
+    ctx.font = 'bold 92px -apple-system, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(numStr, 128, 134);
+    const t = new THREE.CanvasTexture(c);
+    t.encoding = THREE.sRGBEncoding;
+    return t;
+  }
+
+  // -------------------------------------------------------------------------
+  // Materials (Richer matte clay tones — never over-bright)
+  // -------------------------------------------------------------------------
+  const clay = (hex, rough = 0.82, metal = 0.0) =>
+    new THREE.MeshStandardMaterial({ color: hex, roughness: rough, metalness: metal });
+
+  const M = {
+    wallCream: clay(0xF6EBDC, 0.90),
+    wallYellow: clay(0xF6CF64, 0.88),
+    cutaway: clay(0xFAF6EE, 0.90),
+    woodFloor: new THREE.MeshStandardMaterial({ map: makeWoodTexture(), roughness: 0.80 }),
+    turf: new THREE.MeshStandardMaterial({ map: makeTurfTexture(), roughness: 0.92 }),
+    tactics: new THREE.MeshStandardMaterial({ map: makeTacticsTexture(), roughness: 0.68 }),
+    clockFace: new THREE.MeshStandardMaterial({ map: makeClockTexture(), roughness: 0.74 }),
+    pennant1: new THREE.MeshStandardMaterial({ map: makePennantTexture('#6083BE'), roughness: 0.82 }),
+    pennant2: new THREE.MeshStandardMaterial({ map: makePennantTexture('#CC584B'), roughness: 0.82 }),
+    face: new THREE.MeshStandardMaterial({ map: makeFaceTexture(), roughness: 0.76 }),
+    ball: new THREE.MeshStandardMaterial({ map: makeBallTexture(), roughness: 0.65 }),
+    jersey10: new THREE.MeshStandardMaterial({ map: makeJerseyTexture('10'), roughness: 0.78 }),
+    blue: clay(0x6083BE, 0.80),
+    blueDark: clay(0x4B6BA3, 0.82),
+    blueLight: clay(0x88A7D8, 0.80),
+    yellow: clay(0xF5C95A, 0.78),
+    curtain: clay(0xFAE896, 0.88),
+    woodHoney: clay(0xD49C62, 0.82),
+    woodDark: clay(0xAD7646, 0.84),
+    orangeShelf: clay(0xF5A45E, 0.80),
+    coralRed: clay(0xC23F35, 0.68),
+    charcoal: clay(0x6D6965, 0.82),
+    cream: clay(0xF8F3E8, 0.84),
+    gold: clay(0xE8B442, 0.36, 0.45),
+    leaf: clay(0x5CA64E, 0.74),
+    terracotta: clay(0xBE7749, 0.86),
+    mint: clay(0x7CCAB5, 0.76),
+    cone: clay(0xEC7A38, 0.74),
+    fur: clay(0xF2BC46, 0.82),
+    sky: new THREE.MeshBasicMaterial({ color: 0xF7EFDA }),
+    darkBoot: clay(0x434752, 0.74)
+  };
+
+  function roundedBoxGeo(w, h, d, r = 0.05) {
+    const rad = Math.min(r, w * 0.42, h * 0.42, d * 0.42);
+    const shape = new THREE.Shape();
+    const x = -w / 2 + rad, y = -h / 2 + rad;
+    const iw = w - rad * 2, ih = h - rad * 2;
+    shape.moveTo(x, y - rad);
+    shape.lineTo(x + iw, y - rad);
+    shape.quadraticCurveTo(x + iw + rad, y - rad, x + iw + rad, y);
+    shape.lineTo(x + iw + rad, y + ih);
+    shape.quadraticCurveTo(x + iw + rad, y + ih + rad, x + iw, y + ih + rad);
+    shape.lineTo(x, y + ih + rad);
+    shape.quadraticCurveTo(x - rad, y + ih + rad, x - rad, y + ih);
+    shape.lineTo(x - rad, y);
+    shape.quadraticCurveTo(x - rad, y - rad, x, y - rad);
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth: Math.max(0.01, d - rad * 2),
+      bevelEnabled: true, bevelThickness: rad, bevelSize: rad,
+      bevelSegments: 3, curveSegments: 4
+    });
+    geo.center();
+    return geo;
+  }
+
+  function addMesh(parent, geo, mat, pos = [0, 0, 0], rot = [0, 0, 0], scale = [1, 1, 1], shadow = true) {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(pos[0], pos[1], pos[2]);
+    m.rotation.set(rot[0], rot[1], rot[2]);
+    m.scale.set(scale[0], scale[1], scale[2]);
+    if (shadow) { m.castShadow = true; m.receiveShadow = true; }
+    parent.add(m);
+    return m;
+  }
+
+  const root = new THREE.Group();
+  scene.add(root);
+
+  // Interactive clickables
+  const clickables = [];
+  function markClickable(obj, action) {
+    obj.traverse(ch => { if (ch.isMesh) { ch.userData.action = action; clickables.push(ch); } });
+  }
+
+  // -------------------------------------------------------------------------
+  // Assembly Group Registry (15 Independent Groups!)
+  // -------------------------------------------------------------------------
+  const assemblyGroups = [];
+  function createAssemblyGroup(id, name, pivot, delay, duration, effect, slideDir) {
+    const g = new THREE.Group();
+    g.position.set(pivot[0], pivot[1], pivot[2]);
+    root.add(g);
+    const item = {
+      id, name, group: g,
+      basePos: new THREE.Vector3(pivot[0], pivot[1], pivot[2]),
+      slideDir: new THREE.Vector3(slideDir[0], slideDir[1], slideDir[2]),
+      delay, duration, effect, enabled: true,
+      sfxPlayed: false
+    };
+    assemblyGroups.push(item);
+    return g;
+  }
+
+  // 1. 地板底座
+  const gFloor = createAssemblyGroup('floor', '地板底座', [0, 0, 0], 0.00, 0.55, 'rise', [0, -1, 0]);
+  addMesh(gFloor, new THREE.BoxGeometry(6.28, 0.22, 6.28), M.cutaway, [0.14, -0.13, -0.14]);
+  addMesh(gFloor, new THREE.BoxGeometry(6.0, 0.04, 6.0), M.woodFloor, [0, -0.01, 0]);
+
+  // 2. 奶油左墙
+  const gWallL = createAssemblyGroup('wall_left', '奶油左墙', [0, 0, -3.08], 0.25, 0.50, 'rise', [0, 0, -1]);
+  addMesh(gWallL, new THREE.BoxGeometry(6.0, 3.6, 0.16), M.wallCream, [0, 1.8, 0]);
+  addMesh(gWallL, new THREE.BoxGeometry(6.28, 0.04, 0.18), M.cutaway, [0.14, 3.62, -0.01]);
+
+  // 3. 暖黄窗墙
+  const gWallR = createAssemblyGroup('wall_right', '暖黄窗墙', [3.08, 0, 0], 0.45, 0.55, 'rise', [1, 0, 0]);
+  addMesh(gWallR, new THREE.BoxGeometry(0.16, 1.15, 6.0), M.wallYellow, [0, 0.575, 0]);
+  addMesh(gWallR, new THREE.BoxGeometry(0.16, 0.85, 6.0), M.wallYellow, [0, 3.175, 0]);
+  addMesh(gWallR, new THREE.BoxGeometry(0.16, 1.60, 2.0), M.wallYellow, [0, 1.95, -2.0]);
+  addMesh(gWallR, new THREE.BoxGeometry(0.16, 1.60, 2.0), M.wallYellow, [0, 1.95, 2.0]);
+  addMesh(gWallR, new THREE.BoxGeometry(0.18, 0.04, 6.28), M.cutaway, [0.01, 3.62, -0.14]);
+  addMesh(gWallR, new THREE.BoxGeometry(0.04, 1.62, 2.02), M.sky, [0.10, 1.95, 0], [0,0,0], [1,1,1], false);
+  addMesh(gWallR, roundedBoxGeo(0.32, 0.09, 2.12, 0.03), M.woodHoney, [-0.06, 1.14, 0]);
+  addMesh(gWallR, new THREE.BoxGeometry(0.22, 0.08, 2.08), M.woodHoney, [-0.02, 2.75, 0]);
+  addMesh(gWallR, new THREE.BoxGeometry(0.22, 1.64, 0.08), M.woodHoney, [-0.02, 1.95, -1.0]);
+  addMesh(gWallR, new THREE.BoxGeometry(0.22, 1.64, 0.08), M.woodHoney, [-0.02, 1.95, 1.0]);
+  addMesh(gWallR, new THREE.BoxGeometry(0.10, 1.58, 0.06), M.cream, [0, 1.95, 0]);
+  addMesh(gWallR, new THREE.CylinderGeometry(0.028, 0.028, 2.55, 12), M.cream, [-0.18, 2.86, 0], [Math.PI / 2, 0, 0]);
+  for (const side of [-1, 1]) {
+    for (let p = 0; p < 4; p++) {
+      addMesh(gWallR, roundedBoxGeo(0.09, 1.72, 0.13, 0.03), M.curtain, [-0.20 + (p % 2) * 0.02, 1.96, side * (0.72 + p * 0.13)]);
+    }
+  }
+  addMesh(gWallR, new THREE.CylinderGeometry(0.11, 0.08, 0.14, 14), M.yellow, [-0.10, 1.25, -0.08]);
+  addMesh(gWallR, new THREE.SphereGeometry(0.095, 14, 12), M.leaf, [-0.10, 1.38, -0.08], [0,0,0], [1, 1.15, 1]);
+
+  // 4. 草坪地垫
+  const gTurf = createAssemblyGroup('turf', '草坪地垫', [-0.15, 0.02, 0.25], 0.75, 0.48, 'pop', [0, 0, 1]);
+  addMesh(gTurf, new THREE.BoxGeometry(3.2, 0.04, 2.3), M.turf, [0, 0, 0]);
+
+  // 5. 蓝色球衣柜
+  const gLockers = createAssemblyGroup('lockers', '蓝色球衣柜', [-0.33, 0, -2.55], 1.00, 0.65, 'clatter', [0, 0, -1]);
+  const lockerW = 0.88, lockerH = 1.92, lockerD = 0.72;
+  let lockerDoorHinge = null, lockerOpen = true, lockerAngle = -0.95;
+  for (let i = 0; i < 3; i++) {
+    const lx = (i - 1) * (lockerW + 0.04);
+    const lg = new THREE.Group(); lg.position.set(lx, 0, 0); gLockers.add(lg);
+    if (i === 1) {
+      addMesh(lg, roundedBoxGeo(lockerW, lockerH, 0.06, 0.02), M.blueDark, [0, lockerH / 2, -lockerD / 2 + 0.03]);
+      addMesh(lg, roundedBoxGeo(0.06, lockerH, lockerD, 0.02), M.blue, [-lockerW / 2 + 0.03, lockerH / 2, 0]);
+      addMesh(lg, roundedBoxGeo(0.06, lockerH, lockerD, 0.02), M.blue, [lockerW / 2 - 0.03, lockerH / 2, 0]);
+      addMesh(lg, roundedBoxGeo(lockerW, 0.08, lockerD, 0.03), M.blue, [0, lockerH - 0.04, 0]);
+      addMesh(lg, roundedBoxGeo(lockerW, 0.10, lockerD, 0.03), M.blue, [0, 0.05, 0]);
+      addMesh(lg, roundedBoxGeo(lockerW - 0.12, 0.05, lockerD - 0.12, 0.02), M.cream, [0, 1.48, 0]);
+      addMesh(lg, new THREE.CylinderGeometry(0.02, 0.02, lockerW - 0.14, 10), M.cream, [0, 1.38, 0], [0, 0, Math.PI / 2]);
+      addMesh(lg, new THREE.BoxGeometry(0.42, 0.56, 0.12), M.jersey10, [0, 1.02, -0.02]);
+      addMesh(lg, roundedBoxGeo(0.16, 0.18, 0.12, 0.04), M.cream, [-0.25, 1.18, -0.02], [0, 0, 0.35]);
+      addMesh(lg, roundedBoxGeo(0.16, 0.18, 0.12, 0.04), M.cream, [0.25, 1.18, -0.02], [0, 0, -0.35]);
+      addMesh(lg, roundedBoxGeo(0.45, 0.14, 0.36, 0.04), M.yellow, [0, 1.58, 0]);
+      lockerDoorHinge = new THREE.Group();
+      lockerDoorHinge.position.set(lockerW / 2 - 0.03, lockerH / 2, lockerD / 2);
+      lockerDoorHinge.rotation.y = lockerAngle;
+      lg.add(lockerDoorHinge);
+      addMesh(lockerDoorHinge, roundedBoxGeo(lockerW - 0.04, lockerH - 0.08, 0.06, 0.025), M.blueLight, [-(lockerW - 0.04) / 2, 0, 0]);
+      addMesh(lockerDoorHinge, roundedBoxGeo(0.05, 0.22, 0.07, 0.02), M.yellow, [-(lockerW - 0.18), 0, 0.04]);
+      markClickable(lockerDoorHinge, 'locker');
+    } else {
+      addMesh(lg, roundedBoxGeo(lockerW, lockerH, lockerD, 0.05), M.blue, [0, lockerH / 2, 0]);
+      addMesh(lg, roundedBoxGeo(lockerW - 0.12, lockerH - 0.16, 0.05, 0.025), M.blueLight, [0, lockerH / 2, lockerD / 2 + 0.01]);
+      for (let v = 0; v < 3; v++) {
+        addMesh(lg, roundedBoxGeo(0.46, 0.045, 0.04, 0.015), M.blueDark, [0, 1.58 - v * 0.10, lockerD / 2 + 0.03]);
+      }
+      addMesh(lg, roundedBoxGeo(0.24, 0.11, 0.03, 0.01), M.cream, [0, 1.18, lockerD / 2 + 0.03]);
+      addMesh(lg, roundedBoxGeo(0.05, 0.22, 0.06, 0.02), M.yellow, [-0.28, 0.96, lockerD / 2 + 0.04]);
+    }
+  }
+  const bagG = new THREE.Group(); bagG.position.set(-0.94, lockerH + 0.20, 0.03); bagG.rotation.y = 0.18; gLockers.add(bagG);
+  addMesh(bagG, roundedBoxGeo(0.68, 0.36, 0.38, 0.12), M.coralRed);
+  addMesh(bagG, roundedBoxGeo(0.14, 0.38, 0.40, 0.03), M.cream);
+  addMesh(gLockers, roundedBoxGeo(0.50, 0.12, 0.40, 0.04), M.cream, [0.92, lockerH + 0.06, 0.03]);
+  addMesh(gLockers, roundedBoxGeo(0.44, 0.11, 0.36, 0.04), M.mint, [0.92, lockerH + 0.17, 0.03], [0, 0.12, 0]);
+
+  // 6. 战术板与挂钟
+  const gDecor = createAssemblyGroup('wall_decor', '战术板与挂钟', [-0.6, 2.68, -2.96], 1.45, 0.50, 'pop', [0, 0, -1]);
+  const clkG = new THREE.Group(); clkG.position.set(-1.82, 0.04, 0); gDecor.add(clkG);
+  addMesh(clkG, new THREE.CylinderGeometry(0.32, 0.32, 0.09, 24), M.yellow, [0,0,0], [Math.PI / 2, 0, 0]);
+  addMesh(clkG, new THREE.CylinderGeometry(0.26, 0.26, 0.10, 24), [M.cream, M.clockFace, M.cream], [0,0,0], [Math.PI / 2, 0, 0]);
+  const tbG = new THREE.Group(); tbG.position.set(0.25, -0.02, 0); gDecor.add(tbG);
+  addMesh(tbG, roundedBoxGeo(1.56, 0.96, 0.07, 0.03), M.woodHoney);
+  addMesh(tbG, new THREE.PlaneGeometry(1.42, 0.84), M.tactics, [0, 0, 0.04], [0,0,0], [1,1,1], false);
+  addMesh(tbG, roundedBoxGeo(0.60, 0.06, 0.12, 0.02), M.cream, [0, -0.49, 0.06]);
+  addMesh(gDecor, roundedBoxGeo(0.50, 0.56, 0.05, 0.02), M.woodHoney, [-0.95, 0, 0]);
+  addMesh(gDecor, new THREE.PlaneGeometry(0.40, 0.46), M.pennant1, [-0.95, 0, 0.03], [0,0,0], [1,1,1], false);
+  addMesh(gDecor, roundedBoxGeo(0.50, 0.56, 0.05, 0.02), M.woodHoney, [1.46, 0, 0]);
+  addMesh(gDecor, new THREE.PlaneGeometry(0.40, 0.46), M.pennant2, [1.46, 0, 0.03], [0,0,0], [1,1,1], false);
+
+  // 7. 装备边柜
+  const gCubby = createAssemblyGroup('cubby', '装备边柜', [-2.42, 0, -2.46], 1.70, 0.55, 'clatter', [-1, 0, 0]);
+  addMesh(gCubby, roundedBoxGeo(0.74, 0.72, 0.66, 0.05), M.woodHoney, [0, 0.44, 0]);
+  for (const sx of [-0.28, 0.28]) for (const sz of [-0.24, 0.24]) {
+    addMesh(gCubby, new THREE.CylinderGeometry(0.035, 0.028, 0.12, 10), M.woodDark, [sx, 0.06, sz]);
+  }
+  addMesh(gCubby, roundedBoxGeo(0.62, 0.26, 0.05, 0.02), M.cream, [0, 0.60, 0.33]);
+  addMesh(gCubby, roundedBoxGeo(0.62, 0.26, 0.05, 0.02), M.cream, [0, 0.28, 0.33]);
+  addMesh(gCubby, new THREE.CylinderGeometry(0.08, 0.10, 0.07, 14), M.woodDark, [-0.12, 0.84, 0]);
+  addMesh(gCubby, new THREE.CylinderGeometry(0.11, 0.05, 0.18, 16), M.gold, [-0.12, 0.98, 0]);
+  addMesh(gCubby, new THREE.CylinderGeometry(0.065, 0.065, 0.24, 14), M.mint, [0.16, 0.92, 0.05]);
+  addMesh(gCubby, new THREE.CylinderGeometry(0.045, 0.055, 0.06, 12), M.cream, [0.16, 1.07, 0.05]);
+
+  // 8. 暖光落地灯
+  const gLamp = createAssemblyGroup('lamp', '暖光落地灯', [-2.42, 0, -1.55], 1.95, 0.55, 'spin', [-1, 0, 0]);
+  addMesh(gLamp, new THREE.CylinderGeometry(0.24, 0.26, 0.06, 20), M.cream, [0, 0.03, 0]);
+  addMesh(gLamp, new THREE.CylinderGeometry(0.03, 0.03, 1.85, 12), M.woodHoney, [0, 0.96, 0]);
+  const lampShade = addMesh(gLamp, new THREE.CylinderGeometry(0.16, 0.28, 0.30, 18), M.cream.clone(), [0.14, 1.88, 0.10], [0.25, 0, -0.45]);
+  markClickable(gLamp, 'lamp');
+
+  // 9. 角落衣帽架
+  const gStand = createAssemblyGroup('stand', '角落衣帽架', [2.18, 0, -2.28], 2.15, 0.60, 'clatter', [1, 0, -1]);
+  addMesh(gStand, new THREE.CylinderGeometry(0.52, 0.56, 0.10, 22), M.woodHoney, [0, 0.05, 0]);
+  addMesh(gStand, new THREE.CylinderGeometry(0.065, 0.065, 2.35, 16), M.woodHoney, [0, 1.22, 0]);
+  addMesh(gStand, new THREE.CylinderGeometry(0.36, 0.36, 0.07, 20), M.cream, [0, 1.12, 0]);
+  addMesh(gStand, new THREE.SphereGeometry(0.11, 14, 12), M.yellow, [0, 2.42, 0]);
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI / 2 + 0.4;
+    addMesh(gStand, new THREE.CylinderGeometry(0.025, 0.025, 0.24, 10), M.woodDark, [Math.cos(a) * 0.12, 2.12, Math.sin(a) * 0.12], [0, -a, Math.PI / 3]);
+  }
+  addMesh(gStand, roundedBoxGeo(0.16, 0.72, 0.10, 0.04), M.coralRed, [-0.22, 1.78, 0.16], [0.08, 0.3, 0.1]);
+  addMesh(gStand, roundedBoxGeo(0.17, 0.14, 0.11, 0.03), M.yellow, [-0.22, 1.62, 0.16], [0.08, 0.3, 0.1]);
+  addMesh(gStand, new THREE.CylinderGeometry(0.12, 0.15, 0.10, 16), M.woodDark, [0.14, 1.21, 0.12]);
+  addMesh(gStand, new THREE.CylinderGeometry(0.04, 0.05, 0.14, 12), M.gold, [0.14, 1.33, 0.12]);
+  addMesh(gStand, new THREE.CylinderGeometry(0.17, 0.07, 0.24, 18), M.gold, [0.14, 1.50, 0.12]);
+
+  // 10. 右墙悬浮格
+  const gShelves = createAssemblyGroup('shelves', '右墙悬浮格', [2.82, 1.48, 1.78], 2.40, 0.50, 'slide', [1, 0, 0]);
+  addMesh(gShelves, roundedBoxGeo(0.36, 0.62, 0.56, 0.03), M.orangeShelf, [0, 0.54, -0.30]);
+  addMesh(gShelves, roundedBoxGeo(0.36, 0.44, 0.78, 0.03), M.orangeShelf, [0, -0.04, 0.20]);
+  addMesh(gShelves, roundedBoxGeo(0.36, 0.36, 0.88, 0.03), M.orangeShelf, [0, -0.54, 0.10]);
+  addMesh(gShelves, new THREE.SphereGeometry(0.12, 16, 12), M.ball, [-0.07, 0.97, -0.30]);
+  addMesh(gShelves, new THREE.CylinderGeometry(0.08, 0.05, 0.16, 14), M.gold, [-0.07, 0.27, 0.20]);
+
+  // 11. 更衣室长凳
+  const gBench = createAssemblyGroup('bench', '更衣室长凳', [-1.62, 0, 0.45], 2.65, 0.55, 'clatter', [-1, 0, 0]);
+  addMesh(gBench, roundedBoxGeo(0.62, 0.11, 1.85, 0.04), M.woodHoney, [0, 0.46, 0]);
+  addMesh(gBench, roundedBoxGeo(0.54, 0.08, 1.68, 0.04), M.blue, [0, 0.54, 0]);
+  addMesh(gBench, roundedBoxGeo(0.50, 0.44, 0.10, 0.03), M.woodDark, [0, 0.22, -0.72]);
+  addMesh(gBench, roundedBoxGeo(0.50, 0.44, 0.10, 0.03), M.woodDark, [0, 0.22, 0.72]);
+  addMesh(gBench, roundedBoxGeo(0.42, 0.10, 0.34, 0.03), M.yellow, [0, 0.62, -0.42], [0, 0.15, 0]);
+
+  // 12. 冰柜操作台
+  const gConsole = createAssemblyGroup('console', '冰柜操作台', [0.55, 0, 2.38], 2.90, 0.60, 'clatter', [0, 0, 1]);
+  addMesh(gConsole, roundedBoxGeo(1.18, 0.50, 0.68, 0.05), M.charcoal, [-0.60, 0.25, 0]);
+  addMesh(gConsole, roundedBoxGeo(1.18, 0.50, 0.68, 0.05), M.charcoal, [0.60, 0.25, 0]);
+  const coolerG = new THREE.Group(); coolerG.position.set(0.21, 0.80, -0.02); gConsole.add(coolerG);
+  addMesh(coolerG, roundedBoxGeo(0.68, 0.60, 0.56, 0.08), M.coralRed);
+  addMesh(coolerG, roundedBoxGeo(0.56, 0.48, 0.06, 0.04), M.woodHoney, [0, 0, 0.27]);
+  addMesh(coolerG, new THREE.SphereGeometry(0.065, 12, 10), M.woodDark, [0, 0, 0.33]);
+  addMesh(gConsole, new THREE.CylinderGeometry(0.12, 0.10, 0.26, 16), M.leaf, [-0.43, 0.63, -0.02]);
+  addMesh(gConsole, new THREE.CylinderGeometry(0.13, 0.13, 0.05, 16), M.cream, [-0.43, 0.78, -0.02]);
+
+  // 13. 绿植与饮料箱
+  const gPlantCrate = createAssemblyGroup('plant_crate', '绿植与饮料箱', [2.25, 0, 1.70], 3.20, 0.55, 'pop', [1, 0, 1]);
+  const plantG = new THREE.Group(); plantG.position.set(0.03, 0, 0.55); gPlantCrate.add(plantG);
+  addMesh(plantG, new THREE.CylinderGeometry(0.28, 0.20, 0.48, 18), M.terracotta, [0, 0.24, 0]);
+  addMesh(plantG, new THREE.CylinderGeometry(0.25, 0.25, 0.04, 16), M.woodDark, [0, 0.47, 0]);
+  [[0.2, 0.35], [1.4, 0.42], [2.7, 0.38], [4.0, 0.45], [5.2, 0.32]].forEach(([yaw, tilt]) => {
+    addMesh(plantG, roundedBoxGeo(0.18, 0.68, 0.04, 0.02), M.leaf, [Math.cos(yaw) * 0.16, 0.78, Math.sin(yaw) * 0.16], [tilt * Math.sin(yaw), yaw, -tilt * Math.cos(yaw)]);
+  });
+  const crateG = new THREE.Group(); crateG.position.set(-0.03, 0, -0.55); crateG.rotation.y = -0.22; gPlantCrate.add(crateG);
+  addMesh(crateG, roundedBoxGeo(0.64, 0.34, 0.48, 0.03), M.woodDark, [0, 0.17, 0]);
+  for (const ox of [-0.16, 0, 0.16]) for (const oz of [-0.10, 0.10]) {
+    addMesh(crateG, new THREE.SphereGeometry(0.095, 12, 10), M.cone, [ox, 0.34, oz]);
+  }
+
+  // 14. 球鞋锥桶道具
+  const gProps = createAssemblyGroup('props', '球鞋锥桶道具', [-0.4, 0, 0.9], 3.50, 0.65, 'clatter', [0, 0, 1]);
+  const soccerBall = addMesh(gProps, new THREE.SphereGeometry(0.24, 24, 18), M.ball, [-0.38, 0.26, -0.22], [0.3, 0.8, 0.2]);
+  markClickable(soccerBall, 'ball');
+  const bootsG = new THREE.Group(); bootsG.position.set(-1.05, 0, 0.88); bootsG.rotation.y = 0.35; gProps.add(bootsG);
+  for (const sx of [-0.14, 0.14]) {
+    addMesh(bootsG, roundedBoxGeo(0.16, 0.14, 0.34, 0.06), M.blue, [sx, 0.09, 0]);
+    addMesh(bootsG, roundedBoxGeo(0.17, 0.04, 0.36, 0.02), M.yellow, [sx, 0.02, 0]);
+    addMesh(bootsG, new THREE.CylinderGeometry(0.065, 0.075, 0.08, 12), M.cream, [sx, 0.16, -0.09]);
+  }
+  addMesh(gProps, new THREE.CylinderGeometry(0.03, 0.14, 0.28, 16), M.cone, [1.45, 0.15, -1.75]);
+  addMesh(gProps, roundedBoxGeo(0.30, 0.03, 0.30, 0.01), M.cone, [1.45, 0.02, -1.75]);
+  addMesh(gProps, new THREE.CylinderGeometry(0.03, 0.14, 0.28, 16), M.cone, [-1.38, 0.14, 1.38], [0.15, 0.4, Math.PI / 2 - 0.18]);
+  const clipG = new THREE.Group(); clipG.position.set(-0.78, 0.04, 0.25); clipG.rotation.y = 0.55; gProps.add(clipG);
+  addMesh(clipG, roundedBoxGeo(0.42, 0.04, 0.32, 0.015), M.woodDark);
+  addMesh(clipG, roundedBoxGeo(0.36, 0.045, 0.26, 0.01), M.cream, [0, 0.008, 0]);
+  addMesh(gProps, new THREE.CylinderGeometry(0.11, 0.11, 0.56, 16), M.mint, [1.58, 0.12, 0.05], [Math.PI / 2, 0, 0.42]);
+
+  // 15. 10号小熊球员
+  const gHeroWrap = createAssemblyGroup('hero', '10号小熊球员', [0.12, 0.04, 0.18], 3.95, 0.70, 'spin', [0, 0, 1]);
+  const heroG = new THREE.Group(); heroG.rotation.y = -0.42; gHeroWrap.add(heroG);
+  addMesh(heroG, new THREE.SphereGeometry(0.38, 28, 20), M.face, [0, 1.12, 0], [0, -Math.PI / 2, 0]);
+  addMesh(heroG, new THREE.SphereGeometry(0.11, 14, 12), M.fur, [-0.29, 1.42, 0.02]);
+  addMesh(heroG, new THREE.SphereGeometry(0.11, 14, 12), M.fur, [0.29, 1.42, 0.02]);
+  addMesh(heroG, new THREE.CylinderGeometry(0.365, 0.375, 0.09, 24), M.cream, [0, 1.31, 0]);
+  addMesh(heroG, roundedBoxGeo(0.50, 0.48, 0.38, 0.15), M.blue, [0, 0.62, 0]);
+  addMesh(heroG, new THREE.PlaneGeometry(0.28, 0.30), M.jersey10, [0, 0.62, 0.195], [0,0,0], [1,1,1], false);
+  addMesh(heroG, new THREE.CylinderGeometry(0.17, 0.19, 0.07, 16), M.cream, [0, 0.85, 0]);
+  addMesh(heroG, roundedBoxGeo(0.46, 0.22, 0.36, 0.08), M.cream, [0, 0.34, 0]);
+  addMesh(heroG, roundedBoxGeo(0.16, 0.36, 0.16, 0.07), M.fur, [-0.33, 0.60, 0.04], [-0.25, 0, 0.32]);
+  const heroArmR = addMesh(heroG, roundedBoxGeo(0.16, 0.36, 0.16, 0.07), M.fur, [0.33, 0.66, 0.06], [-0.45, 0, -0.45]);
+  for (const sx of [-0.14, 0.14]) {
+    addMesh(heroG, new THREE.CylinderGeometry(0.085, 0.08, 0.24, 14), M.fur, [sx, 0.17, 0]);
+    addMesh(heroG, new THREE.CylinderGeometry(0.088, 0.082, 0.12, 14), M.cream, [sx, 0.12, 0]);
+    addMesh(heroG, roundedBoxGeo(0.14, 0.10, 0.24, 0.045), M.darkBoot, [sx, 0.05, 0.05]);
+  }
+  markClickable(heroG, 'hero');
+
+  // -------------------------------------------------------------------------
+  // Cute Easing & 0->1 Assembly Animation Engine
+  // -------------------------------------------------------------------------
+  function easeOutBack(x) {
+    const c1 = 1.85, c3 = c1 + 1;
+    return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+  }
+  function easeOutElastic(x) {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    return Math.pow(2, -9 * x) * Math.sin((x * 10 - 0.75) * (2 * Math.PI / 3)) + 1;
+  }
+  function easeOutBounce(x) {
+    const n1 = 7.5625, d1 = 2.75;
+    if (x < 1 / d1) return n1 * x * x;
+    if (x < 2 / d1) return n1 * (x -= 1.5 / d1) * x + 0.75;
+    if (x < 2.5 / d1) return n1 * (x -= 2.25 / d1) * x + 0.9375;
+    return n1 * (x -= 2.625 / d1) * x + 0.984375;
+  }
+
+  let playTime = 4.8;
+  let isPlaying = false;
+  let playSpeed = 1.0;
+  let soloItem = null;
+  let soloStart = 0;
+
+  function getTotalDuration() {
+    let mx = 1.0;
+    assemblyGroups.forEach(it => {
+      if (it.enabled) mx = Math.max(mx, it.delay + it.duration + 0.15);
+    });
+    return Math.round(mx * 100) / 100;
+  }
+
+  function applyGroupTransform(it, p, idx, triggerSfx) {
+    const g = it.group;
+    if (!it.enabled || p <= 0) {
+      g.visible = false;
+      return;
+    }
+    g.visible = true;
+    const clamped = Math.min(1, Math.max(0, p));
+
+    // Trigger cute sfx once on arrival/pop
+    if (triggerSfx && !it.sfxPlayed) {
+      const hitAt = (it.effect === 'clatter' || it.effect === 'spin') ? 0.36 : 0.05;
+      if (clamped >= hitAt) {
+        it.sfxPlayed = true;
+        playCuteSfx(it.effect, idx % 6);
+      }
+    }
+
+    // Reset base
+    g.position.copy(it.basePos);
+    g.rotation.set(0, 0, 0);
+    g.scale.set(1, 1, 1);
+
+    if (clamped >= 1) return;
+
+    if (it.effect === 'pop') {
+      // Plump gummy inflate with squash-and-stretch
+      const s = Math.max(0.001, easeOutElastic(clamped));
+      const wobble = Math.sin(clamped * Math.PI * 3) * (1 - clamped) * 0.16;
+      g.scale.set(s * (1 + wobble), s * (1 - wobble * 0.8), s * (1 + wobble));
+    } else if (it.effect === 'clatter') {
+      // Gravity drop + double bounce + squash on land + cute tilt wobble
+      const b = easeOutBounce(clamped);
+      g.position.y = it.basePos.y + (1 - b) * 3.4;
+      const landImpact = clamped > 0.34 && clamped < 0.56 ? Math.sin(((clamped - 0.34) / 0.22) * Math.PI) : 0;
+      g.scale.set(1 + landImpact * 0.12, 1 - landImpact * 0.16, 1 + landImpact * 0.12);
+      const tilt = clamped > 0.34 ? Math.sin((clamped - 0.34) * 24) * (1 - clamped) * 0.12 : (1 - clamped) * 0.08;
+      g.rotation.z = tilt * (idx % 2 === 0 ? 1 : -1);
+      g.rotation.x = tilt * 0.45;
+    } else if (it.effect === 'slide') {
+      const e = easeOutBack(clamped);
+      g.position.addScaledVector(it.slideDir, (1 - e) * 2.2);
+      const s = 0.65 + 0.35 * Math.min(1, clamped * 1.4);
+      g.scale.set(s, s, s);
+    } else if (it.effect === 'spin') {
+      const b = easeOutBounce(clamped);
+      g.position.y = it.basePos.y + (1 - b) * 2.8;
+      const spinE = 1 - Math.pow(1 - clamped, 3);
+      g.rotation.y = (1 - spinE) * Math.PI * 2;
+      const s = Math.min(1, 0.25 + clamped * 1.2);
+      g.scale.set(s, s, s);
+    } else if (it.effect === 'rise') {
+      const e = easeOutBack(clamped);
+      g.position.y = it.basePos.y - (1 - e) * 1.1;
+      const sy = Math.max(0.04, Math.min(1.06, e));
+      g.scale.set(1, sy, 1);
+    }
+  }
+
+  function applyTimelineAt(t, triggerSfx = false) {
+    assemblyGroups.forEach((it, idx) => {
+      const p = (t - it.delay) / Math.max(0.1, it.duration);
+      applyGroupTransform(it, p, idx, triggerSfx);
+    });
+    const total = getTotalDuration();
+    const scrubber = document.getElementById('scrubber');
+    scrubber.max = total;
+    scrubber.value = Math.min(total, t);
+    document.getElementById('tl-time').textContent = `${Math.min(total, t).toFixed(2)}s / ${total.toFixed(2)}s`;
+  }
+
+  // -------------------------------------------------------------------------
+  // Workbench UI Builder (15 Group Cards)
+  // -------------------------------------------------------------------------
+  const EFFECTS = [
+    ['pop', '膨胀弹出'],
+    ['clatter', '叮当掉落'],
+    ['slide', '推入滑落'],
+    ['spin', '旋落登场'],
+    ['rise', '升起展开']
+  ];
+
+  function renderGroupList() {
+    const listEl = document.getElementById('group-list');
+    listEl.innerHTML = '';
+    assemblyGroups.forEach((it, idx) => {
+      const card = document.createElement('div');
+      card.className = 'group-card' + (it.enabled ? '' : ' dimmed');
+
+      const opts = EFFECTS.map(([val, lbl]) =>
+        `<option value="${val}" ${it.effect === val ? 'selected' : ''}>${lbl}</option>`
+      ).join('');
+
+      card.innerHTML = `
+        <div class="gc-head">
+          <input type="checkbox" ${it.enabled ? 'checked' : ''} data-act="toggle" />
+          <span class="gc-name">${idx + 1}. ${it.name}</span>
+          <button class="gc-solo" type="button" data-act="solo">单播</button>
+        </div>
+        <div class="gc-controls">
+          <div class="gc-field">
+            <label>动效</label>
+            <select data-act="effect">${opts}</select>
+          </div>
+          <div class="gc-field">
+            <label>延迟(s)</label>
+            <input type="number" step="0.05" min="0" max="15" value="${it.delay.toFixed(2)}" data-act="delay" />
+          </div>
+          <div class="gc-field">
+            <label>时长(s)</label>
+            <input type="number" step="0.05" min="0.15" max="3" value="${it.duration.toFixed(2)}" data-act="duration" />
+          </div>
+        </div>
+      `;
+
+      card.querySelector('[data-act="toggle"]').addEventListener('change', e => {
+        it.enabled = e.target.checked;
+        card.classList.toggle('dimmed', !it.enabled);
+        applyTimelineAt(playTime, false);
+      });
+      card.querySelector('[data-act="effect"]').addEventListener('change', e => {
+        it.effect = e.target.value;
+        triggerSolo(it);
+      });
+      card.querySelector('[data-act="delay"]').addEventListener('change', e => {
+        it.delay = Math.max(0, parseFloat(e.target.value) || 0);
+        applyTimelineAt(playTime, false);
+      });
+      card.querySelector('[data-act="duration"]').addEventListener('change', e => {
+        it.duration = Math.max(0.15, parseFloat(e.target.value) || 0.5);
+        applyTimelineAt(playTime, false);
+      });
+      card.querySelector('[data-act="solo"]').addEventListener('click', () => triggerSolo(it));
+      listEl.appendChild(card);
+    });
+  }
+
+  function triggerSolo(it) {
+    ensureAudio();
+    isPlaying = false;
+    document.getElementById('btn-play').textContent = '播放 0→1';
+    it.enabled = true;
+    it.sfxPlayed = false;
+    soloItem = it;
+    soloStart = performance.now();
+    showToast(`预览：${it.name}`);
+  }
+
+  renderGroupList();
+
+  // -------------------------------------------------------------------------
+  // Timeline Controls & Rhythm Presets
+  // -------------------------------------------------------------------------
+  function startPlayback() {
+    ensureAudio();
+    soloItem = null;
+    const total = getTotalDuration();
+    if (playTime >= total - 0.02) {
+      playTime = 0;
+      assemblyGroups.forEach(it => it.sfxPlayed = false);
+    }
+    if (lockedCam) {
+      camState.tTheta = lockedCam.theta;
+      camState.tPhi = lockedCam.phi;
+      camState.tRadius = lockedCam.radius;
+      camState.tTarget.copy(lockedCam.target);
+    }
+    isPlaying = true;
+    document.getElementById('btn-play').textContent = '暂停';
+  }
+
+  document.getElementById('btn-play').addEventListener('click', () => {
+    if (isPlaying) {
+      isPlaying = false;
+      document.getElementById('btn-play').textContent = '继续播放';
+    } else {
+      startPlayback();
+    }
+  });
+  document.getElementById('btn-reset0').addEventListener('click', () => {
+    isPlaying = false; soloItem = null; playTime = 0;
+    assemblyGroups.forEach(it => it.sfxPlayed = false);
+    document.getElementById('btn-play').textContent = '播放 0→1';
+    applyTimelineAt(0, false);
+    showToast('已重置到 0 状态');
+  });
+  document.getElementById('btn-show1').addEventListener('click', () => {
+    isPlaying = false; soloItem = null;
+    playTime = getTotalDuration();
+    document.getElementById('btn-play').textContent = '播放 0→1';
+    applyTimelineAt(playTime, false);
+    showToast('已全部显示');
+  });
+  document.getElementById('scrubber').addEventListener('input', e => {
+    isPlaying = false; soloItem = null;
+    playTime = parseFloat(e.target.value) || 0;
+    document.getElementById('btn-play').textContent = '播放 0→1';
+    applyTimelineAt(playTime, false);
+  });
+
+  function setRhythmPreset(mode, btnId) {
+    ['preset-seq', 'preset-fast', 'preset-rain'].forEach(id =>
+      document.getElementById(id).classList.toggle('active', id === btnId)
+    );
+    const defaultEffects = ['rise','rise','rise','pop','clatter','pop','clatter','spin','clatter','slide','clatter','clatter','pop','clatter','spin'];
+    assemblyGroups.forEach((it, i) => {
+      if (mode === 'seq') {
+        it.delay = i < 3 ? i * 0.22 : 0.72 + (i - 3) * 0.28;
+        it.duration = 0.56;
+        it.effect = defaultEffects[i];
+      } else if (mode === 'fast') {
+        it.delay = i * 0.14;
+        it.duration = 0.42;
+        it.effect = i < 3 ? 'rise' : (i % 2 === 0 ? 'pop' : 'clatter');
+      } else if (mode === 'rain') {
+        it.delay = i < 3 ? i * 0.18 : 0.55 + (i - 3) * 0.20;
+        it.duration = 0.62;
+        it.effect = i === 0 ? 'rise' : 'clatter';
+      }
+    });
+    renderGroupList();
+    playTime = 0;
+    assemblyGroups.forEach(it => it.sfxPlayed = false);
+    startPlayback();
+  }
+  document.getElementById('preset-seq').addEventListener('click', () => setRhythmPreset('seq', 'preset-seq'));
+  document.getElementById('preset-fast').addEventListener('click', () => setRhythmPreset('fast', 'preset-fast'));
+  document.getElementById('preset-rain').addEventListener('click', () => setRhythmPreset('rain', 'preset-rain'));
+
+  document.getElementById('speed-slider').addEventListener('input', e => {
+    playSpeed = parseFloat(e.target.value);
+    document.getElementById('speed-val').textContent = playSpeed.toFixed(1) + 'x';
+    document.getElementById('speed-label').textContent = '倍速 ' + playSpeed.toFixed(1) + 'x';
+  });
+
+  // -------------------------------------------------------------------------
+  // Tabs, Drawer, Sound, Camera & Lighting Controls
+  // -------------------------------------------------------------------------
+  function switchTab(tab) {
+    document.getElementById('tab-groups').classList.toggle('active', tab === 'groups');
+    document.getElementById('tab-camera').classList.toggle('active', tab === 'camera');
+    document.getElementById('pane-groups').classList.toggle('active', tab === 'groups');
+    document.getElementById('pane-camera').classList.toggle('active', tab === 'camera');
+  }
+  document.getElementById('tab-groups').addEventListener('click', () => switchTab('groups'));
+  document.getElementById('tab-camera').addEventListener('click', () => switchTab('camera'));
+
+  const drawer = document.getElementById('drawer');
+  const btnDrawer = document.getElementById('btn-toggle-drawer');
+  btnDrawer.addEventListener('click', () => {
+    const collapsed = drawer.classList.toggle('collapsed');
+    btnDrawer.textContent = collapsed ? '展开面板' : '收起面板';
+    setTimeout(handleResize, 240);
+  });
+
+  const btnSound = document.getElementById('btn-sound');
+  btnSound.addEventListener('click', () => {
+    soundEnabled = !soundEnabled;
+    btnSound.classList.toggle('active', soundEnabled);
+    btnSound.textContent = soundEnabled ? '音效 开' : '音效 关';
+    if (soundEnabled) playCuteSfx('pop', 2);
+  });
+
+  // Camera presets
+  const camPresets = {
+    iso:    { theta: -Math.PI * 0.25, phi: 0.98, radius: 17.5, tx: 0, ty: 0.95, tz: 0 },
+    locker: { theta: -0.18,           phi: 1.24, radius: 10.6, tx: -0.35, ty: 1.30, tz: -1.5 },
+    low:    { theta: -0.68,           phi: 1.32, radius: 14.5, tx: 0.1, ty: 1.05, tz: 0.1 },
+    top:    { theta: -Math.PI * 0.25, phi: 0.42, radius: 16.5, tx: 0, ty: 0.40, tz: 0 }
+  };
+  function applyCamPreset(key, btnId) {
+    const p = camPresets[key];
+    camState.tTheta = p.theta; camState.tPhi = p.phi; camState.tRadius = p.radius;
+    camState.tTarget.set(p.tx, p.ty, p.tz);
+    ['cam-iso', 'cam-locker', 'cam-low', 'cam-top'].forEach(id =>
+      document.getElementById(id).classList.toggle('active', id === btnId)
+    );
+  }
+  document.getElementById('cam-iso').addEventListener('click', () => applyCamPreset('iso', 'cam-iso'));
+  document.getElementById('cam-locker').addEventListener('click', () => applyCamPreset('locker', 'cam-locker'));
+  document.getElementById('cam-low').addEventListener('click', () => applyCamPreset('low', 'cam-low'));
+  document.getElementById('cam-top').addEventListener('click', () => applyCamPreset('top', 'cam-top'));
+
+  document.getElementById('cam-lock').addEventListener('click', () => {
+    lockedCam = {
+      theta: camState.theta, phi: camState.phi, radius: camState.radius,
+      target: target.clone()
+    };
+    document.getElementById('cam-lock').classList.add('active');
+    showToast('已锁定当前机位，播放时自动对齐');
+  });
+  document.getElementById('cam-reset').addEventListener('click', () => {
+    lockedCam = null;
+    document.getElementById('cam-lock').classList.remove('active');
+    applyCamPreset('iso', 'cam-iso');
+    showToast('已还原默认等轴测机位');
+  });
+
+  // Lighting presets + exposure slider
+  let currentLightMode = 'warm';
+  function setLightMode(mode) {
+    currentLightMode = mode;
+    ['light-warm', 'light-soft', 'light-night'].forEach(id =>
+      document.getElementById(id).classList.toggle('active', id === 'light-' + mode)
+    );
+    if (mode === 'warm') {
+      hemiLight.color.setHex(0xFFF6E6); hemiLight.groundColor.setHex(0xC8A682); hemiLight.intensity = 0.58;
+      sunLight.color.setHex(0xFFE3B3); sunLight.intensity = 0.68;
+      fillLight.intensity = 0.18; lampLight.intensity = 0.22;
+      lampShade.emissive.setHex(0x000000); lampShade.emissiveIntensity = 0;
+      M.sky.color.setHex(0xF7EFDA);
+    } else if (mode === 'soft') {
+      hemiLight.color.setHex(0xF5F7FA); hemiLight.groundColor.setHex(0xB8B0A4); hemiLight.intensity = 0.66;
+      sunLight.color.setHex(0xFFF6EA); sunLight.intensity = 0.44;
+      fillLight.intensity = 0.24; lampLight.intensity = 0.12;
+      lampShade.emissive.setHex(0x000000); lampShade.emissiveIntensity = 0;
+      M.sky.color.setHex(0xE6ECF2);
+    } else {
+      hemiLight.color.setHex(0x7B95CC); hemiLight.groundColor.setHex(0x3B322C); hemiLight.intensity = 0.36;
+      sunLight.color.setHex(0x88A8E6); sunLight.intensity = 0.22;
+      fillLight.intensity = 0.10; lampLight.intensity = 1.55;
+      lampShade.emissive.setHex(0xFFD074); lampShade.emissiveIntensity = 0.55;
+      M.sky.color.setHex(0x2B3A5E);
+    }
+  }
+  document.getElementById('light-warm').addEventListener('click', () => setLightMode('warm'));
+  document.getElementById('light-soft').addEventListener('click', () => setLightMode('soft'));
+  document.getElementById('light-night').addEventListener('click', () => setLightMode('night'));
+
+  document.getElementById('exp-slider').addEventListener('input', e => {
+    const v = parseFloat(e.target.value);
+    renderer.toneMappingExposure = v;
+    document.getElementById('exp-val').textContent = v.toFixed(2);
+  });
+
+  // Config JSON Export / Import
+  document.getElementById('btn-export-cfg').addEventListener('click', () => {
+    const cfg = {
+      exposure: renderer.toneMappingExposure,
+      lightMode: currentLightMode,
+      playSpeed,
+      orbitDuringPlay: document.getElementById('chk-orbit').checked,
+      camera: {
+        theta: camState.theta, phi: camState.phi, radius: camState.radius,
+        target: [target.x, target.y, target.z]
+      },
+      groups: assemblyGroups.map(it => ({
+        id: it.id, enabled: it.enabled, delay: it.delay, duration: it.duration, effect: it.effect
+      }))
+    };
+    const blob = new Blob([JSON.stringify(cfg, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'locker_room_animation_config.json'; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast('已导出动画配置文件');
+  });
+
+  const fileImport = document.getElementById('file-import');
+  document.getElementById('btn-import-cfg').addEventListener('click', () => fileImport.click());
+  fileImport.addEventListener('change', e => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const cfg = JSON.parse(reader.result);
+        if (typeof cfg.exposure === 'number') {
+          renderer.toneMappingExposure = cfg.exposure;
+          document.getElementById('exp-slider').value = cfg.exposure;
+          document.getElementById('exp-val').textContent = cfg.exposure.toFixed(2);
+        }
+        if (cfg.lightMode) setLightMode(cfg.lightMode);
+        if (typeof cfg.playSpeed === 'number') {
+          playSpeed = cfg.playSpeed;
+          document.getElementById('speed-slider').value = playSpeed;
+          document.getElementById('speed-val').textContent = playSpeed.toFixed(1) + 'x';
+        }
+        if (typeof cfg.orbitDuringPlay === 'boolean') {
+          document.getElementById('chk-orbit').checked = cfg.orbitDuringPlay;
+        }
+        if (cfg.camera) {
+          camState.tTheta = cfg.camera.theta; camState.tPhi = cfg.camera.phi; camState.tRadius = cfg.camera.radius;
+          if (cfg.camera.target) camState.tTarget.set(...cfg.camera.target);
+        }
+        if (Array.isArray(cfg.groups)) {
+          cfg.groups.forEach(gc => {
+            const it = assemblyGroups.find(x => x.id === gc.id);
+            if (it) {
+              it.enabled = !!gc.enabled;
+              it.delay = Number(gc.delay) || 0;
+              it.duration = Math.max(0.15, Number(gc.duration) || 0.5);
+              it.effect = gc.effect || 'pop';
+            }
+          });
+          renderGroupList();
+        }
+        playTime = 0;
+        assemblyGroups.forEach(it => it.sfxPlayed = false);
+        startPlayback();
+        showToast('配置已导入并开始预览');
+      } catch (err) {
+        showToast('配置文件格式有误');
+      }
+    };
+    reader.readAsText(f);
+    e.target.value = '';
+  });
+
+  // WebM Video Recorder (records 0->1 assembly cleanly)
+  const btnRecord = document.getElementById('btn-record');
+  let mediaRecorder = null, recChunks = [];
+  btnRecord.addEventListener('click', () => {
+    if (mediaRecorder && mediaRecorder.state === 'recording') {
+      mediaRecorder.stop();
+      return;
+    }
+    if (!renderer.domElement.captureStream || typeof MediaRecorder === 'undefined') {
+      showToast('当前浏览器不支持画布录制');
+      return;
+    }
+    try {
+      const stream = renderer.domElement.captureStream(60);
+      const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm';
+      mediaRecorder = new MediaRecorder(stream, { mimeType: mime });
+      recChunks = [];
+      mediaRecorder.ondataavailable = e => { if (e.data.size > 0) recChunks.push(e.data); };
+      mediaRecorder.onstop = () => {
+        btnRecord.classList.remove('recording');
+        btnRecord.textContent = '录制动画';
+        const blob = new Blob(recChunks, { type: 'video/webm' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = 'football_locker_room_build.webm'; a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('动画视频已导出');
+      };
+      btnRecord.classList.add('recording');
+      btnRecord.textContent = '录制中...';
+      playTime = 0;
+      assemblyGroups.forEach(it => it.sfxPlayed = false);
+      startPlayback();
+      mediaRecorder.start();
+      showToast('开始录制 0→1 搭建动画');
+    } catch (err) {
+      showToast('录制启动失败');
+    }
+  });
+
+  // -------------------------------------------------------------------------
+  // Pointer Orbit & Interactive Prop Clicks
+  // -------------------------------------------------------------------------
+  const raycaster = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
+  let dragging = false, moved = 0, lastX = 0, lastY = 0;
+  let ballVelY = 0, ballPosY = 0.26, ballSpin = 0, heroHop = 0;
+
+  renderer.domElement.addEventListener('pointerdown', e => {
+    dragging = true; moved = 0; lastX = e.clientX; lastY = e.clientY;
+  });
+  window.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    const dx = e.clientX - lastX, dy = e.clientY - lastY;
+    moved += Math.hypot(dx, dy);
+    lastX = e.clientX; lastY = e.clientY;
+    camState.tTheta -= dx * 0.007;
+    camState.tPhi = Math.max(0.28, Math.min(1.45, camState.tPhi - dy * 0.006));
+  });
+  window.addEventListener('pointerup', e => {
+    if (!dragging) return;
+    dragging = false;
+    if (moved < 6) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(clickables, false);
+      if (hits.length > 0) {
+        const act = hits[0].object.userData.action;
+        if (act === 'ball') { ballVelY = 0.16; ballSpin = 0.25; playCuteSfx('clatter', 3); }
+        else if (act === 'locker') { lockerOpen = !lockerOpen; playCuteSfx('pop', 1); }
+        else if (act === 'hero') { heroHop = 1.0; playCuteSfx('pop', 4); }
+        else if (act === 'lamp') { setLightMode(currentLightMode === 'night' ? 'warm' : 'night'); }
+      }
+    }
+  });
+  renderer.domElement.addEventListener('wheel', e => {
+    e.preventDefault();
+    camState.tRadius = Math.max(7.5, Math.min(26.0, camState.tRadius + e.deltaY * 0.012));
+  }, { passive: false });
+
+  function handleResize() {
+    const w = stage.clientWidth, h = stage.clientHeight;
+    if (w > 0 && h > 0) {
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+  }
+  window.addEventListener('resize', handleResize);
+
+  // -------------------------------------------------------------------------
+  // Main Render Loop (Starts with an immediate 0->1 preview!)
+  // -------------------------------------------------------------------------
+  const clock = new THREE.Clock();
+  // Auto-play 0->1 once on open so user sees the cute build animation immediately
+  playTime = 0;
+  isPlaying = true;
+  document.getElementById('btn-play').textContent = '暂停';
+
+  function animate() {
+    requestAnimationFrame(animate);
+    const dt = Math.min(0.05, clock.getDelta());
+    const t = clock.elapsedTime;
+
+    if (isPlaying) {
+      playTime += dt * playSpeed;
+      if (document.getElementById('chk-orbit').checked) {
+        camState.tTheta += dt * 0.24 * playSpeed;
+      }
+      const total = getTotalDuration();
+      if (playTime >= total) {
+        playTime = total;
+        isPlaying = false;
+        document.getElementById('btn-play').textContent = '重播 0→1';
+        if (mediaRecorder && mediaRecorder.state === 'recording') {
+          setTimeout(() => { if (mediaRecorder && mediaRecorder.state === 'recording') mediaRecorder.stop(); }, 350);
+        }
+      }
+      applyTimelineAt(playTime, true);
+    } else if (soloItem) {
+      const elapsed = (performance.now() - soloStart) / 1000;
+      const p = elapsed / Math.max(0.15, soloItem.duration);
+      applyGroupTransform(soloItem, p, assemblyGroups.indexOf(soloItem), true);
+      if (p >= 1) soloItem = null;
+    }
+
+    // Smooth camera damping
+    camState.theta += (camState.tTheta - camState.theta) * 0.12;
+    camState.phi += (camState.tPhi - camState.phi) * 0.12;
+    camState.radius += (camState.tRadius - camState.radius) * 0.12;
+    target.lerp(camState.tTarget, 0.12);
+    updateCameraImmediate();
+
+    // Locker door swing
+    const targetDoor = lockerOpen ? -0.95 : 0.0;
+    lockerAngle += (targetDoor - lockerAngle) * 0.12;
+    if (lockerDoorHinge) lockerDoorHinge.rotation.y = lockerAngle;
+
+    // Soccer ball bounce
+    if (ballPosY > 0.26 || ballVelY !== 0) {
+      ballPosY += ballVelY; ballVelY -= 0.011;
+      if (ballPosY <= 0.26) {
+        ballPosY = 0.26;
+        ballVelY = Math.abs(ballVelY) > 0.03 ? -ballVelY * 0.48 : 0;
+      }
+      soccerBall.position.y = ballPosY;
+      soccerBall.rotation.x += ballSpin;
+      ballSpin *= 0.96;
+    }
+
+    // Chibi mascot idle breathing + click hop
+    if (heroHop > 0.001) {
+      heroHop *= 0.88;
+      heroG.position.y = Math.sin(heroHop * Math.PI) * 0.35;
+      heroArmR.rotation.z = -0.45 - Math.sin(heroHop * Math.PI * 2) * 0.55;
+    } else {
+      heroG.position.y = Math.sin(t * 2.2) * 0.015;
+      heroArmR.rotation.z = -0.45 + Math.sin(t * 2.2) * 0.06;
+    }
+
+    renderer.render(scene, camera);
+  }
+  animate();
+})();
+</script>
+</body>
+</html>
