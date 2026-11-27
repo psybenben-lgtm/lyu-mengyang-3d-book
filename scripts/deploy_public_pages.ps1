@@ -31,13 +31,22 @@ New-Item -ItemType File -Path (Join-Path $TempDir ".nojekyll") -Force | Out-Null
 "@ | Set-Content -Path (Join-Path $TempDir "README.md") -Encoding UTF8
 
 Write-Host "[3/4] 推送最新成品至公开仓库 $PublicRepo ..." -ForegroundColor Cyan
+$GitName = (git -C $RootDir config user.name)
+$GitEmail = (git -C $RootDir config user.email)
+if (-not $GitName) { $GitName = "psybenben-lgtm" }
+if (-not $GitEmail) { $GitEmail = "psybenben-lgtm@users.noreply.github.com" }
+
 Push-Location $TempDir
 git init -b main | Out-Null
+git config user.name $GitName
+git config user.email $GitEmail
 git add -A
 $Stamp = Get-Date -Format "yyyy-MM-dd HH:mm"
 git commit -m "deploy: 发布中国足球小将九周年线上展馆成品 ($Stamp)" | Out-Null
+if ($LASTEXITCODE -ne 0) { Pop-Location; throw "git commit 失败" }
 git remote add origin $PublicUrl
 git push -u origin main --force
+if ($LASTEXITCODE -ne 0) { Pop-Location; throw "git push 失败" }
 Pop-Location
 
 Write-Host "[4/4] 清理临时目录..." -ForegroundColor Cyan
