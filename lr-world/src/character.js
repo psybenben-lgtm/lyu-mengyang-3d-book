@@ -1,5 +1,6 @@
-// 吕孟洋 3D 角色：加载静态 GLB（无骨骼），用顶点着色器“程序化蒙皮”做走路 / 挥手 / 歪头 / 甩尾
-// 模型原始坐标：Y 向上，高约 1；正面朝 +X，左右为 Z；尾巴在 -X 方向
+// 双主角 3D 角色系统：
+// 1. Lyu（吕孟洋）：加载静态 lyu.glb，用顶点着色器程序化蒙皮驱动走路 / 带球跑 / 挥手 / 歪头 / 甩尾 / 射门
+// 2. RedPlayer（红衣小将新角色）：加载根据参考图 1 烘焙的分层关节 red_player.glb，零拉伸驱动全套同款动作与交互
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { blobShadowTexture, redMarkerTexture } from './textures.js';
@@ -46,43 +47,230 @@ const DEFORM_BODY = /* glsl */`
   }
 `;
 
-export class Lyu {
-  constructor(scene) {
+// 角色通用基类：封装朝向、待机微动作、挥手/欢呼/射门、带球跑姿态与头顶红色倒三角
+class BaseCharacter {
+  constructor(scene, { id, name, height = 1.25, footprintKind = 'paw' }) {
     this.scene = scene;
-    this.root = new THREE.Group();        // 地面位置 + 朝向
-    this.body = new THREE.Group();        // 弹跳、压扁、摇摆
+    this.id = id;
+    this.name = name;
+    this.height = height;
+    this.footprintKind = footprintKind;
+
+    this.root = new THREE.Group();
+    this.root.visible = false; // 加载期间默认隐藏，防止在封面正中央 (0,0) 闪烁露馅
+    this.body = new THREE.Group();
     this.root.add(this.body);
     scene.add(this.root);
-    this.height = 1.25;
-    this.heading = 0; this.targetHeading = 0;
-    this.speed = 0;
+
+    this.heading = 0;
+    this.targetHeading = 0;
     this.walkPhase = 0;
+    this.walkW = 0;
+    this.dribbleW = 0;
     this.time = 0;
     this.idleTime = 0;
-    this.gesture = null; // {type, t, dur}
+    this.gesture = null;       // { type, t, dur }
     this.nextGesture = 2.5;
-    this.forced = null;  // 外部强制动作：cheer / kick / jump
+    this.forced = null;        // { type: 'cheer' | 'kick', t }
+    this.dribbleFlick = null;  // { side: 1 | -1, t, dur }
+    this.visibleScale = 1;
+    this.isMain = true;
+
+    // 接触软阴影
+    const sh = new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshBasicMaterial({ map: blobShadowTexture(), transparent: true, depthWrite: false, opacity: 0.55 })
+    );
+    sh.rotation.x = -Math.PI / 2;
+    sh.position.y = 0.012;
+    sh.scale.set(0.95, 0.75, 1);
+    sh.renderOrder = 2;
+    this.shadow = sh;
+    this.root.add(sh);
+
+    // 主角专属头顶极简红色小倒三角 ▼（非主控伙伴态自动隐藏，严守 UI 清屏红线）
+    const mk = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: redMarkerTexture(), depthTest: false, transparent: true })
+    );
+    mk.scale.set(0.22, 0.22, 1);
+    mk.renderOrder = 50;
+    this.marker = mk;
+    this.root.add(mk);
+
+    // 隐形点击拾取柱（支持直接点击场景中的伙伴互动或一键切换操控角色）
+    const hitGeo = new THREE.CylinderGeometry(0.42, 0.42, height * 1.05, 12);
+    const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+    this.hitMesh = new THREE.Mesh(hitGeo, hitMat);
+    this.hitMesh.position.y = height * 0.52;
+    this.hitMesh.userData.character = this;
+    this.root.add(this.hitMesh);
+  }
+
+  setMainProtagonist(flag) {
+    this.isMain = flag;
+    this.marker.visible = flag;
+  }
+
+  setPosition(x, z) { this.root.position.set(x, 0, z); }
+  get position() { return this.root.position; }
+
+  faceTowards(dx, dz) {
+    if (Math.abs(dx) > 1e-5 || Math.abs(dz) > 1e-5) {
+      this.targetHeading = Math.atan2(dx, dz);
+    }
+  }
+
+  playGesture(type, dur = 2.0) { this.gesture = { type, t: 0, dur }; }
+
+  playDribbleFlick(side = 1) {
+    this.dribbleFlick = { side, t: 0, dur: 0.22 };
+  }
+
+  // 计算当前帧通用姿态参数，交由子类驱动 Shader 或骨骼节点
+  computePose(dt, moving, speedNorm, camYaw, dribbleMode = false) {
+    this.time += dt;
+    let dh = this.targetHeading - this.heading;
+    dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+    this.heading += dh * Math.min(1, dt * (dribbleMode ? 13 : 10));
+    this.root.rotation.y = this.heading;
+
+    this.walkW = THREE.MathUtils.damp(this.walkW || 0, moving ? 1 : 0, 11, dt);
+    this.dribbleW = THREE.MathUtils.damp(this.dribbleW || 0, dribbleMode ? 1 : 0, 9, dt);
+    const w = this.walkW;
+    const dr = this.dribbleW;
+
+    // 带球跑时步频明显加快，更有追球冲刺感
+    const cadence = (8.5 + speedNorm * 3.5) * (1 - dr) + (13.6 + speedNorm * 4.8) * dr;
+    if (moving) this.walkPhase += dt * cadence;
+    const s = Math.sin(this.walkPhase);
+    const c = Math.cos(this.walkPhase);
+
+    if (!moving && !this.forced) {
+      this.idleTime += dt;
+      if (this.isMain && this.idleTime > 1.1 && !dribbleMode) {
+        this.targetHeading = camYaw;
+      }
+      this.nextGesture -= dt;
+      if (this.nextGesture <= 0 && !this.gesture && !dribbleMode) {
+        this.playGesture(Math.random() < 0.55 ? 'wave' : 'tilt', 2.2);
+        this.nextGesture = 3.6 + Math.random() * 2.6;
+      }
+    } else {
+      this.idleTime = 0;
+      if (this.gesture && moving) this.gesture = null;
+    }
+
+    let armRaiseR = 0, armRaiseL = 0, headRoll = 0, headNod = 0, armSwingR = 0, armSwingL = 0;
+    if (this.gesture) {
+      const g = this.gesture;
+      g.t += dt;
+      const k = Math.min(1, g.t / 0.28) * Math.min(1, Math.max(0, (g.dur - g.t) / 0.34));
+      if (g.type === 'wave') {
+        armRaiseR = k * (1.62 + Math.sin(g.t * 13) * 0.28);
+        armSwingR = k * (0.28 + Math.cos(g.t * 13) * 0.18);
+        headRoll = k * 0.15;
+      } else if (g.type === 'tilt') {
+        headRoll = k * 0.26 * Math.sin(Math.min(1, g.t / 0.5) * Math.PI / 2) * (g.t < g.dur / 2 ? 1 : -0.6);
+        headNod = k * 0.05;
+      } else if (g.type === 'hello') {
+        armRaiseR = k * (1.58 + Math.sin(g.t * 12) * 0.28);
+        armRaiseL = k * (1.58 + Math.sin(g.t * 12 + 1.5) * 0.28);
+      }
+      if (g.t >= g.dur) this.gesture = null;
+    }
+
+    // 带球跑冲刺微屈肘与前倾视线
+    if (dr > 0.01 && !this.gesture && !this.forced) {
+      armRaiseL += dr * (0.24 + 0.16 * w);
+      armRaiseR += dr * (0.24 + 0.16 * w);
+      headNod += dr * (0.06 + 0.05 * w);
+    }
+
+    // 带球触球瞬间的脚尖轻巧拨球动作
+    let flickL = 0, flickR = 0, flickHop = 0;
+    if (this.dribbleFlick) {
+      const df = this.dribbleFlick;
+      df.t += dt;
+      const p = df.t / df.dur;
+      if (p >= 1) {
+        this.dribbleFlick = null;
+      } else {
+        const kickPulse = Math.sin(p * Math.PI);
+        if (df.side > 0) flickR = kickPulse * 0.68;
+        else flickL = kickPulse * 0.68;
+        flickHop = kickPulse * 0.08;
+      }
+    }
+
+    let bodyLean = w * (0.09 + dr * 0.10) + (1 - w) * dr * 0.05;
+    let jumpY = flickHop;
+    let legKick = 0;
+    let squash = 0;
+
+    if (this.forced) {
+      const f = this.forced;
+      f.t += dt;
+      if (f.type === 'cheer') {
+        const k = Math.min(1, f.t / 0.2);
+        armRaiseL = armRaiseR = k * (1.3 + Math.sin(f.t * 16) * 0.22);
+        jumpY = Math.abs(Math.sin(f.t * 7.5)) * 0.32 * k;
+        headNod = -0.12 * k;
+      } else if (f.type === 'kick') {
+        const t = f.t;
+        const back = t < 0.25 ? t / 0.25 : Math.max(0, 1 - (t - 0.25) / 0.08);
+        const fwd = t < 0.25 ? 0 : (t < 0.45 ? (t - 0.25) / 0.2 : Math.max(0, 1 - (t - 0.45) / 0.35));
+        legKick = -back * 0.7 + fwd * 1.15;
+        bodyLean = -0.12 * fwd + 0.1 * back;
+        jumpY = Math.sin(Math.min(1, Math.max(0, (t - 0.2) / 0.4)) * Math.PI) * 0.28;
+        armRaiseL = fwd * 0.9;
+        armRaiseR = back * 0.6;
+      }
+    }
+
+    const strideAmp = 0.55 + dr * 0.25;
+    const armAmp = 0.50 + dr * 0.24;
+    const legL = s * strideAmp * w + flickL;
+    const legR = -s * strideAmp * w + legKick + flickR;
+    const swingL = -s * armAmp * w + armSwingL;
+    const swingR = s * armAmp * w + armSwingR;
+
+    // 身体颠步、摇摆、弹性呼吸
+    const breathe = Math.sin(this.time * (2.2 + dr * 1.8)) * (0.018 + dr * 0.008) * (1 - w);
+    const bobAmp = 0.075 + dr * 0.045;
+    const bob = Math.abs(c) * bobAmp * w;
+    this.body.position.y = bob + jumpY;
+    this.body.rotation.z = s * (0.075 + dr * 0.02) * w;
+    this.body.rotation.x = bodyLean;
+
+    const sq = 1 + breathe - Math.max(0, -c) * (0.04 + dr * 0.02) * w + squash;
+    const vs = this.visibleScale;
+    this.body.scale.set(vs * (2 - sq), vs * sq, vs * (2 - sq));
+
+    const hs = 1 - Math.min(0.45, (bob + jumpY) * 0.9);
+    this.shadow.scale.set(0.95 * hs * vs, 0.75 * hs * vs, 1);
+    this.shadow.material.opacity = 0.5 * hs;
+
+    this.marker.position.y = (this.height + 0.36 + Math.sin(this.time * 3.2) * 0.05) * Math.max(0.01, vs) + jumpY;
+
+    return {
+      w, dr, s, c, moving,
+      legL, legR, swingL, swingR,
+      armRaiseL, armRaiseR,
+      headRoll: headRoll + s * 0.06 * w,
+      headNod,
+    };
+  }
+}
+
+export class Lyu extends BaseCharacter {
+  constructor(scene) {
+    super(scene, { id: 'lyu', name: '吕孟洋', height: 1.25, footprintKind: 'paw' });
     this.uniforms = {
       uLegL: { value: 0 }, uLegR: { value: 0 }, uLift: { value: 0.03 },
       uArmSwingL: { value: 0 }, uArmSwingR: { value: 0 },
       uArmRaiseL: { value: 0 }, uArmRaiseR: { value: 0 },
       uHeadRoll: { value: 0 }, uHeadNod: { value: 0 }, uTail: { value: 0 },
     };
-    this.visibleScale = 1; // 出场弹出动画用
-
-    // 接触阴影
-    const sh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
-      new THREE.MeshBasicMaterial({ map: blobShadowTexture(), transparent: true, depthWrite: false, opacity: 0.55 }));
-    sh.rotation.x = -Math.PI / 2; sh.position.y = 0.012; sh.scale.set(0.95, 0.75, 1);
-    sh.renderOrder = 2;
-    this.shadow = sh;
-    this.root.add(sh);
-
-    // 红色倒三角
-    const mk = new THREE.Sprite(new THREE.SpriteMaterial({ map: redMarkerTexture(), depthTest: false, transparent: true }));
-    mk.scale.set(0.22, 0.22, 1); mk.renderOrder = 50;
-    this.marker = mk;
-    this.root.add(mk);
   }
 
   async load(url) {
@@ -112,6 +300,7 @@ export class Lyu {
     mesh.receiveShadow = false;
     mesh.geometry.computeBoundingSphere();
     mesh.frustumCulled = false;
+
     const holder = new THREE.Group();
     holder.add(mesh);
     mesh.position.set(0, 0, 0);
@@ -122,107 +311,96 @@ export class Lyu {
     this.marker.position.y = this.height + 0.38;
   }
 
-  setPosition(x, z) { this.root.position.set(x, 0, z); }
-  get position() { return this.root.position; }
-
-  faceTowards(dx, dz) { this.targetHeading = Math.atan2(dx, dz); }
-
-  playGesture(type, dur) { this.gesture = { type, t: 0, dur }; }
-
-  update(dt, moving, speedNorm, camYaw) {
-    this.time += dt;
+  update(dt, moving, speedNorm, camYaw, dribbleMode = false) {
+    const P = this.computePose(dt, moving, speedNorm, camYaw, dribbleMode);
     const U = this.uniforms;
-    // 平滑转身
-    let dh = this.targetHeading - this.heading;
-    dh = Math.atan2(Math.sin(dh), Math.cos(dh));
-    this.heading += dh * Math.min(1, dt * 10);
-    this.root.rotation.y = this.heading;
+    U.uLift.value = 0.03 + P.dr * 0.026;
+    U.uLegL.value = P.legL;
+    U.uLegR.value = P.legR;
+    U.uArmSwingL.value = P.swingL;
+    U.uArmSwingR.value = P.swingR;
+    U.uArmRaiseL.value = P.armRaiseL;
+    U.uArmRaiseR.value = P.armRaiseR;
+    U.uHeadRoll.value = P.headRoll;
+    U.uHeadNod.value = P.headNod;
+    U.uTail.value = Math.sin(this.time * (P.moving ? (9 + P.dr * 5) : 2.4)) * (P.moving ? 0.38 : 0.22);
+  }
+}
 
-    // 行走权重平滑
-    this.walkW = THREE.MathUtils.damp(this.walkW || 0, moving ? 1 : 0, 10, dt);
-    const w = this.walkW;
-    if (moving) this.walkPhase += dt * (8.5 + speedNorm * 3.5);
-    const s = Math.sin(this.walkPhase);
-    const c = Math.cos(this.walkPhase);
+export class RedPlayer extends BaseCharacter {
+  constructor(scene) {
+    super(scene, { id: 'red_player', name: '红衣小将', height: 1.24, footprintKind: 'shoe' });
+    this.parts = {};
+  }
 
-    // 待机：一段时间后朝向镜头，并做歪头 / 挥手
-    if (!moving && !this.forced) {
-      this.idleTime += dt;
-      if (this.idleTime > 1.1) this.targetHeading = camYaw; // 面向镜头
-      this.nextGesture -= dt;
-      if (this.nextGesture <= 0 && !this.gesture) {
-        this.playGesture(Math.random() < 0.55 ? 'wave' : 'tilt', 2.2);
-        this.nextGesture = 3.5 + Math.random() * 2.5;
+  async load(url) {
+    const gltf = await new GLTFLoader().loadAsync(url);
+    const model = gltf.scene;
+    model.traverse((obj) => {
+      if (obj.isMesh) {
+        const old = obj.material;
+        if (old.map) {
+          old.map.colorSpace = THREE.SRGBColorSpace;
+          old.map.anisotropy = 8;
+        }
+        obj.material = new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          map: old.map,
+          roughness: 0.86,
+          metalness: 0.0,
+          emissive: new THREE.Color(0xfffcf6),
+          emissiveMap: old.map,
+          emissiveIntensity: 0.38,
+        });
+        obj.frustumCulled = false;
       }
-    } else {
-      this.idleTime = 0;
-      if (this.gesture && moving) this.gesture = null;
+    });
+
+    ['Torso', 'Head', 'ArmL', 'ArmR', 'LegL', 'LegR'].forEach((k) => {
+      const node = model.getObjectByName(k);
+      if (node) {
+        node.rotation.order = 'XZY';
+        this.parts[k] = node;
+      }
+    });
+
+    const holder = new THREE.Group();
+    holder.add(model);
+    holder.scale.setScalar(this.height);
+    this.model = model;
+    this.body.add(holder);
+    this.marker.position.y = this.height + 0.38;
+  }
+
+  update(dt, moving, speedNorm, camYaw, dribbleMode = false) {
+    const P = this.computePose(dt, moving, speedNorm, camYaw, dribbleMode);
+    const { Head, ArmL, ArmR, LegL, LegR } = this.parts;
+
+    // 腿部绕 X 轴前后摆动：负角为向前迈腿踢球 (+Z)，正角为向后蹬地 (-Z)
+    if (LegL) {
+      LegL.rotation.x = -P.legL * 0.92;
+      LegL.position.y = 0.135 + Math.max(0, Math.sin(P.legL * 2.4)) * (0.022 + P.dr * 0.02);
+    }
+    if (LegR) {
+      LegR.rotation.x = -P.legR * 0.92;
+      LegR.position.y = 0.135 + Math.max(0, Math.sin(P.legR * 2.4)) * (0.022 + P.dr * 0.02);
     }
 
-    let armRaiseR = 0, armRaiseL = 0, headRoll = 0, headNod = 0, armSwingR = 0, armSwingL = 0;
-    if (this.gesture) {
-      const g = this.gesture; g.t += dt;
-      const k = Math.min(1, g.t / 0.3) * Math.min(1, Math.max(0, (g.dur - g.t) / 0.35));
-      if (g.type === 'wave') {
-        armRaiseR = k * (1.62 + Math.sin(g.t * 13) * 0.28);
-        armSwingR = k * (0.28 + Math.cos(g.t * 13) * 0.18);
-        headRoll = k * 0.15;
-      } else if (g.type === 'tilt') {
-        headRoll = k * 0.26 * Math.sin(Math.min(1, g.t / 0.5) * Math.PI / 2) * (g.t < g.dur / 2 ? 1 : -0.6);
-        headNod = k * 0.05;
-      } else if (g.type === 'hello') { // 双手挥
-        armRaiseR = k * (1.58 + Math.sin(g.t * 12) * 0.28);
-        armRaiseL = k * (1.58 + Math.sin(g.t * 12 + 1.5) * 0.28);
-      }
-      if (g.t >= g.dur) this.gesture = null;
+    // 手臂前后摆臂 (rotation.x) + 高举挥手欢呼 (向外张开不遮挡脸颊腮红！)
+    if (ArmL) {
+      const raise = P.armRaiseL;
+      ArmL.rotation.x = -P.swingL * 0.85 - raise * 1.18;
+      ArmL.rotation.z = raise > 0.3 ? (0.12 + Math.sin(this.time * 12.5) * 0.22 * Math.min(1, raise)) : 0;
+    }
+    if (ArmR) {
+      const raise = P.armRaiseR;
+      ArmR.rotation.x = -P.swingR * 0.85 - raise * 1.18;
+      ArmR.rotation.z = raise > 0.3 ? (-0.12 + Math.cos(this.time * 12.5) * 0.24 * Math.min(1, raise)) : 0;
     }
 
-    // 强制动作
-    let bodyLean = w * 0.09, jumpY = 0, legKick = 0, squash = 0;
-    if (this.forced) {
-      const f = this.forced; f.t += dt;
-      if (f.type === 'cheer') {
-        const k = Math.min(1, f.t / 0.2);
-        armRaiseL = armRaiseR = k * (1.3 + Math.sin(f.t * 16) * 0.22);
-        jumpY = Math.abs(Math.sin(f.t * 7.5)) * 0.32 * k;
-        headNod = -0.12 * k;
-      } else if (f.type === 'kick') {
-        // 0~0.25 预备后摆，0.25~0.45 抽射，之后收势
-        const t = f.t;
-        const back = t < 0.25 ? t / 0.25 : Math.max(0, 1 - (t - 0.25) / 0.08);
-        const fwd = t < 0.25 ? 0 : (t < 0.45 ? (t - 0.25) / 0.2 : Math.max(0, 1 - (t - 0.45) / 0.35));
-        legKick = -back * 0.7 + fwd * 1.15;
-        bodyLean = -0.12 * fwd + 0.1 * back;
-        jumpY = Math.sin(Math.min(1, Math.max(0, (t - 0.2) / 0.4)) * Math.PI) * 0.28;
-        armRaiseL = fwd * 0.9; armRaiseR = back * 0.6;
-      }
+    if (Head) {
+      Head.rotation.z = -P.headRoll;
+      Head.rotation.x = P.headNod;
     }
-
-    // 合成 uniform
-    U.uLegL.value = s * 0.55 * w;
-    U.uLegR.value = -s * 0.55 * w + legKick;
-    U.uArmSwingL.value = -s * 0.5 * w + armSwingL;
-    U.uArmSwingR.value = s * 0.5 * w + armSwingR;
-    U.uArmRaiseL.value = armRaiseL;
-    U.uArmRaiseR.value = armRaiseR;
-    U.uHeadRoll.value = headRoll + s * 0.06 * w;
-    U.uHeadNod.value = headNod;
-    U.uTail.value = Math.sin(this.time * (moving ? 9 : 2.4)) * (moving ? 0.35 : 0.22);
-
-    // 身体：颠步、左右摇摆、呼吸
-    const breathe = Math.sin(this.time * 2.2) * 0.018 * (1 - w);
-    const bob = Math.abs(c) * 0.075 * w;
-    this.body.position.y = bob + jumpY;
-    this.body.rotation.z = s * 0.075 * w;       // 摇摆（局部 Z 为侧倾）
-    this.body.rotation.x = bodyLean;            // 前倾
-    const sq = 1 + breathe - Math.max(0, -c) * 0.04 * w + squash;
-    const vs = this.visibleScale;
-    this.body.scale.set(vs * (2 - sq), vs * sq, vs * (2 - sq));
-    // 阴影随跳跃缩放
-    const hs = 1 - Math.min(0.45, (bob + jumpY) * 0.9);
-    this.shadow.scale.set(0.95 * hs * vs, 0.75 * hs * vs, 1);
-    this.shadow.material.opacity = 0.5 * hs;
-    // 头顶标记浮动
-    this.marker.position.y = (this.height + 0.36 + Math.sin(this.time * 3.2) * 0.05) * Math.max(0.01, vs) + jumpY;
   }
 }

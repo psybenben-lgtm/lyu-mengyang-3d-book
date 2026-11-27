@@ -59,4 +59,59 @@ export const sfx = {
   step() { noise(0.04, 0.025, 600, 1.4); },
   chime(p = 0) { tone('sine', 660 + p * 60, null, 0.35, 0.06); tone('sine', 990 + p * 60, null, 0.3, 0.04, 0.06); },
   tick() { tone('sine', 1200, 1500, 0.05, 0.05); },
+  doorOpen() {
+    tone('triangle', 320, 210, 0.09, 0.09);
+    tone('sine', 420, 620, 0.22, 0.07, 0.06);
+  },
+  treasure() {
+    // 治愈系手绘寻宝五声上行琶音
+    [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
+      tone('triangle', f, f * 1.01, 0.36, 0.09, i * 0.075);
+      tone('sine', f * 2, null, 0.24, 0.035, i * 0.075 + 0.02);
+    });
+  },
+  bagZip() {
+    tone('sine', 680, 340, 0.14, 0.09);
+    tone('triangle', 520, 880, 0.16, 0.10, 0.10);
+  },
+  dribbleTap(p = 0) {
+    tone('sine', 195 + p * 18, 72, 0.10, 0.14);
+    noise(0.035, 0.09, 1450, 1.2);
+  },
+  collapse() {
+    tone('triangle', 520, 220, 0.24, 0.08);
+    tone('sine', 360, 180, 0.20, 0.05, 0.06);
+  },
+  swap() {
+    tone('triangle', 440, 660, 0.12, 0.09);
+    tone('sine', 660, 880, 0.14, 0.08, 0.07);
+  },
+  poolSwap() {
+    [440, 554.37, 659.25, 880].forEach((f, i) => tone('triangle', f, f * 1.03, 0.16, 0.08, i * 0.045));
+  },
+  tearStep(ratio = 0.5) {
+    noise(0.055, 0.08, 1800 + ratio * 1400, 1.4);
+    tone('triangle', 320 + ratio * 380, 420 + ratio * 400, 0.06, 0.05);
+  },
+  tearRip() {
+    noise(0.28, 0.16, 2400, 0.9);
+    tone('sawtooth', 260, 740, 0.22, 0.08);
+    tone('sine', 784, 1175, 0.24, 0.09, 0.10);
+  },
+  sparkle() {
+    [784, 987.77, 1174.66, 1567.98].forEach((f, i) => {
+      tone('sine', f, f * 1.02, 0.28, 0.07, i * 0.05);
+    });
+  },
+  fanfare() {
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+      tone('triangle', f, f * 1.01, 0.42, 0.10, i * 0.07);
+      tone('sine', f * 2, null, 0.30, 0.04, i * 0.07 + 0.02);
+    });
+  },
+  stampCollect(idx = 0) {
+    const base = 523.25 + (idx % 5) * 65;
+    tone('triangle', base, base * 1.25, 0.18, 0.10);
+    tone('sine', base * 1.5, base * 2.0, 0.24, 0.08, 0.07);
+  },
 };

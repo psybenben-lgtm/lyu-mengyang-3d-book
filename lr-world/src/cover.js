@@ -1,7 +1,7 @@
 // 开场正俯视方格手账纸封面（严格对齐 ref_01 & ref_02：所有元素直接画在方格纸平面上，无 HTML 弹窗框）
 import * as THREE from 'three';
 import { FONT, crayonGrain, roughLine, subdivide, drawCheckbox, canvasTexture } from './textures.js';
-import { tex, loadAspect } from './world.js';
+import { tex, preloadTex, loadAspect } from './world.js';
 
 // 绘制顶部可爱手绘彩虹双猫小徽章
 function makeBadgeCanvas() {
@@ -51,42 +51,42 @@ function makeBadgeCanvas() {
   ctx.font = `400 24px ${FONT}`;
   ctx.fillStyle = '#4A443F';
   ctx.textAlign = 'center';
-  ctx.fillText('中国足球小将 · 手账', cx, 42);
+  ctx.fillText('2017–2026 · 九周年纪念绘本', cx, 42);
   ctx.restore();
   crayonGrain(ctx, c.width, c.height, 0.24, 15);
   return c;
 }
 
-// 绘制封面标题 + 副标题画布
+// 绘制封面标题 + 副标题画布（中国足球小将九周年线上展馆）
 function makeTitleCanvas() {
   const c = document.createElement('canvas');
-  c.width = 1024; c.height = 380;
+  c.width = 1080; c.height = 390;
   const ctx = c.getContext('2d');
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
   // 主标题两行（粗糙蜡笔重墨手写感）
-  const mainLines = ['贪睡的吕孟洋', '周末去哪儿踢球？'];
-  ctx.font = `400 94px ${FONT}`;
+  const mainLines = ['中国足球小将', '九周年线上展馆'];
+  ctx.font = `400 92px ${FONT}`;
   mainLines.forEach((line, idx) => {
     const y = 78 + idx * 108;
     for (let p = 0; p < 4; p++) {
       ctx.globalAlpha = 0.52 + (p % 2) * 0.22;
       ctx.fillStyle = '#221F1D';
-      ctx.fillText(line, 512 + (p - 1.5) * 1.4, y + ((p * 7) % 3 - 1) * 1.3);
+      ctx.fillText(line, 540 + (p - 1.5) * 1.4, y + ((p * 7) % 3 - 1) * 1.3);
     }
     ctx.globalAlpha = 0.65;
     ctx.lineWidth = 2.5;
     ctx.strokeStyle = '#221F1D';
-    ctx.strokeText(line, 512, y);
+    ctx.strokeText(line, 540, y);
   });
 
   // 副标题两行（轻柔彩铅细字）
   ctx.globalAlpha = 0.88;
-  ctx.font = `400 34px ${FONT}`;
+  ctx.font = `400 33px ${FONT}`;
   ctx.fillStyle = '#57514B';
-  ctx.fillText('平时抱球呼呼大睡的小雪豹，', 512, 286);
-  ctx.fillText('一听到球场哨声就会精神百倍！', 512, 336);
+  ctx.fillText('九年绿茵热血与远征记忆，全部画进这本立体手账里，', 540, 290);
+  ctx.fillText('一听到开场哨声，小将们就会精神百倍出发！', 540, 340);
 
   crayonGrain(ctx, c.width, c.height, 0.25, 21);
   return c;
@@ -144,13 +144,13 @@ function drawCheckRow(ctx, checkProgress = 0, hover = false) {
   drawCheckbox(ctx, bx, by, bs, checkProgress);
 
   // 右侧手写文案
-  ctx.font = `400 50px ${FONT}`;
+  ctx.font = `400 48px ${FONT}`;
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
   for (let p = 0; p < 3; p++) {
     ctx.globalAlpha = 0.55 + p * 0.15;
     ctx.fillStyle = '#2A2623';
-    ctx.fillText('叫醒吕孟洋去球场？', bx + bs + 24 + (p - 1) * 0.9, by + bs * 0.52 + (p % 2 - 0.5) * 0.9);
+    ctx.fillText('叫醒吕孟洋逛九周年展馆？', bx + bs + 22 + (p - 1) * 0.9, by + bs * 0.52 + (p % 2 - 0.5) * 0.9);
   }
   ctx.globalAlpha = 1;
   crayonGrain(ctx, W, H, 0.22, 41);
@@ -166,6 +166,7 @@ export class Cover {
     this.hovered = false;
     this.time = 0;
     this.awakened = false;
+    this.mats = [];
   }
 
   async init() {
@@ -174,6 +175,7 @@ export class Cover {
         map, transparent: true, depthWrite: false, toneMapped: false,
         polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
       });
+      this.mats.push(mat);
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
       m.rotation.x = -Math.PI / 2;
       const g = new THREE.Group();
@@ -193,6 +195,16 @@ export class Cover {
     const titleC = makeTitleCanvas();
     mkPlane(canvasTexture(titleC), 5.35, 5.35 * (titleC.height / titleC.width), 0, -2.05, 9, 0.002);
 
+    // 预加载封面全部贴纸与中心熟睡插画，确保首帧 100% 完整呈现在手账纸上
+    const [, , , , , heroAsp] = await Promise.all([
+      preloadTex('cover_hero'),
+      preloadTex('doodle_1'),
+      preloadTex('doodle_2'),
+      preloadTex('doodle_4'),
+      preloadTex('doodle_5'),
+      loadAspect('cover_hero'),
+    ]);
+
     // 3. 标题旁迷你点缀小贴纸（小太阳、蓝星、黄星、小足球）
     mkPlane(tex('doodle_1'), 0.52, 0.52, -2.55, -3.25, 8, 0.001, -14);
     mkPlane(tex('doodle_2'), 0.46, 0.46, -2.85, -2.75, 8, 0.001, 12);
@@ -200,7 +212,6 @@ export class Cover {
     mkPlane(tex('doodle_4'), 0.44, 0.44, -2.35, -0.95, 8, 0.001, -16);
 
     // 4. 中心熟睡的吕孟洋插画
-    const heroAsp = await loadAspect('cover_hero');
     const heroW = 3.55;
     this.hero = mkPlane(tex('cover_hero'), heroW, heroW / heroAsp, 0.15, 0.55, 10, 0.003);
 
@@ -247,6 +258,13 @@ export class Cover {
     this.awakened = true;
     drawSleepBubble(this.bubbleCtx, 3);
     this.bubbleTex.needsUpdate = true;
+  }
+
+  // 倾斜进入中央抽卡广场时平滑淡出封面，彻底让出中心坐标 (0, 0)
+  setFade(alpha) {
+    const a = THREE.MathUtils.clamp(alpha, 0, 1);
+    for (const m of this.mats) m.opacity = a;
+    this.group.visible = a > 0.01;
   }
 
   update(dt) {

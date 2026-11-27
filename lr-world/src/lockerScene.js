@@ -162,13 +162,26 @@ export class LockerScene {
     this.time = 0;
     this.groups = [];
     this.clickables = [];
-    this.lockerOpen = true;
-    this.lockerAngle = -0.95;
+    // 初始球衣柜门关闭（待玩家探索发现并向外拉开领取球衣！）
+    this.lockerOpen = false;
+    this.lockerAngle = 0.0;
+    this.jerseyClaimed = false;
+    this.lingerTime = 0;
+    this.hintShownSfx = false;
     this.lampOn = true;
+    this.colliders = [];
   }
 
-  get standSpot() { return new THREE.Vector3(this.cx - 1.55, 0, this.cz + 1.85); }
-  get focusTarget() { return new THREE.Vector3(this.cx + 0.15, 0.75, this.cz - 0.15); }
+  toWorld(lx, ly, lz) {
+    return new THREE.Vector3(this.cx + lx * this.scale, 0.08 + ly * this.scale, this.cz + lz * this.scale);
+  }
+
+  get standSpot() { return new THREE.Vector3(this.cx - 0.65, 0, this.cz + 0.85); }
+  // 吕孟洋近身打开中间球衣柜门时的精确站位（正对门把手且避开向外弹开的门扇弧线）
+  get lockerFrontSpot() { return new THREE.Vector3(this.cx - 0.42 * this.scale, 0, this.cz - 1.32 * this.scale); }
+  // 球衣柜内部中心的世界坐标（用于计算球衣飞向屏幕中央的起点投影）
+  get jerseyWorldPos() { return this.toWorld(-0.33, 1.05, -2.45); }
+  get focusTarget() { return new THREE.Vector3(this.cx - 0.05, 0.78, this.cz - 0.35); }
 
   async init() {
     // 1. 地面蜡笔木地板底块（未触发前平铺在方格纸上，微提浓不透明度让色彩温暖饱满）
@@ -213,15 +226,20 @@ export class LockerScene {
     this.crayonShadow.renderOrder = 4;
     this.root.add(this.crayonShadow);
 
-    // 4. 构建 14 组哑光黏土微缩更衣室家具
+    // 4. 构建敞开式哑光黏土微缩更衣室家具（仅保留左后背墙，右侧全敞开不遮挡探索人物）
     this.buildRooms();
+    this.buildHintPrism();
     this.applyTimeline(0, false);
 
-    // 后墙与右窗墙碰撞盒（仅生长后开启，敞口侧允许吕孟洋自由走进更衣室内部！）
+    // 家具与后墙防穿模碰撞体（仅在更衣室生长完成后启用，留出中间宽敞绿茵走廊）
     const S = this.scale;
-    this.colBackWall = { minX: this.cx - 3.1 * S, maxX: this.cx + 3.2 * S, minZ: this.cz - 3.3 * S, maxZ: this.cz - 2.1 * S, enabled: false };
-    this.colRightWall = { minX: this.cx + 2.1 * S, maxX: this.cx + 3.3 * S, minZ: this.cz - 3.2 * S, maxZ: this.cz + 3.1 * S, enabled: false };
-    this.world.boxes.push(this.colBackWall, this.colRightWall);
+    const boxBack = { minX: this.cx - 3.1 * S, maxX: this.cx + 3.1 * S, minZ: this.cz - 3.3 * S, maxZ: this.cz - 2.08 * S, enabled: false };
+    const boxBench = { minX: this.cx - 2.22 * S, maxX: this.cx - 1.48 * S, minZ: this.cz - 0.42 * S, maxZ: this.cz + 1.52 * S, enabled: false };
+    const boxConsole = { minX: this.cx - 0.36 * S, maxX: this.cx + 2.05 * S, minZ: this.cz + 1.98 * S, maxZ: this.cz + 2.78 * S, enabled: false };
+    const cirStand = { x: this.cx + 2.18 * S, z: this.cz - 2.28 * S, r: 0.56 * S, enabled: false };
+    this.world.boxes.push(boxBack, boxBench, boxConsole);
+    this.world.circles.push(cirStand);
+    this.colliders = [boxBack, boxBench, boxConsole, cirStand];
   }
 
   buildRooms() {
@@ -285,36 +303,19 @@ export class LockerScene {
       });
     };
 
-    // 按约 0.26s 节拍从底到顶、从墙到软装依次展开（总长约 3.85s，舒缓有节奏）
+    // 按节拍从底到顶、从背墙到软装依次展开（右侧全敞开，绝不遮挡人物）
     // 1. 木纹地板底座
     const gFloor = regGroup('floor', [0, 0, 0], 0.00, 0.58, 'rise', [0, -1, 0]);
-    addM(gFloor, new THREE.BoxGeometry(6.28, 0.22, 6.28), M.cutaway, [0.14, -0.11, -0.14]);
+    addM(gFloor, new THREE.BoxGeometry(6.14, 0.22, 6.14), M.cutaway, [0, -0.11, -0.07]);
     addM(gFloor, new THREE.BoxGeometry(6.0, 0.04, 6.0), M.woodFloor, [0, 0.01, 0]);
 
-    // 2. 奶油左后墙
+    // 2. 奶油左后墙（右侧已敞开，顶边与地板齐平）
     const gWallL = regGroup('wallL', [0, 0, -3.08], 0.30, 0.55, 'rise', [0, 0, -1]);
     addM(gWallL, new THREE.BoxGeometry(6.0, 3.5, 0.16), M.wallCream, [0, 1.75, 0]);
-    addM(gWallL, new THREE.BoxGeometry(6.28, 0.05, 0.18), M.cutaway, [0.14, 3.52, -0.01]);
+    addM(gWallL, new THREE.BoxGeometry(6.04, 0.05, 0.18), M.cutaway, [0, 3.52, -0.01]);
 
-    // 3. 暖黄阳光窗墙
-    const gWallR = regGroup('wallR', [3.08, 0, 0], 0.58, 0.58, 'rise', [1, 0, 0]);
-    addM(gWallR, new THREE.BoxGeometry(0.16, 1.12, 6.0), M.wallYellow, [0, 0.56, 0]);
-    addM(gWallR, new THREE.BoxGeometry(0.16, 0.80, 6.0), M.wallYellow, [0, 3.10, 0]);
-    addM(gWallR, new THREE.BoxGeometry(0.16, 1.58, 2.0), M.wallYellow, [0, 1.91, -2.0]);
-    addM(gWallR, new THREE.BoxGeometry(0.16, 1.58, 2.0), M.wallYellow, [0, 1.91, 2.0]);
-    addM(gWallR, new THREE.BoxGeometry(0.18, 0.05, 6.28), M.cutaway, [0.01, 3.52, -0.14]);
-    addM(gWallR, new THREE.BoxGeometry(0.04, 1.60, 2.02), M.sky, [0.10, 1.91, 0]);
-    addM(gWallR, roundedBoxGeo(0.32, 0.09, 2.12, 0.03), M.woodHoney, [-0.06, 1.12, 0]);
-    addM(gWallR, new THREE.BoxGeometry(0.22, 0.08, 2.08), M.woodHoney, [-0.02, 2.71, 0]);
-    addM(gWallR, new THREE.BoxGeometry(0.10, 1.56, 0.06), M.cream, [0, 1.91, 0]);
-    for (const side of [-1, 1]) {
-      for (let p = 0; p < 4; p++) {
-        addM(gWallR, roundedBoxGeo(0.09, 1.68, 0.13, 0.03), M.curtain, [-0.20 + (p % 2) * 0.02, 1.92, side * (0.72 + p * 0.13)]);
-      }
-    }
-
-    // 4. 室内迷你绿茵地垫
-    const gTurf = regGroup('turf', [-0.15, 0.03, 0.25], 0.88, 0.50, 'pop', [0, 0, 1]);
+    // 3. 室内迷你绿茵地垫
+    const gTurf = regGroup('turf', [-0.15, 0.03, 0.25], 0.62, 0.50, 'pop', [0, 0, 1]);
     addM(gTurf, new THREE.BoxGeometry(3.1, 0.04, 2.2), M.turf);
 
     // 5. 三联蓝色球衣柜（中间敞开挂着吕孟洋蓝白竖条纹球衣！）
@@ -330,7 +331,8 @@ export class LockerScene {
         addM(lg, roundedBoxGeo(lW, 0.08, lD, 0.03), M.blue, [0, lH - 0.04, 0]);
         addM(lg, roundedBoxGeo(lW, 0.10, lD, 0.03), M.blue, [0, 0.05, 0]);
         addM(lg, roundedBoxGeo(lW - 0.12, 0.05, lD - 0.12, 0.02), M.cream, [0, 1.48, 0]);
-        addM(lg, new THREE.BoxGeometry(0.44, 0.56, 0.12), M.jersey, [0, 1.02, -0.02]);
+        this.jerseyMesh = addM(lg, new THREE.BoxGeometry(0.44, 0.56, 0.12), M.jersey, [0, 1.02, -0.02]);
+        this.jerseyMesh.visible = !this.jerseyClaimed;
         addM(lg, roundedBoxGeo(0.45, 0.14, 0.36, 0.04), M.yellow, [0, 1.58, 0]);
         this.doorHinge = new THREE.Group();
         this.doorHinge.position.set(lW / 2 - 0.03, lH / 2, lD / 2);
@@ -338,6 +340,10 @@ export class LockerScene {
         lg.add(this.doorHinge);
         addM(this.doorHinge, roundedBoxGeo(lW - 0.04, lH - 0.08, 0.06, 0.025), M.blueLight, [-(lW - 0.04) / 2, 0, 0]);
         addM(this.doorHinge, roundedBoxGeo(0.05, 0.22, 0.07, 0.02), M.yellow, [-(lW - 0.18), 0, 0.04]);
+        // 加大一点球衣柜点击热区，方便手账斜视角轻松点中
+        const doorHit = addM(lg, new THREE.BoxGeometry(lW + 0.18, lH + 0.15, lD + 0.24), new THREE.MeshBasicMaterial({ visible: false }), [0, lH / 2, 0.08]);
+        doorHit.userData.lockerAction = 'door';
+        this.clickables.push(doorHit);
         markClick(lg, 'door');
       } else {
         addM(lg, roundedBoxGeo(lW, lH, lD, 0.05), M.blue, [0, lH / 2, 0]);
@@ -385,7 +391,7 @@ export class LockerScene {
     markClick(gLamp, 'lamp');
 
     // 9. 角落衣帽奖杯架
-    const gStand = regGroup('stand', [2.18, 0, -2.28], 2.32, 0.58, 'clatter', [1, 0, -1]);
+    const gStand = regGroup('stand', [2.18, 0, -2.28], 2.15, 0.58, 'clatter', [1, 0, -1]);
     addM(gStand, new THREE.CylinderGeometry(0.50, 0.54, 0.10, 22), M.woodHoney, [0, 0.05, 0]);
     addM(gStand, new THREE.CylinderGeometry(0.065, 0.065, 2.30, 16), M.woodHoney, [0, 1.20, 0]);
     addM(gStand, new THREE.CylinderGeometry(0.36, 0.36, 0.07, 20), M.cream, [0, 1.12, 0]);
@@ -393,14 +399,8 @@ export class LockerScene {
     addM(gStand, roundedBoxGeo(0.16, 0.70, 0.10, 0.04), M.coralRed, [-0.22, 1.76, 0.16], [0.08, 0.3, 0.1]);
     addM(gStand, new THREE.CylinderGeometry(0.17, 0.07, 0.24, 18), M.gold, [0.14, 1.32, 0.12]);
 
-    // 10. 右墙悬浮橙色置物格
-    const gShelves = regGroup('shelves', [2.82, 1.48, 1.78], 2.56, 0.52, 'slide', [1, 0, 0]);
-    addM(gShelves, roundedBoxGeo(0.36, 0.62, 0.56, 0.03), M.orangeShelf, [0, 0.54, -0.30]);
-    addM(gShelves, roundedBoxGeo(0.36, 0.44, 0.78, 0.03), M.orangeShelf, [0, -0.04, 0.20]);
-    addM(gShelves, roundedBoxGeo(0.36, 0.36, 0.88, 0.03), M.orangeShelf, [0, -0.54, 0.10]);
-
-    // 11. 换鞋长凳（偏左摆放，留出中间宽敞活动区）
-    const gBench = regGroup('bench', [-1.85, 0, 0.55], 2.80, 0.56, 'clatter', [-1, 0, 0]);
+    // 10. 换鞋长凳（偏左摆放，留出中间宽敞活动区）
+    const gBench = regGroup('bench', [-1.85, 0, 0.55], 2.45, 0.56, 'clatter', [-1, 0, 0]);
     addM(gBench, roundedBoxGeo(0.62, 0.11, 1.82, 0.04), M.woodHoney, [0, 0.46, 0]);
     addM(gBench, roundedBoxGeo(0.54, 0.08, 1.66, 0.04), M.blue, [0, 0.54, 0]);
     addM(gBench, roundedBoxGeo(0.50, 0.44, 0.10, 0.03), M.woodDark, [0, 0.22, -0.70]);
@@ -433,20 +433,94 @@ export class LockerScene {
     addM(gProps, roundedBoxGeo(0.30, 0.03, 0.30, 0.01), M.cone, [1.45, 0.02, -1.75]);
   }
 
+  // 构建图 3 同款：可交互点上方的「半透明自转 + 轻抖倒三棱锥」探索提示箭头
+  buildHintPrism() {
+    this.hintWrap = new THREE.Group();
+    // 悬浮在中间蓝色球衣柜正上方
+    this.hintBasePos = new THREE.Vector3(-0.33, 2.38, -2.32);
+    this.hintWrap.position.copy(this.hintBasePos);
+    this.hintWrap.visible = false;
+    this.house.add(this.hintWrap);
+
+    const coneGeo = new THREE.ConeGeometry(0.24, 0.44, 3);
+    coneGeo.rotateX(Math.PI); // 尖端朝下，还原手绘倒三棱锥草图
+
+    this.hintFillMat = new THREE.MeshStandardMaterial({
+      color: 0xFFF3C4,
+      emissive: 0xFFE596,
+      emissiveIntensity: 0.35,
+      roughness: 0.85,
+      transparent: true,
+      opacity: 0.0,
+      flatShading: true,
+      depthWrite: false,
+    });
+    const prismMesh = new THREE.Mesh(coneGeo, this.hintFillMat);
+    prismMesh.renderOrder = 38;
+    this.hintWrap.add(prismMesh);
+
+    // 叠加手绘铅笔色棱线（双重微错位描边营造手绘线框质感）
+    const edgeGeo = new THREE.EdgesGeometry(coneGeo);
+    this.hintEdgeMat = new THREE.LineBasicMaterial({
+      color: 0x3A332D,
+      transparent: true,
+      opacity: 0.0,
+    });
+    const edges1 = new THREE.LineSegments(edgeGeo, this.hintEdgeMat);
+    const edges2 = new THREE.LineSegments(edgeGeo, this.hintEdgeMat);
+    edges2.scale.setScalar(1.03);
+    edges2.rotation.y = 0.04;
+    edges1.renderOrder = 39;
+    edges2.renderOrder = 39;
+    this.hintWrap.add(edges1, edges2);
+
+    // 点击这枚悬浮箭头同样触发近身开柜门！
+    const hit = new THREE.Mesh(
+      new THREE.SphereGeometry(0.48, 10, 8),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    hit.userData.lockerAction = 'door';
+    this.hintWrap.add(hit);
+    this.clickables.push(hit);
+  }
+
+  setJerseyClaimed(claimed) {
+    this.jerseyClaimed = !!claimed;
+    if (this.jerseyMesh) this.jerseyMesh.visible = !this.jerseyClaimed;
+    if (this.jerseyClaimed && this.hintWrap) this.hintWrap.visible = false;
+  }
+
+  enableColliders(flag = true) {
+    this.colliders.forEach(c => { c.enabled = flag; });
+  }
+
   triggerBuild() {
-    if (this.state !== 'dormant') return;
+    if (this.state === 'building' || this.state === 'ready') return;
+    const wasCollapsing = this.state === 'collapsing';
     this.state = 'building';
-    this.buildTime = 0;
-    this.groups.forEach(g => { g.sfxPlayed = false; });
-    this.colBackWall.enabled = true;
-    this.colRightWall.enabled = true;
+    if (!wasCollapsing) {
+      this.buildTime = 0;
+      this.lingerTime = 0;
+      this.groups.forEach(g => { g.sfxPlayed = false; });
+    }
+    this.enableColliders(true);
+  }
+
+  triggerCollapse() {
+    if (this.state !== 'ready' && this.state !== 'building') return;
+    this.state = 'collapsing';
+    this.enableColliders(false);
+    if (this.hintWrap) this.hintWrap.visible = false;
+    sfx.collapse();
   }
 
   replayBuild(speed = 1.0) {
     this.buildSpeed = speed;
     this.state = 'building';
     this.buildTime = 0;
+    this.lingerTime = 0;
     this.groups.forEach(g => { g.sfxPlayed = false; });
+    if (this.hintWrap) this.hintWrap.visible = false;
     this.applyTimeline(0, false);
   }
 
@@ -454,27 +528,41 @@ export class LockerScene {
     this.state = 'ready';
     this.buildTime = 4.2;
     this.portalArrow.visible = false;
-    this.colBackWall.enabled = true;
-    this.colRightWall.enabled = true;
+    this.enableColliders(true);
     this.applyTimeline(4.2, false);
   }
 
-  handleClick(hitMesh) {
-    if (this.state === 'dormant') return false;
-    const act = hitMesh?.userData?.lockerAction;
-    if (act === 'door') {
-      this.lockerOpen = !this.lockerOpen;
-      sfx.clack(this.lockerOpen ? 1 : -1);
-      return true;
+  // 查询点击的对象类型：'door' 需主角先近身走过去再开；'lamp' 直接开关灯
+  getClickAction(hitMesh) {
+    if (this.state !== 'ready') return null;
+    return hitMesh?.userData?.lockerAction || null;
+  }
+
+  toggleLamp() {
+    this.lampOn = !this.lampOn;
+    this.lampLight.intensity = this.lampOn ? 0.85 : 0.0;
+    this.lampShadeMat.emissiveIntensity = this.lampOn ? 0.55 : 0.05;
+    sfx.lightOn();
+  }
+
+  // 当吕孟洋走到球衣柜正前方时调用：向外拉开柜门；若尚未领过球衣则返回 'claim_jersey'
+  openOrToggleDoorNear() {
+    if (!this.jerseyClaimed) {
+      this.lockerOpen = true;
+      if (this.hintWrap) this.hintWrap.visible = false;
+      sfx.doorOpen();
+      return 'claim_jersey';
     }
-    if (act === 'lamp') {
-      this.lampOn = !this.lampOn;
-      this.lampLight.intensity = this.lampOn ? 0.85 : 0.0;
-      this.lampShadeMat.emissiveIntensity = this.lampOn ? 0.55 : 0.05;
-      sfx.lightOn();
-      return true;
-    }
-    return false;
+    this.lockerOpen = !this.lockerOpen;
+    sfx.doorOpen();
+    return 'toggled';
+  }
+
+  // 隐藏柜内 3D 球衣（在球衣化作 2D 手绘贴纸飞向屏幕中央的瞬间调用）
+  consumeCabinetJersey() {
+    this.jerseyClaimed = true;
+    if (this.jerseyMesh) this.jerseyMesh.visible = false;
+    if (this.hintWrap) this.hintWrap.visible = false;
   }
 
   applyTimeline(t, triggerSfx = false) {
@@ -535,7 +623,7 @@ export class LockerScene {
     });
   }
 
-  update(dt) {
+  update(dt, playerNear = false) {
     this.time += dt;
     if (this.state === 'dormant') {
       this.portalArrow.visible = true;
@@ -552,16 +640,49 @@ export class LockerScene {
     if (this.state === 'building') {
       this.buildTime += dt * (this.buildSpeed || 1.0);
       this.applyTimeline(this.buildTime, true);
-      if (this.buildTime >= 4.15) {
+      if (this.buildTime >= 3.95) {
         this.state = 'ready';
         this.applyTimeline(4.2, false);
       }
+    } else if (this.state === 'collapsing') {
+      this.buildTime -= dt * (this.buildSpeed || 1.0) * 1.85;
+      if (this.buildTime <= 0) {
+        this.buildTime = 0;
+        this.state = 'dormant';
+        this.applyTimeline(0, false);
+        this.portalArrow.visible = true;
+        this.portalArrow.scale.set(0.68, 0.74, 1);
+        return;
+      }
+      this.applyTimeline(this.buildTime, false);
     }
 
-    // 柜门平滑开合
+    // 探索提醒逻辑：进入更衣室区域停留满 3.2s 仍未发现球衣柜秘密时，浮现半透明旋转轻抖倒三棱锥箭头！
+    if (this.state === 'ready' && !this.jerseyClaimed && !this.lockerOpen && this.hintWrap) {
+      if (playerNear) this.lingerTime += dt;
+      if (this.lingerTime >= 3.2) {
+        if (!this.hintShownSfx) {
+          this.hintShownSfx = true;
+          sfx.chime(2);
+        }
+        this.hintWrap.visible = true;
+        const fade = Math.min(1, (this.lingerTime - 3.2) / 0.55);
+        // 半透明呼吸 + 匀速自转 + 上下小幅度轻抖感（严格还原图 3 手绘稿！）
+        const pulse = 0.54 + 0.14 * Math.sin(this.time * 3.6);
+        this.hintFillMat.opacity = fade * pulse;
+        this.hintEdgeMat.opacity = fade * (0.72 + 0.16 * Math.sin(this.time * 3.6));
+        this.hintWrap.rotation.y += dt * 2.15;
+        const bob = Math.sin(this.time * 5.4) * 0.065 + Math.sin(this.time * 14.0) * 0.012;
+        this.hintWrap.position.set(this.hintBasePos.x, this.hintBasePos.y + bob, this.hintBasePos.z);
+      }
+    } else if (this.hintWrap && this.hintWrap.visible) {
+      this.hintWrap.visible = false;
+    }
+
+    // 柜门平滑向外开合（正角度 +1.82 rad 绕右侧铰链向外右前方敞开，彻底杜绝向内穿模！）
     if (this.doorHinge) {
-      const targetA = this.lockerOpen ? -0.95 : 0.0;
-      this.lockerAngle = THREE.MathUtils.damp(this.lockerAngle, targetA, 9, dt);
+      const targetA = this.lockerOpen ? 1.82 : 0.0;
+      this.lockerAngle = THREE.MathUtils.damp(this.lockerAngle, targetA, 10, dt);
       this.doorHinge.rotation.y = this.lockerAngle;
     }
   }

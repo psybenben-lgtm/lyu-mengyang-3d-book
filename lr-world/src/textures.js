@@ -115,6 +115,23 @@ export function pawTexture() {
   return t;
 }
 
+// Q版圆头小球鞋脚印纹理（供红衣小将角色漫游留痕）
+export function shoeprintTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#8C7465';
+  // 前脚掌圆印 + 后脚跟小圆印（留一道手绘防滑横槽）
+  ctx.beginPath(); ctx.ellipse(64, 46, 23, 27, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(64, 92, 18, 16, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(38, 69); ctx.lineTo(90, 69); ctx.stroke();
+  ctx.globalCompositeOperation = 'source-over';
+  crayonGrain(ctx, 128, 128, 0.18, 17);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 // 柔和接触阴影
 export function blobShadowTexture(inner = 0.0, color = '60,52,46') {
   const c = document.createElement('canvas'); c.width = c.height = 128;

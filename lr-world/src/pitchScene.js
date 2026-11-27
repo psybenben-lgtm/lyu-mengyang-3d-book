@@ -589,12 +589,24 @@ export class PitchScene {
 
   // 启动 0→1 生长动画
   triggerBuild() {
-    if (this.state !== 'dormant') return;
+    if (this.state === 'building' || this.state === 'ready' || this.state === 'shooting') return;
+    const wasCollapsing = this.state === 'collapsing';
     this.state = 'building';
-    this.buildTime = 0;
-    this.sfxFlags = {};
+    if (!wasCollapsing) {
+      this.buildTime = 0;
+      this.sfxFlags = {};
+    }
     this.colPostL.enabled = true;
     this.colPostR.enabled = true;
+  }
+
+  triggerCollapse() {
+    if (this.state !== 'ready' && this.state !== 'building') return;
+    this.state = 'collapsing';
+    this.colPostL.enabled = false;
+    this.colPostR.enabled = false;
+    this.shootSprite.visible = false;
+    sfx.collapse();
   }
 
   // 创作者控制台专用：随时重播 0→1 生长节奏
@@ -759,6 +771,17 @@ export class PitchScene {
         this.state = 'ready';
         this.applyBuildProgress(4.0, false);
       }
+    } else if (this.state === 'collapsing') {
+      this.buildTime -= dt * (this.buildSpeed || 1.0) * 1.85;
+      if (this.buildTime <= 0) {
+        this.buildTime = 0;
+        this.state = 'dormant';
+        this.applyBuildProgress(0, false);
+        this.portalArrow.visible = true;
+        this.portalArrow.scale.set(0.68, 0.74, 1);
+        return null;
+      }
+      this.applyBuildProgress(this.buildTime, false);
     }
 
     // 球迷日常欢快蹦跳打 Call（庆祝时跳得更高更快）

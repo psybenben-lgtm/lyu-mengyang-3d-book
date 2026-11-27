@@ -100,8 +100,10 @@ export function mountStudioInspector({ manifest, registry, onFocusTarget }) {
       fieldsEl.appendChild(row);
     };
 
-    addSlider('X 坐标 (左右)', -22, 22, 0.1, item.x, (v) => { item.x = v; syncLiveObject(groupKey, item); });
-    addSlider('Z 坐标 (前后)', -20, 20, 0.1, item.z, (v) => { item.z = v; syncLiveObject(groupKey, item); });
+    const limX = manifest.worldBounds?.limitX || 28;
+    const limZ = manifest.worldBounds?.limitZ || 25;
+    addSlider('X 坐标 (左右)', -limX, limX, 0.1, item.x, (v) => { item.x = v; syncLiveObject(groupKey, item); });
+    addSlider('Z 坐标 (前后)', -limZ, limZ, 0.1, item.z, (v) => { item.z = v; syncLiveObject(groupKey, item); });
 
     if (groupKey === 'stages') {
       addSlider('旋转角 (°)', -180, 180, 1, item.rotDeg || 0, (v) => { item.rotDeg = v; syncLiveObject(groupKey, item); });
@@ -109,11 +111,16 @@ export function mountStudioInspector({ manifest, registry, onFocusTarget }) {
       addSlider('0→1 生长速率', 0.4, 2.0, 0.05, item.buildSpeed ?? 1, (v) => { item.buildSpeed = v; syncLiveObject(groupKey, item); });
       addSlider('微调镜头俯角 Pitch', 20, 68, 1, item.cam.pitchDeg, (v) => { item.cam.pitchDeg = v; });
       addSlider('微调镜头水平角 Yaw', -80, 30, 1, item.cam.yawDeg, (v) => { item.cam.yawDeg = v; });
-      addSlider('微调镜头远近 Zoom', 0.75, 1.5, 0.02, item.cam.zoom, (v) => { item.cam.zoom = v; });
+      addSlider('微调镜头远近 Zoom', 0.65, 2.0, 0.02, item.cam.zoom, (v) => { item.cam.zoom = v; });
+      const chkRow = document.createElement('div');
+      chkRow.className = 'st-row';
+      chkRow.innerHTML = `<label style="cursor:pointer"><span>离开区域自动收起 (1→0)</span><input type="checkbox" id="st-col" ${item.collapsible ? 'checked' : ''} /></label>`;
+      chkRow.querySelector('#st-col').addEventListener('change', (e) => { item.collapsible = e.target.checked; });
+      fieldsEl.appendChild(chkRow);
     } else if (groupKey === 'standees') {
       addSlider('立牌高度', 0.5, 3.0, 0.04, item.height, (v) => { item.height = v; syncLiveObject(groupKey, item); });
     } else if (groupKey === 'decals') {
-      addSlider('贴纸宽度', 0.3, 5.5, 0.05, item.width, (v) => { item.width = v; syncLiveObject(groupKey, item); });
+      addSlider('贴纸宽度', 0.3, 9.5, 0.05, item.width, (v) => { item.width = v; syncLiveObject(groupKey, item); });
       addSlider('旋转角 (°)', -180, 180, 1, item.rotDeg || 0, (v) => { item.rotDeg = v; syncLiveObject(groupKey, item); });
     }
 
@@ -162,9 +169,15 @@ export function mountStudioInspector({ manifest, registry, onFocusTarget }) {
         inst.rotY = THREE.MathUtils.degToRad(-item.rotDeg);
         inst.root.rotation.y = inst.rotY;
       }
-      if (inst.house) inst.house.scale.setScalar(item.scale);
-      else inst.root.scale.setScalar(item.scale);
+      if (inst.house) {
+        inst.scale = item.scale;
+        inst.house.scale.setScalar(item.scale);
+      } else {
+        inst.scale = item.scale;
+        inst.root.scale.setScalar(item.scale);
+      }
       inst.buildSpeed = item.buildSpeed ?? 1.0;
+      if (inst.syncColliders) inst.syncColliders(inst.state === 'building' || inst.state === 'ready');
     } else if (groupKey === 'standees') {
       const s = registry.standees.get(item.id);
       if (!s) return;

@@ -1,6 +1,6 @@
-// 纸面世界：地面涂鸦贴纸、立起来的纸牌（倒影+阴影）、渐隐猫爪印、碰撞体
+// 纸面世界：地面涂鸦贴纸、立起来的纸牌（倒影+阴影）、渐隐猫爪印/球鞋印、碰撞体
 import * as THREE from 'three';
-import { pawTexture, blobShadowTexture, canvasTexture } from './textures.js';
+import { pawTexture, shoeprintTexture, blobShadowTexture, canvasTexture } from './textures.js';
 
 const loader = new THREE.TextureLoader();
 const texCache = new Map();
@@ -12,6 +12,28 @@ export function tex(name) {
     texCache.set(name, t);
   }
   return texCache.get(name);
+}
+
+// 异步预加载贴图并确保首帧立即可渲染（消除冷启动首帧贴图未就绪问题）
+export function preloadTex(name) {
+  if (texCache.has(name) && texCache.get(name).image) {
+    return Promise.resolve(texCache.get(name));
+  }
+  return new Promise((resolve) => {
+    const t = loader.load(
+      `./stickers/${name}.png`,
+      (loaded) => {
+        loaded.colorSpace = THREE.SRGBColorSpace;
+        loaded.anisotropy = 8;
+        texCache.set(name, loaded);
+        resolve(loaded);
+      },
+      undefined,
+      () => resolve(tex(name))
+    );
+    t.colorSpace = THREE.SRGBColorSpace;
+    texCache.set(name, t);
+  });
 }
 // 预读取图片宽高比
 const aspectCache = new Map();
@@ -61,27 +83,29 @@ export class World {
 
   // 立起来的纸牌：正对镜头，脚下软阴影 + 地面倒影
   async addStandee(name, x, z, height, opts = {}) {
-    const asp = await loadAspect(name);
+    const isTex = typeof name !== 'string';
+    const mapTex = isTex ? name : tex(name);
+    const asp = opts.aspect || (isTex ? (name.image.width / name.image.height) : await loadAspect(name));
     const w = height * asp;
     const g = new THREE.Group();
     g.position.set(x, 0, z);
     const pivot = new THREE.Group(); // 用于弹跳
     g.add(pivot);
-    const mat = new THREE.MeshBasicMaterial({ map: tex(name), transparent: true, alphaTest: 0.04, side: THREE.DoubleSide, toneMapped: false });
+    const mat = new THREE.MeshBasicMaterial({ map: mapTex, transparent: true, alphaTest: 0.04, side: THREE.DoubleSide, toneMapped: false });
     const card = new THREE.Mesh(new THREE.PlaneGeometry(w, height), mat);
     card.position.set(0, height * 0.46, -height * 0.18);
     card.rotation.x = -0.38; // 微仰迎向斜俯视相机，立体书折立纸牌感
     card.renderOrder = 20;
     pivot.add(card);
     // 纸板厚度：背后错位一层浅色剪影，制造一点立体感
-    const back = new THREE.Mesh(card.geometry, new THREE.MeshBasicMaterial({ map: tex(name), transparent: true, alphaTest: 0.04, color: 0xd9d2c6, toneMapped: false }));
+    const back = new THREE.Mesh(card.geometry, new THREE.MeshBasicMaterial({ map: mapTex, transparent: true, alphaTest: 0.04, color: 0xd9d2c6, toneMapped: false }));
     back.position.set(0.025, height * 0.46 - 0.01, -height * 0.18 - 0.035);
     back.rotation.x = -0.38;
     pivot.add(back);
     // 倒影：铺在地面、朝镜头方向延伸的翻转图（等效视觉倒影）
     const reflLen = height * 0.82;
     const reflMat = new THREE.ShaderMaterial({
-      uniforms: { map: { value: tex(name) }, uOpacity: { value: 0.28 } },
+      uniforms: { map: { value: mapTex }, uOpacity: { value: 0.28 } },
       transparent: true, depthWrite: false, toneMapped: false,
       vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);} `,
       fragmentShader: `uniform sampler2D map; uniform float uOpacity; varying vec2 vUv;
@@ -116,13 +140,14 @@ export class World {
     for (const s of this.standees) s.group.visible = v;
   }
 
-  // ---------- 猫爪印 ----------
+  // ---------- 猫爪印 / 小球鞋脚印 ----------
   initFootprints() {
-    const t = pawTexture();
+    this.pawTex = pawTexture();
+    this.shoeTex = shoeprintTexture();
     this.paws = [];
     const geo = new THREE.PlaneGeometry(0.24, 0.24);
-    for (let i = 0; i < 48; i++) {
-      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, opacity: 0, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+    for (let i = 0; i < 64; i++) {
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: this.pawTex, transparent: true, depthWrite: false, opacity: 0, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
       m.rotation.order = 'YXZ';
       m.rotation.x = -Math.PI / 2;
       m.renderOrder = 6;
@@ -132,12 +157,13 @@ export class World {
     }
     this.pawIdx = 0; this.pawSide = 1; this.distAcc = 0;
   }
-  stepFootprints(pos, heading, moved) {
+  stepFootprints(pos, heading, moved, kind = 'paw', strideDist = 0.34) {
     this.distAcc += moved;
-    if (this.distAcc < 0.34) return false;
+    if (this.distAcc < strideDist) return false;
     this.distAcc = 0;
     this.pawSide *= -1;
     const p = this.paws[this.pawIdx++ % this.paws.length];
+    p.m.material.map = kind === 'shoe' ? this.shoeTex : this.pawTex;
     const off = 0.12 * this.pawSide;
     p.m.position.set(pos.x + Math.cos(heading) * off, 0.004, pos.z - Math.sin(heading) * off);
     p.m.rotation.y = heading + Math.PI; // 脚趾朝前

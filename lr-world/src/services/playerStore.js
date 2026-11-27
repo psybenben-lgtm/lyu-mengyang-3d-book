@@ -72,9 +72,15 @@ export class PlayerStore {
         createdAt: new Date().toISOString(),
         visitedStages: [],       // 已唤醒探索过的场景 ID
         inventory: [],           // 收集到的物品背包 [{ id, name, icon, acquiredAt, meta }]
-        stats: { goalsScored: 0, stepsWalked: 0 },
+        stats: { goalsScored: 0, stepsWalked: 0, gachaTickets: 1, gachaDraws: 0 },
+        rewardGrants: ['welcome_ticket'], // 已发放过的抽卡券里程碑键，防止重复刷券
       };
       await this.adapter.saveProfile(p);
+    } else {
+      p.stats = p.stats || { goalsScored: 0, stepsWalked: 0 };
+      if (typeof p.stats.gachaTickets !== 'number') p.stats.gachaTickets = 1;
+      if (typeof p.stats.gachaDraws !== 'number') p.stats.gachaDraws = 0;
+      if (!Array.isArray(p.rewardGrants)) p.rewardGrants = ['welcome_ticket'];
     }
     this.profile = p;
     return p;
@@ -131,6 +137,51 @@ export class PlayerStore {
     if (!this.profile) await this.init();
     this.profile.stats[key] = (this.profile.stats[key] || 0) + delta;
     await this.adapter.saveProfile(this.profile);
+    this.emit();
+  }
+
+  getGachaTickets() {
+    return this.profile?.stats?.gachaTickets ?? 1;
+  }
+
+  getChronicleStampsCount() {
+    const inv = this.profile?.inventory || [];
+    return inv.filter(x => x.category === 'chronicle_stamp').length;
+  }
+
+  getCollectedCardIds() {
+    const inv = this.profile?.inventory || [];
+    return new Set(inv.filter(x => x.category === 'gacha_card').map(x => x.id.replace(/^card_/, '')));
+  }
+
+  // 发放抽卡兑换券（带幂等里程碑键 reasonKey）
+  async grantGachaTicket(count = 1, reasonKey = null) {
+    if (!this.profile) await this.init();
+    if (reasonKey) {
+      this.profile.rewardGrants = this.profile.rewardGrants || [];
+      if (this.profile.rewardGrants.includes(reasonKey)) return false;
+      this.profile.rewardGrants.push(reasonKey);
+    }
+    this.profile.stats.gachaTickets = (this.profile.stats.gachaTickets || 0) + count;
+    await this.adapter.saveProfile(this.profile);
+    this.emit();
+    return true;
+  }
+
+  // 消耗 1 张抽卡券（若券已用完则返回 false，前端仍可降级为体验抽卡不卡流程）
+  async consumeGachaTicket() {
+    if (!this.profile) await this.init();
+    const cur = this.profile.stats.gachaTickets || 0;
+    this.profile.stats.gachaDraws = (this.profile.stats.gachaDraws || 0) + 1;
+    if (cur > 0) {
+      this.profile.stats.gachaTickets = cur - 1;
+      await this.adapter.saveProfile(this.profile);
+      this.emit();
+      return true;
+    }
+    await this.adapter.saveProfile(this.profile);
+    this.emit();
+    return false;
   }
 }
 

@@ -3,6 +3,10 @@ node_modules/
 lr-world/node_modules/
 dist/
 lr-world/dist/
+.deploy-pages/
+
+# 本地备份与交付压缩包（避免污染源码仓库体积）
+/*.zip
 
 # 临时实机测试截图与日志
 .qa_shots/

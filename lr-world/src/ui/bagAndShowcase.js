@@ -1,0 +1,1530 @@
+// ============================================================================
+// 手账绘本风「宝物中央闪光展示 + 右下角手绘贴纸背包」系统
+// 严格对齐水彩铅笔 / 蜡笔手账质感（roughLine + 蜡笔涂抹 + 逐帧手绘闪光抖动）
+// ============================================================================
+
+import { roughLine, subdivide, crayonGrain, rng, FONT } from '../textures.js';
+import { sfx } from '../audio.js';
+
+// 绘制手绘水彩铅笔/蜡笔风「9号蓝白条纹球衣」贴纸画布
+export function makeHandDrawnJerseyCanvas(size = 320) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+  const s = size / 320;
+  ctx.save();
+  ctx.scale(s, s);
+
+  // 球衣外轮廓顶点（圆润可爱的 T 恤战袍）
+  const outline = [
+    [118, 62], [92, 68], [46, 108], [68, 148], [96, 130],
+    [94, 248], [226, 248], [224, 130], [252, 148], [274, 108],
+    [228, 68], [202, 62],
+  ];
+
+  // 1. 白色手绘剪纸贴纸衬底边
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  outline.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.closePath();
+  ctx.strokeStyle = '#FFFDF9';
+  ctx.lineWidth = 24;
+  ctx.stroke();
+  ctx.fillStyle = '#FFFDF9';
+  ctx.fill();
+  ctx.restore();
+
+  // 2. 裁剪在球衣内部画浅蓝白蜡笔竖条纹
+  ctx.save();
+  ctx.beginPath();
+  outline.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.closePath();
+  ctx.clip();
+
+  ctx.fillStyle = '#F7FAFD';
+  ctx.fillRect(40, 55, 240, 205);
+
+  // 蜡笔斜排线涂抹浅天蓝竖条纹
+  const r = rng(209);
+  const stripes = [52, 104, 150, 196, 242];
+  stripes.forEach((sx) => {
+    ctx.fillStyle = 'rgba(126, 178, 230, 0.82)';
+    ctx.fillRect(sx, 56, 24, 200);
+    ctx.strokeStyle = 'rgba(104, 158, 216, 0.55)';
+    ctx.lineWidth = 4;
+    for (let k = 0; k < 28; k++) {
+      const yy = 60 + k * 7;
+      ctx.beginPath();
+      ctx.moveTo(sx - 2 + (r() - 0.5) * 4, yy);
+      ctx.lineTo(sx + 25 + (r() - 0.5) * 4, yy + 3);
+      ctx.stroke();
+    }
+  });
+
+  // 袖口与下摆暖黄/深蓝彩铅细装饰带
+  ctx.fillStyle = 'rgba(246, 202, 92, 0.85)';
+  ctx.fillRect(44, 134, 52, 10);
+  ctx.fillRect(224, 134, 52, 10);
+  ctx.restore();
+
+  // 3. 圆润白蓝领口
+  ctx.fillStyle = '#FFFDF9';
+  ctx.beginPath();
+  ctx.ellipse(160, 68, 42, 18, 0, 0, Math.PI);
+  ctx.fill();
+  roughLine(ctx, subdivide([[118, 62], [135, 82], [160, 86], [185, 82], [202, 62]], 8), {
+    color: '#485A70', width: 5.5, passes: 3, jitter: 1.1, seed: 31,
+  });
+
+  // 4. 球衣彩铅手抖外轮廓线
+  roughLine(ctx, subdivide([...outline, outline[0]], 12), {
+    color: '#3F4B59', width: 5.5, passes: 3, jitter: 1.3, seed: 32, alpha: 0.92,
+  });
+
+  // 5. 胸口圆润手绘号码「9」+ 左胸口迷你小金星徽章（不用快乐体缺辨识度的 9，改用圆润粗手绘字体）
+  ctx.save();
+  ctx.fillStyle = '#FFFDF9';
+  ctx.beginPath(); ctx.arc(160, 160, 33, 0, Math.PI * 2); ctx.fill();
+  ctx.font = '800 66px "Arial Rounded MT Bold", "Microsoft YaHei UI", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#33537A';
+  ctx.fillText('9', 160, 163);
+  // 小星星队徽
+  ctx.fillStyle = '#F4BD46';
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const rad = i % 2 ? 6 : 13;
+    const px = 194 + Math.cos(a) * rad, py = 108 + Math.sin(a) * rad;
+    i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  ctx.restore();
+  return c;
+}
+
+const REAL_SCARF_URL = './stickers/sigismondi_scarf_real.jpg';
+const _imgCache = new Map();
+function loadCachedImage(url) {
+  if (!url) return Promise.resolve(null);
+  if (_imgCache.has(url)) return _imgCache.get(url);
+  const p = new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = url;
+  });
+  _imgCache.set(url, p);
+  return p;
+}
+
+// 绘制「2014级意大利夺冠真实毛巾」手绘贴纸画布（直接贴真实冠军毛巾图 + 手账白边剪纸感）
+export function makeHandDrawnScarfCanvas(size = 360, realImg = null) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+  const s = size / 360;
+  ctx.save();
+  ctx.scale(s, s);
+
+  if (realImg) {
+    // 顶部俏皮手绘暖金丝带小标签「★ 2014 冠军毛巾 ★」
+    ctx.save();
+    ctx.translate(180, 108);
+    ctx.rotate(0.05);
+    ctx.fillStyle = '#FFFDF8';
+    ctx.beginPath();
+    ctx.roundRect(-92, -24, 184, 42, 21);
+    ctx.fill();
+    ctx.fillStyle = '#F5C44E';
+    ctx.beginPath();
+    ctx.roundRect(-84, -18, 168, 30, 15);
+    ctx.fill();
+    ctx.fillStyle = '#332C26';
+    ctx.font = `700 17px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('★ 2014 冠军毛巾 ★', 0, -2);
+    ctx.restore();
+
+    // 真实冠军毛巾横幅贴纸（微倾 -5°，手账白色剪纸衬底 + 彩铅描边 + 完整原图）
+    ctx.save();
+    ctx.translate(180, 198);
+    ctx.rotate(-0.088);
+
+    const w = 316;
+    const h = 68;
+    const pad = 12;
+
+    // 白色剪纸贴纸衬边
+    ctx.shadowColor = 'rgba(30, 26, 22, 0.22)';
+    ctx.shadowBlur = 14;
+    ctx.shadowOffsetY = 6;
+    ctx.fillStyle = '#FFFDF9';
+    ctx.beginPath();
+    ctx.roundRect(-w / 2 - pad, -h / 2 - pad, w + pad * 2, h + pad * 2, 16);
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+
+    // 裁剪绘制完整真实毛巾图（完整呈现「中国足球小将 是冠军!!」+ 后空翻 + 流苏）
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(-w / 2, -h / 2, w, h, 8);
+    ctx.clip();
+    ctx.fillStyle = '#1B2A4E';
+    ctx.fillRect(-w / 2, -h / 2, w, h);
+    ctx.drawImage(realImg, -w / 2, -h / 2, w, h);
+    ctx.restore();
+
+    // 细手绘彩铅外框
+    roughLine(ctx, subdivide([
+      [-w / 2 - 2, -h / 2 - 2],
+      [w / 2 + 2, -h / 2 - 2],
+      [w / 2 + 2, h / 2 + 2],
+      [-w / 2 - 2, h / 2 + 2],
+      [-w / 2 - 2, -h / 2 - 2],
+    ], 14), { color: '#2E3B52', width: 3.4, passes: 2, jitter: 0.9, seed: 530, alpha: 0.82 });
+
+    ctx.restore();
+    ctx.restore();
+    return c;
+  }
+
+  // 兜底：原手绘折巾形态（仅在真实图片尚未就绪时短暂占位）
+  ctx.scale(360 / 320, 360 / 320);
+  ctx.fillStyle = '#FFFDF9';
+  ctx.beginPath();
+  ctx.roundRect(42, 68, 236, 186, 32);
+  ctx.fill();
+  ctx.fillStyle = '#1E386A';
+  ctx.beginPath();
+  ctx.roundRect(64, 88, 192, 62, 22);
+  ctx.fill();
+  ctx.fillRect(68, 128, 62, 92);
+  ctx.fillRect(190, 128, 62, 92);
+  ctx.fillStyle = '#F7FAFD';
+  ctx.fillRect(72, 102, 176, 10);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '800 30px "Arial Rounded MT Bold", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('2014', 160, 130);
+  ctx.restore();
+  return c;
+}
+
+// 绘制小背包格子用的紧凑横向真实毛巾缩略图
+function makeScarfSlotThumbDataURL(realImg) {
+  if (!realImg) return makeHandDrawnScarfCanvas(240, null).toDataURL('image/png');
+  const c = document.createElement('canvas');
+  c.width = 240;
+  c.height = 96;
+  const ctx = c.getContext('2d');
+  ctx.save();
+  ctx.translate(120, 48);
+  ctx.rotate(-0.045);
+  const w = 212;
+  const h = 48;
+  ctx.fillStyle = '#FFFDF9';
+  ctx.beginPath();
+  ctx.roundRect(-w / 2 - 7, -h / 2 - 7, w + 14, h + 14, 11);
+  ctx.fill();
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(-w / 2, -h / 2, w, h, 6);
+  ctx.clip();
+  ctx.drawImage(realImg, -w / 2, -h / 2, w, h);
+  ctx.restore();
+  ctx.strokeStyle = 'rgba(46, 59, 82, 0.55)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(-w / 2, -h / 2, w, h, 6);
+  ctx.stroke();
+  ctx.restore();
+  return c.toDataURL('image/png');
+}
+
+// 绘制手绘蜡笔风「九周年大事记纪念星章」贴纸画布
+export function makeHandDrawnStarCanvas(yearStr = '', size = 360) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+  const s = size / 360;
+  ctx.save();
+  ctx.scale(s, s);
+
+  const cx = 180;
+  const cy = yearStr ? 164 : 180;
+  const outerR = 112;
+  const innerR = 54;
+  const pts = [];
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const r = i % 2 === 0 ? outerR : innerR;
+    pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
+  }
+
+  // 1. 暖白色剪纸贴纸宽衬底
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.closePath();
+  ctx.strokeStyle = '#FFFDF9';
+  ctx.lineWidth = 30;
+  ctx.stroke();
+  ctx.fillStyle = '#FFFDF9';
+  ctx.fill();
+  ctx.restore();
+
+  // 2. 暖金琥珀蜡笔填充与斜向蜡笔笔触
+  ctx.save();
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.closePath();
+  const grad = ctx.createLinearGradient(cx - 70, cy - 105, cx + 80, cy + 105);
+  grad.addColorStop(0, '#FCE074');
+  grad.addColorStop(0.55, '#F5C244');
+  grad.addColorStop(1, '#E69B35');
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.clip();
+
+  const r = rng(407);
+  ctx.strokeStyle = 'rgba(255, 248, 212, 0.45)';
+  ctx.lineWidth = 5;
+  for (let k = -12; k < 16; k++) {
+    const yy = cy - 110 + k * 14;
+    ctx.beginPath();
+    ctx.moveTo(cx - 120, yy + (r() - 0.5) * 4);
+    ctx.lineTo(cx + 120, yy - 24 + (r() - 0.5) * 4);
+    ctx.stroke();
+  }
+  // 胖嘟嘟奶油高光点
+  ctx.fillStyle = 'rgba(255, 253, 242, 0.72)';
+  ctx.beginPath();
+  ctx.ellipse(cx - 24, cy - 38, 22, 12, -0.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // 3. 手抖彩铅暖棕轮廓线
+  roughLine(ctx, subdivide([...pts, pts[0]], 10), {
+    color: '#63431F', width: 5.2, passes: 3, jitter: 1.3, seed: 412, alpha: 0.92,
+  });
+
+  // 4. 若带年份，底部叠加一枚手绘奶油年份缎带章
+  if (yearStr) {
+    ctx.save();
+    ctx.translate(cx, 286);
+    ctx.rotate(-0.035);
+    ctx.fillStyle = '#FFFDF9';
+    ctx.beginPath();
+    ctx.roundRect(-78, -26, 156, 52, 26);
+    ctx.fill();
+    ctx.fillStyle = '#EA7862';
+    ctx.beginPath();
+    ctx.roundRect(-70, -19, 140, 38, 19);
+    ctx.fill();
+    ctx.fillStyle = '#FFFDF8';
+    ctx.font = `800 24px "Arial Rounded MT Bold", ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(yearStr), 0, 1);
+    ctx.restore();
+  }
+
+  crayonGrain(ctx, 360, 360, 0.12, 419);
+  ctx.restore();
+  return c;
+}
+
+// 绘制「球星卡」手绘剪纸贴纸画布（保持 440:605 原比例不拉伸 + 手账白边 + 彩铅框线）
+export function makeHandDrawnCardCanvas(cardImg, card = {}, size = 360) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+  const s = size / 360;
+  ctx.save();
+  ctx.scale(s, s);
+
+  ctx.translate(180, 180);
+  ctx.rotate(-0.055);
+
+  const w = 192;
+  const h = 264; // 严格贴合 440:605 比例
+  const pad = 12;
+
+  // 白色手绘贴纸衬底边
+  ctx.shadowColor = 'rgba(30, 24, 18, 0.28)';
+  ctx.shadowBlur = 16;
+  ctx.shadowOffsetY = 7;
+  ctx.fillStyle = '#FFFDF9';
+  ctx.beginPath();
+  ctx.roundRect(-w / 2 - pad, -h / 2 - pad, w + pad * 2, h + pad * 2, 20);
+  ctx.fill();
+  ctx.shadowColor = 'transparent';
+
+  // 绘制球星卡原图（含未加载时的暖金兜底）
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(-w / 2, -h / 2, w, h, 13);
+  ctx.clip();
+  if (cardImg) {
+    ctx.drawImage(cardImg, -w / 2, -h / 2, w, h);
+  } else {
+    const g = ctx.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2);
+    g.addColorStop(0, card.pool === 'real' ? '#D6A246' : '#C94D40');
+    g.addColorStop(1, card.pool === 'real' ? '#184A42' : '#8E2A22');
+    ctx.fillStyle = g;
+    ctx.fillRect(-w / 2, -h / 2, w, h);
+    ctx.fillStyle = '#FFFDF8';
+    ctx.font = `700 24px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(card.name || '小将球星卡', 0, 0);
+  }
+  ctx.restore();
+
+  // 手绘彩铅边框（金卡暖金色、Q版卡暖炭黑）
+  const edgeCol = card.pool === 'real' ? '#C7922E' : '#3A332E';
+  roughLine(ctx, subdivide([
+    [-w / 2 - 2, -h / 2 - 2],
+    [w / 2 + 2, -h / 2 - 2],
+    [w / 2 + 2, h / 2 + 2],
+    [-w / 2 - 2, h / 2 + 2],
+    [-w / 2 - 2, -h / 2 - 2],
+  ], 14), { color: edgeCol, width: 4.0, passes: 2, jitter: 1.0, seed: 615, alpha: 0.88 });
+
+  ctx.restore();
+  return c;
+}
+
+// 绘制右下角极简手绘贴纸风「双肩小背包」图标画布
+function makeBagStickerCanvas(hasItems = false) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 160;
+  const ctx = c.getContext('2d');
+
+  // 白色贴纸衬边
+  ctx.fillStyle = '#FFFDF8';
+  ctx.beginPath();
+  ctx.arc(80, 86, 56, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 顶部提手环
+  roughLine(ctx, subdivide([[63, 44], [68, 26], [92, 26], [97, 44]], 6), {
+    color: '#6E5544', width: 6, passes: 3, jitter: 1.0, seed: 11,
+  });
+
+  // 包身（暖奶油杏黄色蜡笔涂抹）
+  ctx.fillStyle = '#F5C96B';
+  ctx.beginPath();
+  ctx.roundRect(38, 42, 84, 86, 26);
+  ctx.fill();
+
+  // 包盖（柔和天蓝色，呼应小将球衣）
+  ctx.fillStyle = '#82B2E3';
+  ctx.beginPath();
+  ctx.roundRect(38, 42, 84, 40, [24, 24, 14, 14]);
+  ctx.fill();
+
+  // 前小口袋
+  ctx.fillStyle = '#FCE6A6';
+  ctx.beginPath();
+  ctx.roundRect(50, 88, 60, 32, 12);
+  ctx.fill();
+
+  // 皮扣带
+  ctx.fillStyle = '#D97A54';
+  ctx.beginPath();
+  ctx.roundRect(73, 68, 14, 22, 5);
+  ctx.fill();
+
+  // 彩铅手抖轮廓描边
+  const bodyPts = [];
+  for (let i = 0; i <= 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    bodyPts.push([80 + Math.cos(a) * 43, 85 + Math.sin(a) * 44]);
+  }
+  roughLine(ctx, bodyPts, { color: '#3B3530', width: 4.8, passes: 3, jitter: 1.2, seed: 19 });
+  roughLine(ctx, subdivide([[39, 78], [62, 83], [98, 83], [121, 78]], 8), {
+    color: '#3B3530', width: 4.2, passes: 2, jitter: 1.0, seed: 20,
+  });
+
+  // 若背包已有收集物，在前袋画一颗可爱的小红星贴纸标记（不放生硬数字红点！）
+  if (hasItems) {
+    ctx.fillStyle = '#EA5B47';
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + (i * Math.PI) / 5;
+      const rad = i % 2 ? 4.5 : 10.5;
+      const px = 80 + Math.cos(a) * rad, py = 104 + Math.sin(a) * rad;
+      i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  crayonGrain(ctx, 160, 160, 0.16, 29);
+  return c;
+}
+
+// 绘制手绘贴纸风「带球跑切换」小足球图标（按键 Space / B）
+function makeDribbleStickerCanvas(active = false) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 160;
+  const ctx = c.getContext('2d');
+
+  ctx.fillStyle = active ? '#FFF5DE' : '#FFFDF8';
+  ctx.beginPath();
+  ctx.arc(80, 84, 54, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (active) {
+    // 激活时绘制柔和橙金蜡笔内圈晕染 + 三道飞奔速度线
+    ctx.fillStyle = 'rgba(244, 174, 88, 0.34)';
+    ctx.beginPath();
+    ctx.arc(80, 84, 46, 0, Math.PI * 2);
+    ctx.fill();
+    roughLine(ctx, [[22, 66], [48, 66]], { color: '#E26C48', width: 5.5, passes: 2, seed: 41 });
+    roughLine(ctx, [[16, 86], [44, 86]], { color: '#E26C48', width: 5.5, passes: 2, seed: 42 });
+    roughLine(ctx, [[24, 106], [48, 106]], { color: '#E26C48', width: 5.5, passes: 2, seed: 43 });
+  }
+
+  const bx = active ? 92 : 80;
+  const by = 84;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.beginPath();
+  ctx.arc(bx, by, 31, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 中央五边形与边斑
+  ctx.fillStyle = '#383A40';
+  ctx.beginPath();
+  for (let k = 0; k < 5; k++) {
+    const a = (k * 72 - 90) * (Math.PI / 180);
+    const px = bx + Math.cos(a) * 12, py = by + Math.sin(a) * 12;
+    k ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+
+  for (let k = 0; k < 5; k++) {
+    const a = (k * 72 - 90) * (Math.PI / 180);
+    ctx.beginPath();
+    ctx.arc(bx + Math.cos(a) * 27, by + Math.sin(a) * 27, 6.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const ring = Array.from({ length: 25 }, (_, i) => [bx + Math.cos((i / 24) * 6.283) * 31, by + Math.sin((i / 24) * 6.283) * 31]);
+  roughLine(ctx, ring, { color: active ? '#D85A3A' : '#3B3530', width: 4.8, passes: 3, jitter: 1.1, seed: 44 });
+  crayonGrain(ctx, 160, 160, 0.14, 45);
+  return c;
+}
+
+// 绘制手绘贴纸风「切换伙伴角色」小头像图标（按键 C）
+function makeBuddySwapStickerCanvas(currentId = 'lyu') {
+  const c = document.createElement('canvas');
+  c.width = c.height = 160;
+  const ctx = c.getContext('2d');
+
+  ctx.fillStyle = '#FFFDF8';
+  ctx.beginPath();
+  ctx.arc(80, 84, 54, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (currentId === 'lyu') {
+    // 当前操控吕孟洋时，显示「红衣弯眼小将」贴纸头像提示可切换他！
+    ctx.fillStyle = '#C94938';
+    ctx.beginPath(); ctx.ellipse(80, 118, 28, 16, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#F3D2B3';
+    ctx.beginPath(); ctx.ellipse(80, 84, 34, 29, 0, 0, Math.PI * 2); ctx.fill();
+    // 炭黑波浪圆帽发
+    ctx.fillStyle = '#3B3C3A';
+    ctx.beginPath(); ctx.arc(80, 76, 34, Math.PI * 0.96, Math.PI * 2.04); ctx.fill();
+    // 弯弯笑眼 + 橘腮红
+    ctx.fillStyle = 'rgba(238, 152, 88, 0.78)';
+    ctx.beginPath(); ctx.arc(60, 92, 8.5, 0, Math.PI * 2); ctx.arc(100, 92, 8.5, 0, Math.PI * 2); ctx.fill();
+    roughLine(ctx, [[58, 84], [65, 79], [72, 84]], { color: '#33312F', width: 4.2, passes: 2, seed: 51 });
+    roughLine(ctx, [[88, 84], [95, 79], [102, 84]], { color: '#33312F', width: 4.2, passes: 2, seed: 52 });
+  } else {
+    // 当前操控红衣小将时，显示「小雪豹吕孟洋」贴纸头像提示可切回！
+    ctx.fillStyle = '#84B2E2';
+    ctx.beginPath(); ctx.ellipse(80, 118, 28, 16, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#EBEEF2';
+    ctx.beginPath(); ctx.arc(56, 58, 12, 0, Math.PI * 2); ctx.arc(104, 58, 12, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(80, 84, 34, 29, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#F6E4A6';
+    ctx.beginPath(); ctx.ellipse(80, 62, 11, 6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#2F2B28';
+    ctx.beginPath(); ctx.arc(66, 84, 4.2, 0, Math.PI * 2); ctx.arc(94, 84, 4.2, 0, Math.PI * 2); ctx.fill();
+  }
+
+  const outer = Array.from({ length: 25 }, (_, i) => [80 + Math.cos((i / 24) * 6.283) * 44, 84 + Math.sin((i / 24) * 6.283) * 44]);
+  roughLine(ctx, outer, { color: '#3B3530', width: 4.2, passes: 2, jitter: 1.0, seed: 55, alpha: 0.72 });
+  crayonGrain(ctx, 160, 160, 0.14, 56);
+  return c;
+}
+
+// 在光效画布上绘制手绘风格闪烁光芒与四角星（支持切帧 boil 抖动）
+function drawHandDrawnRays(ctx, W, H, frameSeed, pulse = 1.0) {
+  ctx.clearRect(0, 0, W, H);
+  const cx = W / 2, cy = H / 2;
+  const r = rng(frameSeed * 97 + 13);
+
+  // 柔和暖奶油底晕
+  const g = ctx.createRadialGradient(cx, cy, 18, cx, cy, W * 0.44);
+  g.addColorStop(0, 'rgba(255, 248, 214, 0.88)');
+  g.addColorStop(0.52, 'rgba(255, 235, 168, 0.34)');
+  g.addColorStop(1, 'rgba(255, 235, 168, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+
+  // 12 道粗糙彩铅放射短光束（不连成死板圆盘，留有手绘呼吸断口）
+  const rayCount = 12;
+  for (let i = 0; i < rayCount; i++) {
+    const baseA = (i / rayCount) * Math.PI * 2 + (frameSeed % 2) * 0.04;
+    const innerR = (106 + (i % 2) * 14) * pulse;
+    const outerR = (162 + (i % 3) * 24 + r() * 10) * pulse;
+    const x0 = cx + Math.cos(baseA) * innerR;
+    const y0 = cy + Math.sin(baseA) * innerR;
+    const x1 = cx + Math.cos(baseA) * outerR;
+    const y1 = cy + Math.sin(baseA) * outerR;
+    roughLine(ctx, subdivide([[x0, y0], [x1, y1]], 10), {
+      color: i % 3 === 0 ? '#F2935C' : '#F5C44E',
+      width: 6.5,
+      passes: 3,
+      jitter: 1.8,
+      seed: frameSeed * 17 + i,
+      alpha: 0.9,
+    });
+  }
+
+  // 6 颗手绘四角闪星 ✦ 与彩铅小圆点
+  const sparkles = [
+    [-142, -112, 20, '#F5C249'],
+    [148, -98, 22, '#F28668'],
+    [-156, 78, 17, '#7EB3E6'],
+    [142, 114, 19, '#F5C249'],
+    [0, -172, 16, '#F28668'],
+    [-52, 164, 15, '#86CCA6'],
+  ];
+  sparkles.forEach(([dx, dy, sz, col], idx) => {
+    const sx = cx + dx * pulse + (r() - 0.5) * 5;
+    const sy = cy + dy * pulse + (r() - 0.5) * 5;
+    const k = sz * (0.82 + ((frameSeed + idx) % 3) * 0.14);
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy - k);
+    ctx.quadraticCurveTo(sx + k * 0.22, sy - k * 0.22, sx + k, sy);
+    ctx.quadraticCurveTo(sx + k * 0.22, sy + k * 0.22, sx, sy + k);
+    ctx.quadraticCurveTo(sx - k * 0.22, sy + k * 0.22, sx - k, sy);
+    ctx.quadraticCurveTo(sx - k * 0.22, sy - k * 0.22, sx, sy - k);
+    ctx.fill();
+    roughLine(ctx, [[sx - k, sy], [sx + k, sy]], { color: col, width: 3, passes: 2, seed: idx + frameSeed });
+    roughLine(ctx, [[sx, sy - k], [sx, sy + k]], { color: col, width: 3, passes: 2, seed: idx + 20 + frameSeed });
+  });
+}
+
+export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCharacter, onOpenGachaCloseup, onQuickJump }) {
+  // 注入专属极简手账风样式
+  const style = document.createElement('style');
+  style.textContent = `
+    .bag-sticker-btn, .mini-sticker-btn {
+      position: fixed;
+      bottom: max(18px, env(safe-area-inset-bottom, 18px));
+      z-index: 30;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      padding: 0;
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.7);
+      transition: opacity 0.35s ease, transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+      filter: drop-shadow(0 4px 10px rgba(45, 38, 30, 0.16));
+    }
+    .bag-sticker-btn {
+      right: max(18px, env(safe-area-inset-right, 18px));
+      width: 62px;
+      height: 62px;
+    }
+    .mini-sticker-btn.dribble-btn {
+      right: calc(max(18px, env(safe-area-inset-right, 18px)) + 68px);
+      width: 56px;
+      height: 56px;
+    }
+    .mini-sticker-btn.swap-btn {
+      right: calc(max(18px, env(safe-area-inset-right, 18px)) + 130px);
+      width: 56px;
+      height: 56px;
+    }
+    .bag-sticker-btn.visible, .mini-sticker-btn.visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: scale(1);
+    }
+    .bag-sticker-btn:hover, .mini-sticker-btn:hover {
+      transform: scale(1.08) rotate(-4deg);
+    }
+    .bag-sticker-btn.pop-hit, .mini-sticker-btn.pop-hit {
+      animation: bagSquash 0.52s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    /* 左下角珊瑚橙「抽卡」贴纸按钮 + 柔和纸片快捷导览（严格对齐参考图1左下角样式） */
+    .left-dock-bar {
+      position: fixed;
+      left: max(18px, env(safe-area-inset-left, 18px));
+      bottom: max(18px, env(safe-area-inset-bottom, 18px));
+      z-index: 30;
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(12px);
+      transition: opacity 0.35s ease, transform 0.30s cubic-bezier(0.34, 1.56, 0.64, 1);
+      font-family: ${FONT};
+    }
+    .left-dock-bar.visible {
+      opacity: 1;
+      pointer-events: none;
+      transform: none;
+    }
+    .left-dock-bar.visible .gacha-coral-btn,
+    .left-dock-bar.visible .qnav-pill {
+      pointer-events: auto;
+    }
+    .gacha-coral-btn {
+      position: relative;
+      width: 68px;
+      height: 78px;
+      border-radius: 16px;
+      border: none;
+      background: linear-gradient(165deg, #F48F79 0%, #EA7862 100%);
+      color: #FFFDF8;
+      font-family: ${FONT};
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      box-shadow: 0 6px 16px rgba(214, 96, 74, 0.32), inset 0 1.5px 0 rgba(255,255,255,0.45);
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+      flex-shrink: 0;
+    }
+    .gacha-coral-btn:hover {
+      transform: translateY(-4px) scale(1.05);
+    }
+    .gacha-coral-btn .gc-ticket-dot {
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      min-width: 22px;
+      height: 22px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: #F6C84C;
+      color: #3A332E;
+      border: 2px solid #FFFDF8;
+      font-size: 11.5px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.16);
+    }
+    .quick-nav-pills {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow-x: auto;
+      max-width: calc(100vw - 295px);
+      padding: 4px 2px;
+      scrollbar-width: none;
+    }
+    .quick-nav-pills::-webkit-scrollbar { display: none; }
+    .qnav-pill {
+      border: 1.5px solid rgba(74, 67, 60, 0.14);
+      background: rgba(253, 252, 249, 0.94);
+      color: #3B3530;
+      font-family: ${FONT};
+      font-size: 14px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(45, 38, 30, 0.09);
+      white-space: nowrap;
+      transition: transform 0.16s ease, background 0.16s ease;
+    }
+    .qnav-pill:hover {
+      transform: translateY(-2px);
+      background: #FFFDF8;
+    }
+    @media (max-width: 680px) {
+      .left-dock-bar {
+        right: max(14px, env(safe-area-inset-right, 14px));
+        flex-direction: column-reverse;
+        align-items: flex-start;
+        gap: 8px;
+      }
+      .gacha-coral-btn { width: 58px; height: 64px; border-radius: 14px; }
+      .quick-nav-pills {
+        width: 100%;
+        max-width: none;
+        gap: 6px;
+        justify-content: flex-start;
+      }
+      .qnav-pill { font-size: 12px; padding: 5px 10px; }
+      .bag-sticker-btn { width: 54px; height: 54px; }
+      .mini-sticker-btn.dribble-btn { width: 48px; height: 48px; right: calc(max(14px, env(safe-area-inset-right, 14px)) + 58px); }
+      .mini-sticker-btn.swap-btn { width: 48px; height: 48px; right: calc(max(14px, env(safe-area-inset-right, 14px)) + 110px); }
+    }
+    @keyframes bagSquash {
+      0%   { transform: scale(1); }
+      30%  { transform: scale(1.34, 0.82) rotate(-6deg); }
+      62%  { transform: scale(0.90, 1.18) rotate(4deg); }
+      100% { transform: scale(1) rotate(0deg); }
+    }
+    .bag-sticker-btn canvas, .mini-sticker-btn canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* 屏幕中央宝物闪光展示层（层级高于抽卡遮罩与图鉴弹窗，确保卡片也能直飞入右下角小背包） */
+    .item-showcase-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 62;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+    .item-showcase-layer.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .item-showcase-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(34, 31, 27, 0.46);
+      transition: opacity 0.3s ease;
+    }
+    .item-flyer {
+      position: absolute;
+      left: 0; top: 0;
+      width: 340px; height: 340px;
+      margin-left: -170px; margin-top: -170px;
+      pointer-events: none;
+      will-change: transform, opacity;
+    }
+    .item-flyer .rays-canvas {
+      position: absolute;
+      inset: -50px;
+      width: 440px; height: 440px;
+    }
+    .item-flyer .item-canvas {
+      position: absolute;
+      left: 25px; top: 25px;
+      width: 290px; height: 290px;
+      filter: drop-shadow(0 8px 18px rgba(40, 32, 24, 0.24));
+    }
+    .item-caption {
+      position: absolute;
+      left: 50%;
+      top: calc(50% + 146px);
+      width: min(92vw, 480px);
+      transform: translateX(-50%);
+      text-align: center;
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.25s ease;
+    }
+    .item-caption h3 {
+      font-family: ${FONT};
+      font-weight: 400;
+      font-size: clamp(22px, 5.2vw, 30px);
+      color: #FFFDF8;
+      text-shadow: 0 2px 10px rgba(24, 20, 16, 0.45);
+      margin-bottom: 8px;
+      letter-spacing: 0.8px;
+      line-height: 1.28;
+    }
+    .item-caption p {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #3E3731;
+      padding: 7px 22px;
+      font-size: 15.5px;
+      z-index: 1;
+    }
+    .item-caption p::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background: #FFFDF8;
+      border-radius: 999px;
+      filter: url(#crayon-edge);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.18);
+    }
+
+    /* 右下角小背包点击展开的手账便签收集册 */
+    .bag-notebook-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 52;
+      background: rgba(30, 28, 25, 0.46);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.24s ease;
+    }
+    .bag-notebook-modal.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .bag-notebook-sheet {
+      position: relative;
+      width: min(378px, 92vw);
+      max-height: 84vh;
+      overflow-y: auto;
+      background-color: #FBFBF8;
+      background-image:
+        linear-gradient(to right, rgba(218, 213, 204, 0.45) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(218, 213, 204, 0.45) 1px, transparent 1px);
+      background-size: 20px 20px;
+      border-radius: 18px;
+      padding: 24px 18px 18px;
+      box-shadow: 0 14px 36px rgba(28, 24, 20, 0.26);
+      border: 2.5px solid #4A433C;
+      transform: translateY(12px) rotate(-1deg);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      text-align: center;
+    }
+    .bag-notebook-modal.open .bag-notebook-sheet {
+      transform: translateY(0) rotate(-0.6deg);
+    }
+    /* 顶部手账和纸胶带装饰 */
+    .bag-tape {
+      position: absolute;
+      top: -13px; left: 50%;
+      transform: translateX(-50%) rotate(2deg);
+      width: 108px; height: 26px;
+      background: rgba(245, 201, 107, 0.82);
+      filter: url(#crayon-edge);
+    }
+    .bag-sheet-title {
+      font-size: 22px;
+      color: #342F2B;
+      margin-bottom: 4px;
+    }
+    .bag-sheet-sub {
+      font-size: 13px;
+      color: #8A8177;
+      margin-bottom: 14px;
+    }
+    .bag-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .bag-slot {
+      background: rgba(255, 253, 248, 0.86);
+      border: 2px dashed #C9C1B6;
+      border-radius: 14px;
+      padding: 8px 6px;
+      min-height: 98px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .bag-slot.collected {
+      border-style: solid;
+      border-color: #82B2E3;
+      background: #FFFDF9;
+    }
+    .bag-slot img {
+      width: 62px; height: 62px;
+      object-fit: contain;
+      margin-bottom: 4px;
+    }
+    .bag-slot img.wide-sticker {
+      width: 100%;
+      max-width: 132px;
+      height: 58px;
+      object-fit: contain;
+    }
+    .bag-slot .slot-name {
+      font-size: 14px;
+      color: #3B3530;
+    }
+    .bag-slot .slot-empty {
+      font-size: 26px;
+      color: #C8C0B4;
+      margin-bottom: 4px;
+    }
+    .bag-close-btn {
+      position: relative;
+      border: none;
+      background: transparent;
+      color: #FFFDF8;
+      font-family: ${FONT};
+      font-size: 16px;
+      padding: 8px 30px;
+      cursor: pointer;
+      z-index: 1;
+    }
+    .bag-close-btn::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background: #3B3530;
+      border-radius: 999px;
+      filter: url(#crayon-edge);
+    }
+  `;
+  document.head.appendChild(style);
+
+  const jerseyCanvas = makeHandDrawnJerseyCanvas(360);
+  const jerseyDataURL = jerseyCanvas.toDataURL('image/png');
+  const starThumbDataURL = makeHandDrawnStarCanvas('', 180).toDataURL('image/png');
+  let realScarfImg = null;
+  let scarfDataURL = makeScarfSlotThumbDataURL(null);
+  loadCachedImage(REAL_SCARF_URL).then((img) => {
+    if (!img) return;
+    realScarfImg = img;
+    scarfDataURL = makeScarfSlotThumbDataURL(img);
+    if (modal.classList.contains('open')) renderBagSlots();
+  });
+
+  // 1. 右下角手绘小背包贴纸按钮 + 带球跑贴纸 + 伙伴切换贴纸
+  const bagBtn = document.createElement('button');
+  bagBtn.className = 'bag-sticker-btn';
+  bagBtn.type = 'button';
+  bagBtn.title = '打开手账小背包';
+  bagBtn.setAttribute('aria-label', '打开收集小背包');
+  document.body.appendChild(bagBtn);
+
+  const dribbleBtn = document.createElement('button');
+  dribbleBtn.className = 'mini-sticker-btn dribble-btn';
+  dribbleBtn.type = 'button';
+  dribbleBtn.title = '切换带球跑模式 (快捷键: Space / B)';
+  dribbleBtn.setAttribute('aria-label', '切换带球跑模式');
+  document.body.appendChild(dribbleBtn);
+
+  const swapBtn = document.createElement('button');
+  swapBtn.className = 'mini-sticker-btn swap-btn';
+  swapBtn.type = 'button';
+  swapBtn.title = '切换操控角色 (快捷键: C)';
+  swapBtn.setAttribute('aria-label', '切换操控角色');
+  document.body.appendChild(swapBtn);
+
+  // 左下角珊瑚橙「抽卡」卡包按钮 + 快捷展区导览胶囊（复刻参考图1左下角！）
+  const leftDock = document.createElement('div');
+  leftDock.className = 'left-dock-bar';
+  leftDock.innerHTML = `
+    <button type="button" class="gacha-coral-btn" id="dock-gacha-btn" title="进入3D球星抽卡孵化台">
+      <span class="gc-ticket-dot" id="dock-ticket-dot">1</span>
+      <svg width="32" height="32" viewBox="0 0 40 40" fill="none">
+        <rect x="13" y="6" width="19" height="26" rx="4" transform="rotate(9 13 6)" fill="rgba(255,253,248,0.55)"/>
+        <rect x="7" y="7" width="20" height="27" rx="4.5" fill="#FFFDF8"/>
+        <circle cx="17" cy="20.5" r="5" fill="#EA7862"/>
+      </svg>
+      <span style="font-size:14px;letter-spacing:1px;">抽卡</span>
+    </button>
+    <div class="quick-nav-pills">
+      <button type="button" class="qnav-pill" data-jump="chronicle">九周年大事记</button>
+      <button type="button" class="qnav-pill" data-jump="italy_flip">2026空翻</button>
+      <button type="button" class="qnav-pill" data-jump="pitch">绿茵球场</button>
+      <button type="button" class="qnav-pill" data-jump="locker">更衣室</button>
+    </div>
+  `;
+  document.body.appendChild(leftDock);
+
+  leftDock.querySelector('#dock-gacha-btn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    sfx.boing?.(1);
+    onOpenGachaCloseup?.();
+  });
+  leftDock.querySelectorAll('.qnav-pill').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      sfx.pop?.(1);
+      onQuickJump?.(btn.dataset.jump);
+    });
+  });
+
+  function refreshBagIcon() {
+    const hasItems = (playerStore.profile?.inventory?.length || 0) > 0;
+    bagBtn.innerHTML = '';
+    bagBtn.appendChild(makeBagStickerCanvas(hasItems));
+    const tickets = playerStore.getGachaTickets?.() ?? 1;
+    const dotEl = leftDock.querySelector('#dock-ticket-dot');
+    if (dotEl) {
+      dotEl.textContent = String(tickets);
+      dotEl.style.display = tickets > 0 ? 'flex' : 'none';
+    }
+  }
+  playerStore.onChange?.(() => refreshBagIcon());
+  function setDribbleState(isOn) {
+    dribbleBtn.innerHTML = '';
+    dribbleBtn.appendChild(makeDribbleStickerCanvas(isOn));
+    dribbleBtn.classList.remove('pop-hit');
+    void dribbleBtn.offsetWidth;
+    dribbleBtn.classList.add('pop-hit');
+  }
+  function setActiveCharacterIcon(charId) {
+    swapBtn.innerHTML = '';
+    swapBtn.appendChild(makeBuddySwapStickerCanvas(charId));
+    swapBtn.classList.remove('pop-hit');
+    void swapBtn.offsetWidth;
+    swapBtn.classList.add('pop-hit');
+  }
+
+  refreshBagIcon();
+  dribbleBtn.appendChild(makeDribbleStickerCanvas(false));
+  swapBtn.appendChild(makeBuddySwapStickerCanvas('lyu'));
+
+  dribbleBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (onToggleDribble) onToggleDribble();
+  });
+  swapBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (onSwapCharacter) onSwapCharacter();
+  });
+
+  // 2. 手账便签背包弹窗
+  const modal = document.createElement('div');
+  modal.className = 'bag-notebook-modal';
+  modal.innerHTML = `
+    <div class="bag-notebook-sheet">
+      <div class="bag-tape"></div>
+      <div class="bag-sheet-title">吕孟洋的手账小背包</div>
+      <div class="bag-sheet-sub">在世界里探索发现的纪念藏品</div>
+      <div class="bag-grid" id="bag-slots"></div>
+      <button type="button" class="bag-close-btn">合上手账</button>
+    </div>
+  `;
+  document.body.appendChild(modal);
+
+  function renderBagSlots() {
+    const inv = playerStore.profile?.inventory || [];
+    const hasScarf = inv.some(x => x.id === 'scarf_2014_sigismondi');
+    const hasJersey = inv.some(x => x.id === 'jersey_no9');
+    const stamps = inv.filter(x => x.category === 'chronicle_stamp');
+    const gachaCards = inv.filter(x => x.category === 'gacha_card');
+    const visitedCount = (playerStore.profile?.visitedStages || []).length;
+    const slotsEl = modal.querySelector('#bag-slots');
+
+    const firstCard = gachaCards[gachaCards.length - 1];
+    const defs = [
+      hasScarf
+        ? `<div class="bag-slot collected"><img class="wide-sticker" src="${scarfDataURL}" alt="2014级意大利夺冠毛巾"/><span class="slot-name">意大利夺冠毛巾</span></div>`
+        : `<div class="bag-slot"><span class="slot-empty">🧣</span><span class="slot-name" style="color:#ACA499">2026空翻待领</span></div>`,
+      hasJersey
+        ? `<div class="bag-slot collected"><img src="${jerseyDataURL}" alt="蓝白条纹球衣"/><span class="slot-name">小将蓝白球衣</span></div>`
+        : `<div class="bag-slot"><span class="slot-empty">？</span><span class="slot-name" style="color:#ACA499">更衣室待发现</span></div>`,
+      stamps.length > 0
+        ? `<div class="bag-slot collected"><img src="${starThumbDataURL}" alt="大事记星章"/><span class="slot-name">大事记星章 ${stamps.length}/8</span></div>`
+        : `<div class="bag-slot"><span class="slot-empty">☆</span><span class="slot-name" style="color:#ACA499">大事记星章 0/8</span></div>`,
+      firstCard
+        ? `<div class="bag-slot collected"><img src="${firstCard.meta?.image || ''}" alt="${firstCard.name}" style="border-radius:6px;"/><span class="slot-name">球星卡 ×${gachaCards.length}</span></div>`
+        : `<div class="bag-slot"><span class="slot-empty">🃏</span><span class="slot-name" style="color:#ACA499">中央抽卡待抽取</span></div>`,
+      `<div class="bag-slot ${playerStore.profile?.serialNo ? 'collected' : ''}"><span class="slot-empty" style="font-size:18px;color:#5A524A;">${playerStore.profile?.serialNo || '🎟️'}</span><span class="slot-name">抽卡券 ×${playerStore.getGachaTickets?.() ?? 1}</span></div>`,
+      `<div class="bag-slot ${visitedCount > 0 ? 'collected' : ''}"><div style="font-size:28px;margin-bottom:2px;">🗺️</div><span class="slot-name">已探索展区 ${visitedCount}/9</span></div>`,
+    ];
+    slotsEl.innerHTML = defs.join('');
+  }
+
+  bagBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    sfx.pop(2);
+    renderBagSlots();
+    modal.classList.add('open');
+  });
+  modal.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (e.target === modal || e.target.classList.contains('bag-close-btn')) {
+      sfx.pop(1);
+      modal.classList.remove('open');
+    }
+  });
+
+  // 3. 屏幕中央闪光展示与飞入背包动效层（球衣 / 冠军毛巾 / 大事记星星 / 球星卡统一使用同款手绘收包动效！）
+  const showcaseLayer = document.createElement('div');
+  showcaseLayer.className = 'item-showcase-layer';
+  showcaseLayer.innerHTML = `
+    <div class="item-showcase-backdrop"></div>
+    <div class="item-flyer">
+      <canvas class="rays-canvas" width="440" height="440"></canvas>
+      <canvas class="item-canvas" width="360" height="360"></canvas>
+    </div>
+    <div class="item-caption">
+      <h3>获得「小将蓝白条纹球衣」！</h3>
+      <p>点击任意处收入小背包</p>
+    </div>
+  `;
+  document.body.appendChild(showcaseLayer);
+
+  const backdropEl = showcaseLayer.querySelector('.item-showcase-backdrop');
+  const flyerEl = showcaseLayer.querySelector('.item-flyer');
+  const raysCanvas = showcaseLayer.querySelector('.rays-canvas');
+  const raysCtx = raysCanvas.getContext('2d');
+  const itemCanvas = showcaseLayer.querySelector('.item-canvas');
+  const itemCtx = itemCanvas.getContext('2d');
+  itemCtx.drawImage(jerseyCanvas, 0, 0, 360, 360);
+  const captionEl = showcaseLayer.querySelector('.item-caption');
+  const captionTitleEl = captionEl.querySelector('h3');
+  const captionSubEl = captionEl.querySelector('p');
+
+  // 收纳瞬间在右下角包口绽放的几颗手绘蜡笔小星花（z-index 66，抽卡界面下也清晰可见）
+  function burstBagStars(bx, by) {
+    const c = document.createElement('canvas');
+    c.width = 200; c.height = 200;
+    c.style.cssText = `position:fixed;left:${bx - 100}px;top:${by - 100}px;width:200px;height:200px;pointer-events:none;z-index:66;`;
+    document.body.appendChild(c);
+    const ctx = c.getContext('2d');
+    const cols = ['#F5C44E', '#F27E63', '#7EB3E6', '#85CCA6', '#F5A864'];
+    const pts = cols.map((col, i) => {
+      const a = -Math.PI * 0.85 + i * 0.42;
+      return { x: 100, y: 100, vx: Math.cos(a) * (110 + i * 16), vy: Math.sin(a) * (120 + i * 14), col };
+    });
+    let t0 = performance.now();
+    function tick(now) {
+      const dt = Math.min(0.04, (now - t0) / 1000);
+      t0 = now;
+      ctx.clearRect(0, 0, 200, 200);
+      let alive = false;
+      pts.forEach((p) => {
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 260 * dt;
+        p.vx *= 0.96;
+        const alpha = Math.max(0, 1 - Math.hypot(p.x - 100, p.y - 100) / 95);
+        if (alpha > 0.05) {
+          alive = true;
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = p.col;
+          ctx.beginPath();
+          for (let k = 0; k < 10; k++) {
+            const ang = -1.57 + (k * Math.PI) / 5;
+            const r = k % 2 ? 4 : 9.5;
+            const px = p.x + Math.cos(ang) * r, py = p.y + Math.sin(ang) * r;
+            k ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+          }
+          ctx.closePath();
+          ctx.fill();
+        }
+      });
+      if (alive) requestAnimationFrame(tick);
+      else c.remove();
+    }
+    requestAnimationFrame(tick);
+  }
+
+  let busy = false;
+  let bagDesiredVisible = false;
+  let restoreBagTimer = null;
+  let activeCleanup = null;
+
+  // 通用宝物收入小背包全套手绘动效：
+  // 源点弹出 → 屏幕中央闪手绘光芒 + 标题提示 → 抛物线飞入右下角小背包 + 背包弹性挤压 + 蜡笔星花绽放！
+  function playItemShowcase({
+    canvas,
+    title = '获得纪念藏品！',
+    subtitle = '点击任意处收入小背包',
+    startScreenX,
+    startScreenY,
+    holdSec = 1.45,
+    holdForever = false,
+    onFlyFinish = null,
+    onComplete = null,
+  }) {
+    if (activeCleanup) activeCleanup();
+    if (restoreBagTimer) {
+      clearTimeout(restoreBagTimer);
+      restoreBagTimer = null;
+    }
+
+    busy = true;
+    const prevBagVisible = bagBtn.classList.contains('visible');
+    // 无论当前处于漫游还是抽卡遮罩中，均将右下角手绘小背包浮升至最上层作为清晰落点
+    bagBtn.classList.add('visible');
+    bagBtn.style.zIndex = '65';
+
+    itemCtx.clearRect(0, 0, 360, 360);
+    if (canvas) itemCtx.drawImage(canvas, 0, 0, 360, 360);
+    captionTitleEl.textContent = title;
+    captionSubEl.textContent = subtitle;
+
+    showcaseLayer.classList.add('active');
+    backdropEl.style.opacity = '1';
+    captionEl.style.opacity = '0';
+
+    sfx.treasure();
+
+    let phase = holdForever ? 'hold' : 'popIn'; // popIn | hold | flyToBag
+    let phaseStartNow = performance.now();
+    let boilSeed = 1;
+    let lastBoilNow = phaseStartNow;
+    let rafId = null;
+    let finished = false;
+
+    const finalize = (aborted = false) => {
+      if (finished) return;
+      finished = true;
+      if (rafId) cancelAnimationFrame(rafId);
+      showcaseLayer.removeEventListener('pointerdown', onEarlyClick);
+      showcaseLayer.classList.remove('active');
+      activeCleanup = null;
+      busy = false;
+
+      if (onFlyFinish) onFlyFinish();
+      refreshBagIcon();
+
+      if (!aborted) {
+        const rect = bagBtn.getBoundingClientRect();
+        const bx = rect.left + rect.width / 2;
+        const by = rect.top + rect.height / 2;
+        bagBtn.classList.remove('pop-hit');
+        void bagBtn.offsetWidth;
+        bagBtn.classList.add('pop-hit');
+        burstBagStars(bx, by);
+        sfx.pop(4);
+      }
+
+      if (!prevBagVisible && !bagDesiredVisible) {
+        restoreBagTimer = setTimeout(() => {
+          restoreBagTimer = null;
+          if (!busy && !bagDesiredVisible) {
+            bagBtn.classList.remove('visible');
+          }
+          bagBtn.style.zIndex = '';
+        }, aborted ? 0 : 560);
+      } else {
+        bagBtn.style.zIndex = '';
+      }
+
+      if (onComplete) onComplete();
+    };
+
+    activeCleanup = () => finalize(true);
+
+    // 点击遮罩可在展示就绪后立即触发飞入背包
+    const onEarlyClick = (e) => {
+      e.stopPropagation();
+      const elapsed = (performance.now() - phaseStartNow) / 1000;
+      if (phase === 'hold' && elapsed > 0.22 && !holdForever) {
+        phase = 'flyToBag';
+        phaseStartNow = performance.now();
+        sfx.bagZip();
+      }
+    };
+    showcaseLayer.addEventListener('pointerdown', onEarlyClick);
+
+    function step(now) {
+      if (finished) return;
+      const phaseTime = Math.max(0, (now - phaseStartNow) / 1000);
+      if (now - lastBoilNow >= 140) {
+        lastBoilNow = now;
+        boilSeed++;
+      }
+
+      const cx = window.innerWidth * 0.5;
+      const cy = window.innerHeight * 0.44;
+      const sx = startScreenX ?? cx;
+      const sy = startScreenY ?? cy;
+
+      if (phase === 'popIn') {
+        const u = Math.min(1, phaseTime / 0.52);
+        const c1 = 1.9, c3 = c1 + 1;
+        const ease = 1 + c3 * Math.pow(u - 1, 3) + c1 * Math.pow(u - 1, 2);
+        const x = sx + (cx - sx) * Math.min(1, u * 1.15);
+        const y = sy + (cy - sy) * ease - Math.sin(u * Math.PI) * 55;
+        const scl = 0.16 + 0.84 * Math.max(0, ease);
+        const rot = (1 - u) * -18;
+        flyerEl.style.transform = `translate(${x}px, ${y}px) scale(${scl}) rotate(${rot}deg)`;
+        raysCanvas.style.opacity = String(Math.min(1, u * 1.3));
+        drawHandDrawnRays(raysCtx, 440, 440, boilSeed, 0.85 + 0.15 * u);
+        if (u > 0.62) captionEl.style.opacity = '1';
+        if (u >= 1) {
+          phase = 'hold';
+          phaseStartNow = now;
+        }
+        rafId = requestAnimationFrame(step);
+      } else if (phase === 'hold') {
+        const wob = Math.sin(phaseTime * 3.6) * 4.2;
+        const bob = Math.sin(phaseTime * 2.8) * 5.0;
+        const pulse = 1 + Math.sin(phaseTime * 4.5) * 0.035;
+        flyerEl.style.transform = `translate(${cx}px, ${cy + bob}px) scale(${pulse}) rotate(${wob}deg)`;
+        raysCanvas.style.opacity = '1';
+        captionEl.style.opacity = '1';
+        drawHandDrawnRays(raysCtx, 440, 440, boilSeed, 1 + Math.sin(phaseTime * 3.2) * 0.04);
+
+        if (!holdForever && phaseTime >= holdSec) {
+          phase = 'flyToBag';
+          phaseStartNow = now;
+          sfx.bagZip();
+        }
+        rafId = requestAnimationFrame(step);
+      } else if (phase === 'flyToBag') {
+        const u = Math.min(1, phaseTime / 0.56);
+        const ease = u * u * (3 - 2 * u);
+        const rect = bagBtn.getBoundingClientRect();
+        const bx = rect.left + rect.width / 2;
+        const by = rect.top + rect.height / 2;
+        // 抛物线先微微上扬再滑入右下角背包口
+        const ctrlX = cx + (bx - cx) * 0.35;
+        const ctrlY = Math.min(cy, by) - 90;
+        const omt = 1 - ease;
+        const x = omt * omt * cx + 2 * omt * ease * ctrlX + ease * ease * bx;
+        const y = omt * omt * cy + 2 * omt * ease * ctrlY + ease * ease * by;
+        const scl = Math.max(0.12, 1 - ease * 0.88);
+        const rot = ease * 26;
+
+        flyerEl.style.transform = `translate(${x}px, ${y}px) scale(${scl}) rotate(${rot}deg)`;
+        raysCanvas.style.opacity = String(Math.max(0, 1 - u * 2.2));
+        captionEl.style.opacity = String(Math.max(0, 1 - u * 3.0));
+        backdropEl.style.opacity = String(Math.max(0, 1 - u * 1.4));
+
+        if (u < 1) {
+          rafId = requestAnimationFrame(step);
+        } else {
+          finalize(false);
+        }
+      }
+    }
+
+    step(phaseStartNow);
+  }
+
+  // 1) 更衣室 9 号球衣收包动效
+  function playJerseyShowcase({ startScreenX, startScreenY, holdForever = false, onComplete } = {}) {
+    playItemShowcase({
+      canvas: jerseyCanvas,
+      title: '获得「小将蓝白条纹球衣」！',
+      subtitle: '点击任意处收入小背包',
+      startScreenX,
+      startScreenY,
+      holdSec: 1.60,
+      holdForever,
+      onFlyFinish: () => {
+        playerStore.collectItem({
+          id: 'jersey_no9',
+          name: '9号蓝白条纹战袍',
+          category: 'jersey',
+        }).then(() => refreshBagIcon());
+      },
+      onComplete,
+    });
+  }
+
+  // 2) 2014级意大利夺冠真实毛巾收包动效
+  async function playScarfShowcase({ startScreenX, startScreenY, holdForever = false, onComplete } = {}) {
+    const img = realScarfImg || await loadCachedImage(REAL_SCARF_URL);
+    if (img) {
+      realScarfImg = img;
+      scarfDataURL = makeScarfSlotThumbDataURL(img);
+    }
+    const scarfCanvas = makeHandDrawnScarfCanvas(360, img);
+    playItemShowcase({
+      canvas: scarfCanvas,
+      title: '获得「2014级意大利夺冠毛巾」！',
+      subtitle: '获赠抽卡券 +1 🎟️ · 点击任意处收入小背包',
+      startScreenX,
+      startScreenY,
+      holdSec: 1.60,
+      holdForever,
+      onComplete,
+    });
+  }
+
+  // 3) 九周年大事记星星徽章收包动效
+  function playStarShowcase({ year = '2017', title = '梦想启航', count = 1, grantedTicket = false, startScreenX, startScreenY, holdForever = false, onComplete } = {}) {
+    const starCanvas = makeHandDrawnStarCanvas(year, 360);
+    const sub = grantedTicket
+      ? `⭐ 大事记星章 ${count}/8 · 获赠抽卡券 +1 🎟️`
+      : `⭐ 大事记星章 ${count}/8 · 点击收入小背包`;
+    playItemShowcase({
+      canvas: starCanvas,
+      title: `获得「${year}·${title} 星章」！`,
+      subtitle: sub,
+      startScreenX,
+      startScreenY,
+      holdSec: 1.18,
+      holdForever,
+      onComplete,
+    });
+  }
+
+  // 4) 抽卡球星卡收包动效（使用真实抽取到的球星卡面，自动唤起右下角小背包承接！）
+  async function playCardShowcase({ card, startScreenX, startScreenY, holdForever = false, onComplete } = {}) {
+    const c = card || { name: '吕孟洋', grade: 'GOLD CARD', pool: 'real', image: './cards/real_lyu_gold.jpg' };
+    const img = await loadCachedImage(c.image);
+    const cardCanvas = makeHandDrawnCardCanvas(img, c, 360);
+    playItemShowcase({
+      canvas: cardCanvas,
+      title: `获得「${c.grade} · ${c.name}」！`,
+      subtitle: '已收录入卡册 · 飞入小背包 ✨',
+      startScreenX,
+      startScreenY,
+      holdSec: 1.25,
+      holdForever,
+      onComplete,
+    });
+  }
+
+  return {
+    setVisible(v) {
+      bagDesiredVisible = !!v;
+      if (v && restoreBagTimer) {
+        clearTimeout(restoreBagTimer);
+        restoreBagTimer = null;
+      }
+      if (!busy) {
+        bagBtn.classList.toggle('visible', v);
+        bagBtn.style.zIndex = '';
+      }
+      dribbleBtn.classList.toggle('visible', v);
+      swapBtn.classList.toggle('visible', v);
+      leftDock.classList.toggle('visible', v);
+    },
+    setDribbleState,
+    setActiveCharacterIcon,
+    async openNotebook() {
+      if (!realScarfImg) {
+        const img = await loadCachedImage(REAL_SCARF_URL);
+        if (img) {
+          realScarfImg = img;
+          scarfDataURL = makeScarfSlotThumbDataURL(img);
+        }
+      }
+      renderBagSlots();
+      modal.classList.add('open');
+    },
+    refreshBagIcon,
+    playJerseyShowcase,
+    playScarfShowcase,
+    playStarShowcase,
+    playCardShowcase,
+    isBusy() { return busy || modal.classList.contains('open'); },
+  };
+}
