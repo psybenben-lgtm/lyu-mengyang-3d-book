@@ -181,7 +181,12 @@ async function boot() {
 
   // 1. 首帧绘制封面方格纸，进入漫游时切换为同一平面上的草地。
   const manifest = loadManifest();
-  const paper = createPaperGround(manifest.worldBounds.paperSize, manifest.worldBounds.gridCell, manifest.groundArt.turfColor);
+  const { paperSize, gridCell } = manifest.worldBounds;
+  const { turfColor, turfStripeColor, turfStripeWidth } = manifest.groundArt;
+  const paper = createPaperGround(paperSize, gridCell, turfColor, {
+    stripeColor: turfStripeColor,
+    stripeWidth: turfStripeWidth,
+  });
   scene.add(paper);
   syncCameraProjection('cover');
   applyCameraTransform();

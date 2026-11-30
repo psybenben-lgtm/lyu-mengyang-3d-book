@@ -13,7 +13,9 @@ export const DEFAULT_MANIFEST = {
   version: '5.0.0',
   worldBounds: { limitX: 32, limitZ: 31, paperSize: 600, gridCell: 0.42 },
   groundArt: {
-    turfColor: '#A5B192',
+    turfColor: '#D1D9C3',
+    turfStripeColor: '#BDC9AF',
+    turfStripeWidth: 2.7,
     chalkColor: '#F3E8C9',
     midfieldLineWidth: 23,
     penaltyLineWidth: 16,

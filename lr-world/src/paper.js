@@ -1,7 +1,7 @@
 // 同一张地面承载封面方格纸与漫游草地，切换时保留世界坐标。
 import * as THREE from 'three';
 
-export function createPaperGround(size = 600, cell = 0.42, turfColor) {
+export function createPaperGround(size = 600, cell = 0.42, turfColor, { stripeColor = turfColor, stripeWidth = 2.7 } = {}) {
   const geo = new THREE.PlaneGeometry(size, size, 1, 1);
   geo.rotateX(-Math.PI / 2);
   const mat = new THREE.ShaderMaterial({
@@ -10,6 +10,8 @@ export function createPaperGround(size = 600, cell = 0.42, turfColor) {
       uPaper: { value: new THREE.Color('#FBFBF9') },
       uLine: { value: new THREE.Color('#E4E1DB') },
       uTurf: { value: new THREE.Color(turfColor) },
+      uTurfStripe: { value: new THREE.Color(stripeColor) },
+      uStripeWidth: { value: Math.max(stripeWidth, 0.1) },
       uTurfBlend: { value: 0 },
     },
     vertexShader: /* glsl */`
@@ -21,8 +23,8 @@ export function createPaperGround(size = 600, cell = 0.42, turfColor) {
       }`,
     fragmentShader: /* glsl */`
       uniform float uCell;
-      uniform vec3 uPaper, uLine, uTurf;
-      uniform float uTurfBlend;
+      uniform vec3 uPaper, uLine, uTurf, uTurfStripe;
+      uniform float uTurfBlend, uStripeWidth;
       varying vec3 vWorld;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
       float noise(vec2 p){
@@ -53,11 +55,18 @@ export function createPaperGround(size = 600, cell = 0.42, turfColor) {
         return col * (0.992 + 0.012*noise(world*0.05));
       }
       vec3 turfColor(vec2 world, float pixel){
-        float swath = cos(world.y * 1.45) * 0.019 * (1.0 - smoothstep(0.3, 0.8, pixel));
+        // 草带沿世界 X 轴延伸，拍摄视角改变时仍贴在草地上。
+        float period = 2.0 * uStripeWidth;
+        float edgeDistance = (abs(fract(world.y / period + 0.5) - 0.5) - 0.25) * period;
+        float edgeWidth = max(0.14, pixel * 0.8);
+        float stripe = smoothstep(-edgeWidth, edgeWidth, edgeDistance);
+        // 缩远时保留条纹形状，降低明暗反差以免压过展区。
+        stripe = mix(stripe, 0.5, smoothstep(0.035, 0.115, pixel) * 0.67);
+        vec3 grass = mix(uTurf, uTurfStripe, stripe);
         float clumps = (noise(world * 2.2) - 0.5) * 0.055;
         float blades = (noise(world * vec2(37.0, 15.0)) - 0.5) * 0.14;
         blades *= 1.0 - smoothstep(0.018, 0.085, pixel);
-        return uTurf * (1.0 + swath + clumps + blades);
+        return grass * (1.0 + clumps + blades);
       }
       void main(){
         vec2 world = vWorld.xz;
