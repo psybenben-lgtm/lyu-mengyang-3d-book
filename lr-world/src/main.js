@@ -1,6 +1,6 @@
 import './style.css';
 import * as THREE from 'three';
-import { createPaperGround } from './paper.js';
+import { createPaperGround, setGroundTurfBlend } from './paper.js';
 import { Lyu, RedPlayer } from './character.js';
 import { World } from './world.js';
 import { Cover } from './cover.js';
@@ -179,8 +179,9 @@ async function boot() {
   rimLight.position.set(8, 14, -22);
   scene.add(rimLight);
 
-  // 1. 600×600 超大方格手账纸平面（第 0 帧立刻渲染纸面，绝不冷启动白屏！）
-  const paper = createPaperGround(600, 0.42);
+  // 1. 首帧绘制封面方格纸，进入漫游时切换为同一平面上的草地。
+  const manifest = loadManifest();
+  const paper = createPaperGround(manifest.worldBounds.paperSize, manifest.worldBounds.gridCell, manifest.groundArt.turfColor);
   scene.add(paper);
   syncCameraProjection('cover');
   applyCameraTransform();
@@ -215,10 +216,9 @@ async function boot() {
   renderer.render(scene, camera);
 
   // 4. 等待双 3D 角色与玩家本地档案就绪
-  const [, , manifest] = await Promise.all([
+  await Promise.all([
     lyuTask,
     redTask,
-    Promise.resolve(loadManifest()),
     playerStore.init(),
   ]);
 
@@ -248,7 +248,7 @@ async function boot() {
 
   // 注册表：供创作者控制台 (?studio=1 / F2) 实时检索和微调任意元素
   const registry = { stages: new Map(), standees: new Map(), decals: new Map() };
-  const specialTextures = buildSpecialTextureMap(makeCrayonTacticsDecal);
+  const specialTextures = buildSpecialTextureMap(makeCrayonTacticsDecal, manifest.groundArt);
   const hubOnlyHolders = [];
 
   // 5. 按绘本清单 bookManifest 铺设全部手绘彩铅涂鸦与微立面倒影纸牌
@@ -331,7 +331,7 @@ async function boot() {
   gachaScene.house.scale.setScalar(gachaScene.scale);
   gachaScene.buildSpeed = gachaCfg.buildSpeed ?? 1.0;
 
-  const pitchScene = new PitchScene(scene, world, pitchCfg.x, pitchCfg.z);
+  const pitchScene = new PitchScene(scene, world, pitchCfg.x, pitchCfg.z, manifest.groundArt);
   pitchScene.rotY = THREE.MathUtils.degToRad(-(pitchCfg.rotDeg || 0));
   pitchScene.root.rotation.y = pitchScene.rotY;
   pitchScene.scale = pitchCfg.scale ?? 0.96;
@@ -1246,6 +1246,7 @@ async function boot() {
     cover.triggerAwaken();
     cover.setCheckProgress(1);
     cover.setFade(0);
+    setGroundTurfBlend(paper, 1);
     setHubWorldVisible(true);
     gachaScene.forceBuilt();
     world.setStandeesVisible(true);
@@ -1986,6 +1987,7 @@ async function boot() {
 
       // 封面平滑淡出，让出中心 (0, 0) 给中央球星抽卡孵化台！
       cover.setFade(Math.max(0, 1 - ease * 1.45));
+      setGroundTurfBlend(paper, ease);
       if (!hubWorldRevealed && u > 0.14) {
         setHubWorldVisible(true);
         gachaScene.triggerBuild();

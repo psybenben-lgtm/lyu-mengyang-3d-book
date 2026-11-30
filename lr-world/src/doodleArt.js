@@ -3,6 +3,7 @@
 // 全部采用不均匀蜡笔排线 + 多次微抖动彩铅叠描 + 纸纹颗粒，杜绝死板矢量块面感
 // ============================================================================
 import { roughLine, subdivide, crayonGrain, crayonArrowTexture, canvasTexture, rng, FONT } from './textures.js';
+import { makeMidfieldDecal } from './turfArt.js';
 
 function crayonFillCircle(ctx, cx, cy, r, rgbStr, alpha = 0.72, seed = 1) {
   const rand = rng(seed);
@@ -307,33 +308,17 @@ export function makeScarfStandeeTex() {
   return { tex: canvasTexture(c), aspect: c.width / c.height };
 }
 
-// 10. 展馆地面巨幅手写主标题涂鸦（严格对齐参考图1：炭黑彩铅叠描「中国足球小将 · 十周年线上展馆」+ 右上小彩虹云朵）
+// 10. 展馆草地上的手写主标题，沿用彩铅叠描。
 export function makeHallGrandTitleDecal() {
   const c = document.createElement('canvas');
   c.width = 1080; c.height = 460;
   const ctx = c.getContext('2d');
 
-  // 右上角粉彩手绘小彩虹与软白小云朵（复刻图1右上角彩虹点缀）
-  const rcx = 928, rcy = 128;
-  const rainbowCols = [['#F27D72', 82], ['#F5B55D', 70], ['#F7DC6F', 58], ['#86CFA3', 46], ['#82B5E8', 34]];
-  rainbowCols.forEach(([col, rad], idx) => {
-    const pts = Array.from({ length: 19 }, (_, i) => {
-      const a = Math.PI + (i / 18) * Math.PI;
-      return [rcx + Math.cos(a) * rad, rcy + Math.sin(a) * rad];
-    });
-    roughLine(ctx, pts, { color: col, width: 10, passes: 3, jitter: 1.2, seed: 300 + idx });
-  });
-  [[rcx - 78, rcy + 4], [rcx + 78, rcy + 4]].forEach(([cx, cy], i) => {
-    crayonFillCircle(ctx, cx, cy, 22, '240, 245, 252', 0.94, 310 + i);
-    crayonFillCircle(ctx, cx + 16, cy + 3, 18, '240, 245, 252', 0.94, 312 + i);
-    crayonFillCircle(ctx, cx - 15, cy + 4, 17, '240, 245, 252', 0.94, 314 + i);
-  });
-
   // 底部淡彩蜡笔涂抹色块（橄榄绿+暖黄浅浅衬底笔触）
   crayonFillPoly(ctx, [[120, 382], [350, 368], [340, 424], [112, 434]], '172, 186, 138', 0.42, 320);
   crayonFillPoly(ctx, [[360, 392], [560, 380], [552, 432], [352, 442]], '152, 208, 170', 0.42, 321);
 
-  // 两行大号炭黑彩铅手写字（对齐图1斜向铺在方格纸上的手写标题）
+  // 两行深绿彩铅手写字。
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = `400 108px ${FONT}`;
@@ -344,12 +329,12 @@ export function makeHallGrandTitleDecal() {
   lines.forEach((ln, idx) => {
     for (let p = 0; p < 4; p++) {
       ctx.globalAlpha = 0.50 + (p % 2) * 0.24;
-      ctx.fillStyle = '#34302D';
+      ctx.fillStyle = '#314536';
       ctx.fillText(ln.text, ln.x + (p - 1.5) * 1.5, ln.y + ((p * 5) % 3 - 1) * 1.3);
     }
     ctx.globalAlpha = 0.72;
     ctx.lineWidth = 3;
-    ctx.strokeStyle = '#2B2724';
+    ctx.strokeStyle = '#26392C';
     ctx.strokeText(ln.text, ln.x, ln.y);
   });
   ctx.globalAlpha = 1;
@@ -409,62 +394,7 @@ export function makeGachaGuideSignDecal() {
   return { tex: canvasTexture(c), aspect: c.width / c.height };
 }
 
-// 13. 中央球星抽卡广场暖色手绘圆毯（温和定义中心主城枢纽归属感，保留纸面方格呼吸感）
-export function makeHubPlazaRingDecal() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 768;
-  const ctx = c.getContext('2d');
-  const cx = 384, cy = 384;
-  const rand = rng(909);
-
-  // 柔和暖杏奶油中心水彩光晕
-  const g = ctx.createRadialGradient(cx, cy, 45, cx, cy, 340);
-  g.addColorStop(0, 'rgba(250, 232, 188, 0.42)');
-  g.addColorStop(0.62, 'rgba(246, 224, 178, 0.24)');
-  g.addColorStop(1, 'rgba(246, 224, 178, 0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 768, 768);
-
-  // 外圈手绘双虚线彩铅罗盘圆环
-  const ringPts = circleRing(cx, cy, 314, 48);
-  for (let i = 0; i < ringPts.length - 1; i += 2) {
-    roughLine(ctx, [ringPts[i], ringPts[i + 1]], {
-      color: i % 4 === 0 ? '#DF9A62' : '#8EB4DC',
-      width: 6.0,
-      passes: 2,
-      jitter: 1.4,
-      seed: 910 + i,
-      alpha: 0.62,
-    });
-  }
-
-  // 内圈暖金点缀小虚环
-  const innerRing = circleRing(cx, cy, 244, 36);
-  for (let i = 0; i < innerRing.length - 1; i += 3) {
-    roughLine(ctx, [innerRing[i], innerRing[i + 1]], {
-      color: '#D6B688',
-      width: 4.0,
-      passes: 2,
-      jitter: 1.1,
-      seed: 960 + i,
-      alpha: 0.48,
-    });
-  }
-
-  // 6 方向微型彩铅小星点，呼应放射探索路线
-  for (let k = 0; k < 6; k++) {
-    const a = (k / 6) * Math.PI * 2 - Math.PI / 2;
-    const sx = cx + Math.cos(a) * 336;
-    const sy = cy + Math.sin(a) * 336;
-    crayonFillCircle(ctx, sx, sy, 10 + (k % 2) * 3, k % 2 === 0 ? '238, 134, 102' : '128, 176, 228', 0.72, 990 + k);
-    void rand();
-  }
-
-  crayonGrain(ctx, 768, 768, 0.16, 998);
-  return { tex: canvasTexture(c), aspect: 1 };
-}
-
-export function buildSpecialTextureMap(makeTacticsFn) {
+export function buildSpecialTextureMap(makeTacticsFn, groundArt) {
   return {
     '@arrow_orange': () => ({ tex: crayonArrowTexture('#E87A54'), aspect: 2 }),
     '@arrow_blue':   () => ({ tex: crayonArrowTexture('#6D9AD4'), aspect: 2 }),
@@ -485,6 +415,6 @@ export function buildSpecialTextureMap(makeTacticsFn) {
     '@hall_title':     makeHallGrandTitleDecal,
     '@chronicle_sign': makeChronicleGuideSignDecal,
     '@gacha_sign':     makeGachaGuideSignDecal,
-    '@hub_plaza_ring': makeHubPlazaRingDecal,
+    '@hub_plaza_ring': () => makeMidfieldDecal(groundArt),
   };
 }

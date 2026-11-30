@@ -4,7 +4,7 @@ import {
   blobShadowTexture, crayonShadowTexture, downArrowTexture,
   bubbleTexture, shootIconTexture, canvasTexture
 } from './textures.js';
-import { tex, loadAspect } from './world.js';
+import { makePenaltyPitchDecal } from './turfArt.js';
 import { sfx } from './audio.js';
 
 function easeOutBack(x) {
@@ -101,9 +101,10 @@ function makeGlowSpotTexture() {
 }
 
 export class PitchScene {
-  constructor(scene, world, cx = 10.5, cz = -5.5) {
+  constructor(scene, world, cx = 10.5, cz = -5.5, groundArt) {
     this.scene = scene;
     this.world = world;
+    this.groundArt = groundArt;
     this.cx = cx;
     this.cz = cz;
     this.rotY = 0.12; // 轻微手账自然歪角
@@ -137,14 +138,14 @@ export class PitchScene {
   get focusTarget() { return this.toWorld(0, 0.45, -0.25); }
 
   async init() {
-    // 1. 地面蜡笔草地色块（未触发前就在纸面上，对齐 ref_06）
-    const asp = await loadAspect('patch_field');
+    // 1. 与中央广场使用相同蜡笔笔触的禁区线，保留触发前的草地底垫。
+    const fieldDecal = makePenaltyPitchDecal(this.groundArt);
     const fieldW = 7.4;
     const fieldMat = new THREE.MeshBasicMaterial({
-      map: tex('patch_field'), transparent: true, depthWrite: false, toneMapped: false,
+      map: fieldDecal.tex, transparent: true, depthWrite: false, toneMapped: false,
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     });
-    const fieldMesh = new THREE.Mesh(new THREE.PlaneGeometry(fieldW, fieldW / asp), fieldMat);
+    const fieldMesh = new THREE.Mesh(new THREE.PlaneGeometry(fieldW, fieldW / fieldDecal.aspect), fieldMat);
     fieldMesh.rotation.x = -Math.PI / 2;
     fieldMesh.position.set(0, 0.003, -0.15);
     fieldMesh.renderOrder = 3;

@@ -12,6 +12,12 @@ const STORAGE_KEY = 'lyu_book_manifest_overrides_v5';
 export const DEFAULT_MANIFEST = {
   version: '5.0.0',
   worldBounds: { limitX: 32, limitZ: 31, paperSize: 600, gridCell: 0.42 },
+  groundArt: {
+    turfColor: '#A5B192',
+    chalkColor: '#F3E8C9',
+    midfieldLineWidth: 23,
+    penaltyLineWidth: 16,
+  },
   defaultCamera: { pitchDeg: 52, yawDeg: -32, zoom: 1.0 },
   spawn: { x: -3.4, z: 3.1 },
   companionSpawn: { x: 3.1, z: 3.0 },
@@ -165,7 +171,7 @@ export const DEFAULT_MANIFEST = {
   // 3. 平铺在方格手账纸上的彩铅故事涂鸦与放射探索路标
   decals: [
     // 【中央枢纽广场 (0, 0) 专属组】开场封面期自动隐身，切入 2.5D 漫游后与中央抽卡机一同亮相！
-    { id: 'dec_hub_ring',   asset: '@hub_plaza_ring', title: '中央抽卡广场手绘圆毯', x: 0.0,   z: 0.0,   width: 8.40, rotDeg: 0,    react: false, hubOnly: true },
+    { id: 'dec_hub_ring',   asset: '@hub_plaza_ring', title: '中央抽卡广场手绘中圈', x: 0.0,   z: 0.0,   width: 8.40, rotDeg: 0,    react: false, hubOnly: true },
     { id: 'dec_hall_title', asset: '@hall_title',     title: '九周年展馆地面大标题', x: 0.8,   z: -5.3,  width: 5.40, rotDeg: 0,    react: true,  hubOnly: true },
     { id: 'dec_anniv10',    asset: '@doodle_anniv10', title: '九周年皇冠花环',       x: 5.6,   z: -4.4,  width: 2.35, rotDeg: -6,   react: true,  hubOnly: true },
     { id: 'dec_sun',        asset: 'doodle_0',        title: '橙色小太阳',           x: -7.4,  z: -5.6,  width: 1.02, rotDeg: 10,   react: false, hubOnly: true },

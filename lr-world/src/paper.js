@@ -1,7 +1,7 @@
-// 无限方格手账纸地面：程序化着色器（抗锯齿细线 + 轻微手绘抖动 + 纸张颗粒）
+// 同一张地面承载封面方格纸与漫游草地，切换时保留世界坐标。
 import * as THREE from 'three';
 
-export function createPaperGround(size = 600, cell = 0.42) {
+export function createPaperGround(size = 600, cell = 0.42, turfColor) {
   const geo = new THREE.PlaneGeometry(size, size, 1, 1);
   geo.rotateX(-Math.PI / 2);
   const mat = new THREE.ShaderMaterial({
@@ -9,7 +9,8 @@ export function createPaperGround(size = 600, cell = 0.42) {
       uCell: { value: cell },
       uPaper: { value: new THREE.Color('#FBFBF9') },
       uLine: { value: new THREE.Color('#E4E1DB') },
-      uLine2: { value: new THREE.Color('#D9D5CE') },
+      uTurf: { value: new THREE.Color(turfColor) },
+      uTurfBlend: { value: 0 },
     },
     vertexShader: /* glsl */`
       varying vec3 vWorld;
@@ -19,7 +20,9 @@ export function createPaperGround(size = 600, cell = 0.42) {
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
     fragmentShader: /* glsl */`
-      uniform float uCell; uniform vec3 uPaper; uniform vec3 uLine; uniform vec3 uLine2;
+      uniform float uCell;
+      uniform vec3 uPaper, uLine, uTurf;
+      uniform float uTurfBlend;
       varying vec3 vWorld;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
       float noise(vec2 p){
@@ -31,8 +34,8 @@ export function createPaperGround(size = 600, cell = 0.42) {
         float w = fwidth(coord);
         return 1.0 - smoothstep(width*w, (width+1.0)*w, g);
       }
-      void main(){
-        vec2 p = vWorld.xz / uCell;
+      vec3 paperColor(vec2 world){
+        vec2 p = world / uCell;
         // 手绘感：线条位置做极轻微低频抖动
         vec2 wob = vec2(noise(p*0.11+3.1), noise(p*0.13-7.7)) - 0.5;
         vec2 q = p + wob*0.06;
@@ -43,11 +46,26 @@ export function createPaperGround(size = 600, cell = 0.42) {
         float line = max(lx, ly) * inkVar;
         vec3 col = mix(uPaper, uLine, line*0.95);
         // 纸张纤维颗粒
-        float grain = hash(floor(vWorld.xz*160.0)) - 0.5;
-        float fiber = noise(vWorld.xz*vec2(3.0,26.0)) - 0.5;
+        float grain = hash(floor(world*160.0)) - 0.5;
+        float fiber = noise(world*vec2(3.0,26.0)) - 0.5;
         col += grain*0.012 + fiber*0.008;
         // 远处大尺度轻微纸色起伏
-        col *= 0.992 + 0.012*noise(vWorld.xz*0.05);
+        return col * (0.992 + 0.012*noise(world*0.05));
+      }
+      vec3 turfColor(vec2 world, float pixel){
+        float swath = cos(world.y * 1.45) * 0.019 * (1.0 - smoothstep(0.3, 0.8, pixel));
+        float clumps = (noise(world * 2.2) - 0.5) * 0.055;
+        float blades = (noise(world * vec2(37.0, 15.0)) - 0.5) * 0.14;
+        blades *= 1.0 - smoothstep(0.018, 0.085, pixel);
+        return uTurf * (1.0 + swath + clumps + blades);
+      }
+      void main(){
+        vec2 world = vWorld.xz;
+        float pixel = max(fwidth(world.x), fwidth(world.y));
+        vec3 col = uTurfBlend < 1.0 ? paperColor(world) : uTurf;
+        if (uTurfBlend > 0.0) {
+          col = mix(col, turfColor(world, pixel), uTurfBlend);
+        }
         gl_FragColor = vec4(col,1.0);
         #include <colorspace_fragment>
       }`,
@@ -56,4 +74,8 @@ export function createPaperGround(size = 600, cell = 0.42) {
   const mesh = new THREE.Mesh(geo, mat);
   mesh.renderOrder = -10;
   return mesh;
+}
+
+export function setGroundTurfBlend(mesh, blend) {
+  mesh.material.uniforms.uTurfBlend.value = THREE.MathUtils.clamp(blend, 0, 1);
 }
