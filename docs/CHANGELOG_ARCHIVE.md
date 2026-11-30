@@ -4,6 +4,13 @@
 
 ---
 
+## `v0.5.2` — 2026-11-30（主源码仓库全面公开化 & 双端 Pages 同步）
+
+- 将源码主仓库 `psybenben-lgtm/lyu-mengyang-3d-book` 由 `PRIVATE` 切换为 **`PUBLIC`（公开仓库）**，补齐仓库在线试玩入口链接与 `README.md` 指引；
+- 升级 `scripts/deploy_public_pages.ps1` 部署脚本，移除旧“私有主仓库”字样，支持一键同时更新公开展示库 `football-boys-9th-expo` 与主源码库 `gh-pages` 在线试玩页。
+
+---
+
 ## `v0.5.1` — 2026-11-27（中国足球小将九周年线上展馆 · 完整体验版 & 公开试玩部署）
 
 - **全馆九周年主题重塑与开放式探索地图**：
