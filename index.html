@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>中国足球小将九周年线上展馆</title>
+  <script type="module" crossorigin src="./assets/index-CbXCuJRZ.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-D6VU1z-P.css">
+</head>
+<body>
+  <div id="app"></div>
+
+  <!-- SVG 蜡笔粗糙毛边滤镜（用于首次引导层的手绘胶囊按钮，严格对齐 ref_03） -->
+  <svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true">
+    <defs>
+      <filter id="crayon-edge" x="-12%" y="-18%" width="124%" height="136%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.065" numOctaves="3" seed="7" result="noise" />
+        <feDisplacementMap in="SourceGraphic" in2="noise" scale="5.5" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+    </defs>
+  </svg>
+
+  <!-- 全屏唯一常驻极简手绘小喇叭按钮（对齐 ref_01 & ref_02 右上角） -->
+  <button id="sound-btn" class="sound-btn" type="button" aria-label="切换音效">
+    <svg viewBox="0 0 48 48" width="32" height="32" fill="none">
+      <path d="M10 19.5H17.2L26.5 11.5V36.5L17.2 28.5H10V19.5Z" fill="#23201E" stroke="#23201E" stroke-width="2.4" stroke-linejoin="round"/>
+      <path class="wave w1" d="M31.5 17.5C34.2 20.5 34.2 27.5 31.5 30.5" stroke="#23201E" stroke-width="3.2" stroke-linecap="round"/>
+      <path class="wave w2" d="M36.5 13C41.2 18.5 41.2 29.5 36.5 35" stroke="#23201E" stroke-width="3.2" stroke-linecap="round"/>
+      <path class="mute-slash" d="M9 10L39 38" stroke="#E04838" stroke-width="3.8" stroke-linecap="round"/>
+    </svg>
+  </button>
+
+  <!-- 首次进入 2.5D 视角的蜡笔手绘引导蒙层（点击「出发！」后彻底消失） -->
+  <div id="tutorial-overlay" class="tutorial-overlay" aria-hidden="true">
+    <div class="tutorial-card">
+      <canvas id="tutorial-illo" width="280" height="260" class="tutorial-illo"></canvas>
+      <h2 class="tutorial-title">点击或按住任意位置<br/>逛中国足球小将九周年线上展馆！</h2>
+      <p class="tutorial-tip">
+        小贴士：探索 <span>九周年大事记</span> 收集印章，<br/>
+        可前往 <span>中央抽卡台</span> 兑换球星卡包，右上角可切换 <span>全景俯瞰</span> 与 <span>光效</span>！
+      </p>
+      <button id="tutorial-ok" class="crayon-pill-btn" type="button">
+        <span class="pill-bg"></span>
+        <span class="pill-text">出发！</span>
+      </button>
+    </div>
+  </div>
+
+</body>
+</html>
