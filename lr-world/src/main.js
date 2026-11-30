@@ -11,6 +11,7 @@ import { ChronicleZone } from './scenes/chronicleZone.js';
 import { ItalyFlipScene } from './scenes/italyFlipScene.js';
 import { GachaScene } from './gachaScene.js';
 import { DribbleSystem } from './dribbleSystem.js';
+import { createGroundPressInput } from './groundPressInput.js';
 import { buildSpecialTextureMap } from './doodleArt.js';
 import { crayonGrain, roughLine, subdivide, canvasTexture } from './textures.js';
 import { initAudio, setSound, soundOn, sfx } from './audio.js';
@@ -413,10 +414,11 @@ async function boot() {
   let pendingLockerOpen = false;
   let claimingJersey = false;
   let claimDoorDelay = -1;
-  let pointerHeld = false;
+  let dribbleEnabled = true;
   const pointerNDC = new THREE.Vector2();
   const raycaster = new THREE.Raycaster();
   const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const groundPointerTarget = new THREE.Vector3();
   const keys = new Set();
 
   const MAP_LIMIT_X = manifest.worldBounds?.limitX || 48;
@@ -454,6 +456,26 @@ async function boot() {
     );
   }
 
+  function canRoam() {
+    return appState === 'roam' && !inspectingGacha && !isSceneModalBusy();
+  }
+
+  function beginKickCharge() {
+    if (!canRoam() || pendingLockerOpen || !dribbleEnabled || !dribbleSystem.beginCharge()) return false;
+    hasMoveTarget = false;
+    return true;
+  }
+
+  function releaseKickCharge() {
+    if (canRoam() && dribbleEnabled) dribbleSystem.releaseCharge(activeChar);
+    else dribbleSystem.cancelCharge();
+  }
+
+  function suspendDribble() {
+    groundPress.cancel();
+    if (dribbleSystem.active) dribbleSystem.disable();
+  }
+
   function setOverviewMode(flag) {
     if (appState !== 'roam') return;
     const next = typeof flag === 'boolean' ? flag : !overviewMode;
@@ -462,13 +484,9 @@ async function boot() {
     if (next) {
       if (inspectingGacha) exitGachaCloseup();
       getStoryDialogueUI().hideDialogue();
-      if (dribbleSystem.active) {
-        dribbleSystem.disable();
-        bagUI.setDribbleState(false);
-      }
+      suspendDribble();
       hasMoveTarget = false;
       pendingLockerOpen = false;
-      pointerHeld = false;
       overviewMode = true;
       overviewZoom = window.innerWidth < 680 ? 0.155 : 0.168;
       overviewTarget.set(0.8, 0, -4.6);
@@ -492,13 +510,9 @@ async function boot() {
     if (overviewMode) setOverviewMode(false);
     getStoryDialogueUI().hideDialogue();
     topTools.setPanelOpen(false);
-    if (dribbleSystem.active) {
-      dribbleSystem.disable();
-      bagUI.setDribbleState(false);
-    }
+    suspendDribble();
     hasMoveTarget = false;
     pendingLockerOpen = false;
-    pointerHeld = false;
     setHubWorldVisible(true);
     gachaScene.forceBuilt();
     playerStore.markStageVisited('gacha');
@@ -530,10 +544,7 @@ async function boot() {
     initAudio();
     getStoryDialogueUI().hideDialogue();
     if (inspectingGacha) exitGachaCloseup();
-    if (dribbleSystem.active) {
-      dribbleSystem.disable();
-      bagUI.setDribbleState(false);
-    }
+    suspendDribble();
     pendingLockerOpen = false;
     hasMoveTarget = false;
 
@@ -581,15 +592,17 @@ async function boot() {
   }
 
   function handleToggleDribble() {
-    if (appState !== 'roam' || inspectingGacha || isSceneModalBusy()) return;
+    if (!canRoam()) return;
     initAudio();
-    const isOn = dribbleSystem.toggle(activeChar);
-    bagUI.setDribbleState(isOn);
+    dribbleEnabled = !dribbleEnabled;
+    if (!dribbleEnabled) suspendDribble();
+    bagUI.setDribbleState(dribbleEnabled);
   }
 
   function handleSwapCharacter() {
-    if (appState !== 'roam' || inspectingGacha || isSceneModalBusy()) return;
+    if (!canRoam()) return;
     initAudio();
+    suspendDribble();
     const prevMain = activeChar;
     activeChar = companionChar;
     companionChar = prevMain;
@@ -620,6 +633,7 @@ async function boot() {
     onOpenGachaCloseup: enterGachaCloseup,
     onQuickJump: handleQuickJump,
   });
+  bagUI.setDribbleState(dribbleEnabled);
 
   // 3D 抽卡机特写 HUD + 选包/虚线撕包/2D 脱卡射门演出/全息真卡与卡册系统
   const gachaUI = createGachaSystemUI({
@@ -892,7 +906,31 @@ async function boot() {
     return list;
   }
 
+  function moveToGround(event, feedback) {
+    if (!canRoam() || !intersectGround(event.clientX, event.clientY, groundPointerTarget)) return;
+    pendingLockerOpen = false;
+    moveTarget.set(
+      THREE.MathUtils.clamp(groundPointerTarget.x, -MAP_LIMIT_X, MAP_LIMIT_X),
+      0,
+      THREE.MathUtils.clamp(groundPointerTarget.z, -MAP_LIMIT_Z, MAP_LIMIT_Z)
+    );
+    hasMoveTarget = true;
+    if (feedback) {
+      spawnRipple(moveTarget.x, moveTarget.z);
+      sfx.tick();
+    }
+  }
+
+  const groundPress = createGroundPressInput({
+    onTap: (event) => moveToGround(event, true),
+    onDrag: (event) => moveToGround(event, false),
+    onChargeStart: beginKickCharge,
+    onChargeRelease: releaseKickCharge,
+    onChargeCancel: () => dribbleSystem.cancelCharge(),
+  });
+
   renderer.domElement.addEventListener('pointermove', (e) => {
+    if (!e.isPrimary || groundPress.move(e)) return;
     if (appState === 'cover') {
       setPointerNDC(e.clientX, e.clientY);
       raycaster.setFromCamera(pointerNDC, camera);
@@ -947,30 +985,26 @@ async function boot() {
       return;
     }
 
-    if (appState === 'roam' && !isSceneModalBusy()) {
-      if (pointerHeld) {
-        const pt = new THREE.Vector3();
-        if (intersectGround(e.clientX, e.clientY, pt)) {
-          moveTarget.set(
-            THREE.MathUtils.clamp(pt.x, -MAP_LIMIT_X, MAP_LIMIT_X),
-            0,
-            THREE.MathUtils.clamp(pt.z, -MAP_LIMIT_Z, MAP_LIMIT_Z)
-          );
-          hasMoveTarget = true;
-        }
-      } else {
-        setPointerNDC(e.clientX, e.clientY);
-        raycaster.setFromCamera(pointerNDC, camera);
-        const interactives = collectInteractives();
-        const hit = interactives.length && raycaster.intersectObjects(interactives, false).length > 0;
-        renderer.domElement.style.cursor = hit ? 'pointer' : 'default';
-      }
+    if (canRoam()) {
+      setPointerNDC(e.clientX, e.clientY);
+      raycaster.setFromCamera(pointerNDC, camera);
+      const interactives = collectInteractives();
+      const hit = interactives.length && raycaster.intersectObjects(interactives, false).length > 0;
+      renderer.domElement.style.cursor = hit ? 'pointer' : 'default';
     }
   });
 
   renderer.domElement.addEventListener('pointerdown', (e) => {
+    if (!e.isPrimary) {
+      if (e.pointerType === 'touch') groundPress.cancel();
+      return;
+    }
+    if (e.button !== 0) return;
     initAudio();
+    handleCanvasPress(e);
+  });
 
+  function handleCanvasPress(e) {
     if (appState === 'cover') {
       setPointerNDC(e.clientX, e.clientY);
       raycaster.setFromCamera(pointerNDC, camera);
@@ -1008,14 +1042,13 @@ async function boot() {
     }
 
     if (topTools.isPanelOpen()) topTools.setPanelOpen(false);
-    if (appState !== 'roam' || isSceneModalBusy()) return;
+    if (!canRoam() || dribbleSystem.charging) return;
 
     setPointerNDC(e.clientX, e.clientY);
     raycaster.setFromCamera(pointerNDC, camera);
 
     // 1. 点击了另一位伙伴角色 → 直接切换操控该角色！
     if (companionChar.root.visible && raycaster.intersectObject(companionChar.hitMesh, false).length > 0) {
-      pointerHeld = false;
       handleSwapCharacter();
       return;
     }
@@ -1024,11 +1057,7 @@ async function boot() {
     if (pitchScene.state === 'ready' && raycaster.intersectObject(pitchScene.shootHit, false).length > 0) {
       hasMoveTarget = false;
       pendingLockerOpen = false;
-      pointerHeld = false;
-      if (dribbleSystem.active) {
-        dribbleSystem.disable();
-        bagUI.setDribbleState(false);
-      }
+      suspendDribble();
       pitchScene.triggerShoot(activeChar);
       return;
     }
@@ -1036,7 +1065,6 @@ async function boot() {
     // 3. 点击已展开的 3D 抽卡孵化台 → 放大进入 3D 卡台特写检视！
     if (gachaScene.state === 'ready' && gachaScene.clickables.length) {
       if (raycaster.intersectObjects(gachaScene.clickables, false).length > 0) {
-        pointerHeld = false;
         gachaScene.handleClick();
         return;
       }
@@ -1046,7 +1074,6 @@ async function boot() {
     if (chronicleZone.clickables.length) {
       const chHits = raycaster.intersectObjects(chronicleZone.clickables, false);
       if (chHits.length > 0 && chronicleZone.handleClick(chHits[0].object)) {
-        pointerHeld = false;
         return;
       }
     }
@@ -1059,16 +1086,11 @@ async function boot() {
         if (act === 'meng') {
           hasMoveTarget = false;
           pendingLockerOpen = false;
-          pointerHeld = false;
-          if (dribbleSystem.active) {
-            dribbleSystem.disable();
-            bagUI.setDribbleState(false);
-          }
+          suspendDribble();
           italyFlipScene.interactWithMeng(activeChar);
           return;
         }
         if (act === 'jinzi') {
-          pointerHeld = false;
           italyFlipScene.triggerJinziHop();
           return;
         }
@@ -1104,7 +1126,6 @@ async function boot() {
           moveTarget.copy(spot);
           hasMoveTarget = true;
           pendingLockerOpen = true;
-          pointerHeld = false;
           spawnRipple(spot.x, spot.z);
           sfx.tick();
           return;
@@ -1117,30 +1138,21 @@ async function boot() {
       if (inst.state === 'ready' && inst.clickables.length) {
         const hits = raycaster.intersectObjects(inst.clickables, false);
         if (hits.length > 0 && inst.handleClick(hits[0].object)) {
-          pointerHeld = false;
           return;
         }
       }
     }
 
-    // 8. 常规地面点击 / 按住连续漫游
+    // 8. 地面按压在同一指针内区分点走、拖拽转向和静止蓄力。
     pendingLockerOpen = false;
-    pointerHeld = true;
-    const pt = new THREE.Vector3();
-    if (intersectGround(e.clientX, e.clientY, pt)) {
-      moveTarget.set(
-        THREE.MathUtils.clamp(pt.x, -MAP_LIMIT_X, MAP_LIMIT_X),
-        0,
-        THREE.MathUtils.clamp(pt.z, -MAP_LIMIT_Z, MAP_LIMIT_Z)
-      );
-      hasMoveTarget = true;
-      spawnRipple(moveTarget.x, moveTarget.z);
-      sfx.tick();
+    if (groundPress.down(e)) {
+      hasMoveTarget = false;
+      renderer.domElement.setPointerCapture(e.pointerId);
     }
-  });
+  }
 
   window.addEventListener('pointerup', (e) => {
-    pointerHeld = false;
+    if (!e.isPrimary || groundPress.up(e)) return;
     if (overviewDragging) {
       overviewDragging = false;
       renderer.domElement.style.cursor = overviewMode ? 'grab' : 'default';
@@ -1182,10 +1194,23 @@ async function boot() {
       }
     }
   });
-  window.addEventListener('pointercancel', () => {
-    pointerHeld = false;
+  function cancelPointerInput() {
+    groundPress.cancel();
     gachaDragging = false;
     overviewDragging = false;
+  }
+  window.addEventListener('pointercancel', cancelPointerInput);
+  renderer.domElement.addEventListener('lostpointercapture', () => groundPress.cancel());
+  renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+  function cancelWindowInput() {
+    cancelPointerInput();
+    hasMoveTarget = false;
+    pendingLockerOpen = false;
+    keys.clear();
+  }
+  window.addEventListener('blur', cancelWindowInput);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) cancelWindowInput();
   });
 
   // 全景大俯瞰模式 & 3D 抽卡特写模式滚轮自由缩放！
@@ -1369,7 +1394,7 @@ async function boot() {
       camRig.curTarget.set(2.85, 0.55, -5.15);
       camRig.goalTarget.copy(camRig.curTarget);
     } else if (qaMode === 'dribble') {
-      // 验收状态：开启带球跑模式，球趟出在前方不粘脚滚动，小人前倾冲刺追球 + 地面绕桩涂鸦带！
+      // 验收状态：红衣小将在绕桩区带球，足球滚在脚前。
       appState = 'roam';
       tutorialShown = true;
       qaFreeze = true;
@@ -1385,14 +1410,12 @@ async function boot() {
       redPlayer.heading = Math.atan2(0.86, 0.50);
       redPlayer.targetHeading = redPlayer.heading;
       dribbleSystem.enable(redPlayer);
-      dribbleSystem.scaleAnim = 1;
       const steer = new THREE.Vector3(0.88, 0, 0.47).normalize();
-      // 推进到刚把球大力趟出前方约 1.55 米、红衣小将迈大步前倾飞奔追球的瞬间！
+      // 展示交替拨球时的下肢姿态和足球位置。
       for (let i = 0; i < 12; i++) {
         const r = dribbleSystem.step({
           dt: 0.025,
           char: redPlayer,
-          companion: lyu,
           world,
           wantDir: steer,
           hasInput: true,
@@ -1937,6 +1960,7 @@ async function boot() {
     }
   }
 
+  if ((qaMode === 'hub_plaza' || qaMode === 'hall_plaza') && canRoam()) dribbleSystem.enable(activeChar);
   syncCameraProjection(appState === 'cover' ? 'cover' : 'roam');
   applyCameraTransform();
 
@@ -2062,7 +2086,14 @@ async function boot() {
       }
     }
 
-    if (appState === 'roam' && !inspectingGacha && !isSceneModalBusy()) {
+    const roamReady = canRoam();
+    if (roamReady && dribbleEnabled && !pendingLockerOpen) {
+      if (!dribbleSystem.active) dribbleSystem.enable(activeChar);
+    } else if (dribbleSystem.active) {
+      suspendDribble();
+    }
+
+    if (roamReady) {
       let kx = 0, kz = 0;
       if (keys.has('KeyW') || keys.has('ArrowUp')) kz -= 1;
       if (keys.has('KeyS') || keys.has('ArrowDown')) kz += 1;
@@ -2084,7 +2115,7 @@ async function boot() {
         const dz = moveTarget.z - activeChar.position.z;
         const dist = Math.hypot(dx, dz);
         distToFinal = dist;
-        if (dist > (dribbleSystem.active ? 0.38 : 0.08)) {
+        if (dist > 0.08) {
           wantDir = new THREE.Vector3(dx / dist, 0, dz / dist);
           hasInput = true;
         } else {
@@ -2092,20 +2123,16 @@ async function boot() {
         }
       }
 
-      // 若开启带球跑（且非前往衣柜开门的精确微步），交由 DribbleSystem 执行「球不跟脚 + 追球变向」！
-      const drStep = (!pendingLockerOpen)
-        ? dribbleSystem.step({
-            dt,
-            char: activeChar,
-            companion: companionChar,
-            world,
-            wantDir,
-            hasInput,
-            distToFinalTarget: distToFinal,
-            mapLimitX: MAP_LIMIT_X,
-            mapLimitZ: MAP_LIMIT_Z,
-          })
-        : { handled: false, moving: false, speedNorm: 0 };
+      const drStep = dribbleSystem.step({
+        dt,
+        char: activeChar,
+        world,
+        wantDir,
+        hasInput,
+        distToFinalTarget: distToFinal,
+        mapLimitX: MAP_LIMIT_X,
+        mapLimitZ: MAP_LIMIT_Z,
+      });
 
       if (drStep.handled) {
         moving = drStep.moving;
@@ -2156,7 +2183,7 @@ async function boot() {
           const wasDormant = inst.state === 'dormant';
           inst.triggerBuild();
           playerStore.markStageVisited(cfg.id);
-          if (wasDormant && !hasKeyInput && !dribbleSystem.active) {
+          if (wasDormant && !hasKeyInput && !dribbleSystem.charging && !pendingLockerOpen) {
             const sp = inst.standSpot;
             moveTarget.copy(sp);
             hasMoveTarget = true;

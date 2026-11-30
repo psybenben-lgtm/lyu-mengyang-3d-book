@@ -1,28 +1,30 @@
-// ============================================================================
-// 带球跑与「球不粘脚 · 追球变向」物理控制系统 (Dribble & Loose Ball-Chase System)
-// 支持按键（Space / B）或右下角手绘足球贴纸一键切换：
-// - 开启后：角色切换高步频前倾带球跑姿态，脚触球会将球往前踢出一定提前量与轻微偏角；
-// - 球滚出后不会死粘在脚尖，玩家操控方向时小人会边追球边绕位把下一脚踢向目标方向；
-// - 再次按键：足球Q弹收起，恢复松弛散步姿态。
-// ============================================================================
+// 漫游足球：交替轻触、蓄力起脚与脚边弹出下一颗球。
 import * as THREE from 'three';
 import { blobShadowTexture, canvasTexture } from './textures.js';
 import { sfx } from './audio.js';
+
+const MIN_CHARGE = 0.22;
+const FULL_CHARGE = 0.95;
+const CHARGE_SEGMENTS = 48;
+const RESPAWN_DELAY = 0.25;
+const RESPAWN_BOUNCE = 0.28;
+const SHOT_FADE_START = 1.65;
+const SHOT_END = 2.05;
 
 function makeDribbleBallTexture() {
   const c = document.createElement('canvas');
   c.width = 512;
   c.height = 256;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#FAF7F0';
+  ctx.fillStyle = '#FEF6DD';
   ctx.fillRect(0, 0, 512, 256);
-  ctx.fillStyle = '#35383F';
   const pts = [
     [64, 72], [192, 72], [320, 72], [448, 72],
     [128, 184], [256, 184], [384, 184], [0, 184], [512, 184],
     [256, 18], [128, 242],
   ];
-  pts.forEach(([x, y]) => {
+  pts.forEach(([x, y], index) => {
+    ctx.fillStyle = index % 3 === 1 ? '#6E8BAB' : '#35465B';
     ctx.beginPath();
     for (let k = 0; k < 5; k++) {
       const a = ((k * 72 - 90) * Math.PI) / 180;
@@ -32,26 +34,23 @@ function makeDribbleBallTexture() {
     }
     ctx.closePath();
     ctx.fill();
+    ctx.strokeStyle = '#CFB782';
+    ctx.lineWidth = 3;
+    ctx.stroke();
   });
   return canvasTexture(c);
 }
 
 export class DribbleSystem {
   constructor(scene) {
-    this.scene = scene;
     this.active = false;
-    this.hiding = false;
     this.ballRadius = 0.21;
 
-    this.pos = new THREE.Vector3(0, this.ballRadius, 0);
-    this.vel = new THREE.Vector3(0, 0, 0);
-    this.vy = 0;
-    this.curveSpin = 0;
-    this.scaleAnim = 0;
-    this.kickCooldown = 0;
-    this.companionCooldown = 0;
-    this.coastTimer = 0;
+    this.pos = new THREE.Vector3();
+    this.target = new THREE.Vector3();
+    this.normal = new THREE.Vector3();
     this.touchCount = 0;
+    this.chargeTime = null;
 
     // 1. 哑光黏土质感 3D 足球
     this.ballGroup = new THREE.Group();
@@ -87,6 +86,36 @@ export class DribbleSystem {
     this.shadowMesh.renderOrder = 8;
     this.ballGroup.add(this.shadowMesh);
 
+    // 发射球独立飞行，新球可在第一颗仍在画面里时从脚边弹出。
+    this.projectiles = Array.from({ length: 3 }, () => {
+      const group = this.ballGroup.clone();
+      const [mesh, shadow] = group.children;
+      mesh.material = mesh.material.clone();
+      mesh.material.transparent = true;
+      mesh.material.depthWrite = false;
+      shadow.material = shadow.material.clone();
+      scene.add(group);
+      return { group, mesh, shadow, pos: new THREE.Vector3(), vel: new THREE.Vector3(), vy: 0, age: 0 };
+    });
+
+    this.chargeRing = new THREE.Group();
+    this.chargeRing.visible = false;
+    this.ballGroup.add(this.chargeRing);
+    const chargeGeo = new THREE.RingGeometry(0.34, 0.43, CHARGE_SEGMENTS, 1, Math.PI / 2);
+    chargeGeo.rotateX(-Math.PI / 2);
+    const chargeTrack = new THREE.Mesh(chargeGeo, new THREE.MeshBasicMaterial({
+      color: 0x51653e, opacity: 0.48, transparent: true, depthWrite: false, toneMapped: false,
+    }));
+    chargeTrack.position.y = 0.016;
+    chargeTrack.renderOrder = 19;
+    this.chargeRing.add(chargeTrack);
+    this.chargeFill = new THREE.Mesh(chargeGeo.clone(), new THREE.MeshBasicMaterial({
+      color: 0xf3bf57, transparent: true, depthWrite: false, toneMapped: false,
+    }));
+    this.chargeFill.position.y = 0.019;
+    this.chargeFill.renderOrder = 20;
+    this.chargeRing.add(this.chargeFill);
+
     // 2. 踢球瞬间的手绘奶油小烟尘池
     this.puffs = [];
     const puffGeo = new THREE.SphereGeometry(0.08, 10, 8);
@@ -117,280 +146,251 @@ export class DribbleSystem {
   enable(char) {
     if (this.active) return;
     this.active = true;
-    this.hiding = false;
-    const fwdX = Math.sin(char.heading);
-    const fwdZ = Math.cos(char.heading);
-    this.pos.set(char.position.x + fwdX * 0.62, this.ballRadius, char.position.z + fwdZ * 0.62);
-    this.vel.set(fwdX * 1.35, 0, fwdZ * 1.35);
-    this.vy = 2.05;
-    this.curveSpin = 0;
-    this.scaleAnim = 0.05;
-    this.kickCooldown = 0.12;
+    this.action = 'carry';
+    this.actionTime = 0;
+    this.tapTime = 0;
+    this.carryHeading = char.heading;
     this.ballGroup.visible = true;
-    this.ballGroup.position.set(this.pos.x, 0, this.pos.z);
-    this.spawnFootPuffs(this.pos.x, this.pos.z, -fwdX, -fwdZ);
-    sfx.boing(2);
+    this.ballMesh.scale.setScalar(1);
+    this.ballMesh.rotation.set(0.2, 0.4, 0);
+    this.pos.copy(this.footTarget(char, char.heading, 0.52, 0.20));
+    this.renderBall();
   }
 
   disable() {
-    if (!this.active) return;
     this.active = false;
-    this.hiding = true;
-    this.vel.set(0, 0, 0);
-    this.coastTimer = 0;
-    sfx.pop(1);
+    this.cancelCharge();
+    this.ballGroup.visible = false;
+    for (const { group } of this.projectiles) group.visible = false;
+    for (const { m } of this.puffs) m.visible = false;
   }
 
-  toggle(char) {
-    if (this.active) this.disable();
-    else this.enable(char);
-    return this.active;
+  get charging() { return this.chargeTime !== null; }
+
+  beginCharge() {
+    if (!this.active || this.charging || this.action !== 'carry') return false;
+    this.chargeTime = 0;
+    this.chargeRing.visible = true;
+    this.chargeFill.geometry.setDrawRange(0, 0);
+    return true;
   }
 
-  // 在带球跑开启时接管角色追球位移与足球物理
-  step({
-    dt,
-    char,
-    companion,
-    world,
-    wantDir,
-    hasInput,
-    distToFinalTarget = 99,
-    mapLimitX,
-    mapLimitZ,
-  }) {
-    // 更新烟尘粒子
+  cancelCharge() {
+    this.chargeTime = null;
+    this.chargeRing.visible = false;
+  }
+
+  releaseCharge(char) {
+    const time = this.chargeTime;
+    if (!this.charging) return false;
+    this.cancelCharge();
+    if (time < MIN_CHARGE) return false;
+    this.kickPower = THREE.MathUtils.smoothstep(time, MIN_CHARGE, FULL_CHARGE);
+    this.kickHeading = char.targetHeading;
+    this.action = 'windup';
+    this.actionTime = 0;
+    char.playDribbleFlick(1, 1.6 + 0.3 * this.kickPower);
+    return true;
+  }
+
+  footTarget(char, heading, lead, side) {
+    const x = Math.sin(heading);
+    const z = Math.cos(heading);
+    return this.target.set(char.position.x + x * lead + z * side, this.ballRadius, char.position.z + z * lead - x * side);
+  }
+
+  renderBall(group = this.ballGroup, mesh = this.ballMesh, shadow = this.shadowMesh, pos = this.pos, opacity = 1) {
+    group.position.set(pos.x, 0, pos.z);
+    mesh.position.y = pos.y;
+    const shadowSize = Math.max(0.36, 1 - (pos.y - this.ballRadius) * 0.56);
+    shadow.scale.setScalar(shadowSize * mesh.scale.x);
+    shadow.material.opacity = 0.48 * shadowSize * opacity * Math.min(1, mesh.scale.x);
+  }
+
+  rollBall(mesh, dx, dz) {
+    const distance = Math.hypot(dx, dz);
+    if (distance <= 0.0008) return;
+    this.normal.set(dz / distance, 0, -dx / distance);
+    mesh.rotateOnWorldAxis(this.normal, Math.min(distance, 0.43) / this.ballRadius);
+  }
+
+  updatePuffs(dt) {
     for (const p of this.puffs) {
       if (!p.m.visible) continue;
       p.age += dt;
-      const u = p.age / p.dur;
-      if (u >= 1) {
+      const progress = p.age / p.dur;
+      if (progress >= 1) {
         p.m.visible = false;
-      } else {
-        p.m.position.x += p.vx * dt;
-        p.m.position.y += p.vy * dt;
-        p.m.position.z += p.vz * dt;
-        p.vy -= 1.2 * dt;
-        const s = 0.55 + u * 1.05;
-        p.m.scale.setScalar(s);
-        p.m.material.opacity = (1 - u) * 0.68;
+        continue;
       }
+      p.m.position.x += p.vx * dt;
+      p.m.position.y += p.vy * dt;
+      p.m.position.z += p.vz * dt;
+      p.vy -= 1.2 * dt;
+      p.m.scale.setScalar(0.55 + progress * 1.05);
+      p.m.material.opacity = (1 - progress) * 0.68;
+    }
+  }
+
+  followFoot(char, moving, pace, dt) {
+    const headingDelta = char.targetHeading - this.carryHeading;
+    const turn = Math.atan2(Math.sin(headingDelta), Math.cos(headingDelta));
+    this.carryHeading += turn * (1 - Math.exp(-14 * dt));
+
+    if (this.charging || this.action === 'windup') {
+      this.tapTime = 0;
+      const aim = this.action === 'windup' ? this.kickHeading : this.carryHeading;
+      this.pos.lerp(this.footTarget(char, aim, 0.57, 0.13), 1 - Math.exp(-23 * dt));
+      return;
     }
 
-    if (!this.active) {
-      if (this.hiding) {
-        this.scaleAnim = Math.max(0, this.scaleAnim - dt * 6.5);
-        this.ballMesh.scale.setScalar(Math.max(0.001, this.scaleAnim));
-        this.shadowMesh.scale.setScalar(Math.max(0.001, this.scaleAnim));
-        this.ballGroup.position.lerp(new THREE.Vector3(char.position.x, 0, char.position.z), Math.min(1, dt * 14));
-        if (this.scaleAnim <= 0.01) {
-          this.hiding = false;
-          this.ballGroup.visible = false;
-        }
-      }
-      return { handled: false, moving: false, speedNorm: 0 };
-    }
-
-    // 弹出弹性缩放
-    if (this.scaleAnim < 1) {
-      this.scaleAnim = Math.min(1, this.scaleAnim + dt * 5.8);
-      const os = this.scaleAnim < 1 ? (1 + Math.sin(this.scaleAnim * Math.PI) * 0.22) * this.scaleAnim : 1;
-      this.ballMesh.scale.setScalar(os);
-    } else {
-      this.ballMesh.scale.setScalar(1);
-    }
-
-    this.kickCooldown = Math.max(0, this.kickCooldown - dt);
-    this.companionCooldown = Math.max(0, this.companionCooldown - dt);
-
-    // 1. 足球物理推进（重力弹跳 + 弧线微旋 + 草纸阻尼 + 场景碰撞反弹）
-    this.vy -= 13.5 * dt;
-    this.pos.y += this.vy * dt;
-    if (this.pos.y <= this.ballRadius) {
-      this.pos.y = this.ballRadius;
-      if (Math.abs(this.vy) > 0.68) {
-        this.vy = -this.vy * 0.45;
-      } else {
-        this.vy = 0;
-      }
-    }
-
-    if (Math.abs(this.curveSpin) > 0.01) {
-      const perpX = -this.vel.z;
-      const perpZ = this.vel.x;
-      this.vel.x += perpX * this.curveSpin * dt * 0.35;
-      this.vel.z += perpZ * this.curveSpin * dt * 0.35;
-      this.curveSpin *= Math.exp(-2.8 * dt);
-    }
-
-    const drag = Math.exp(-1.58 * dt);
-    this.vel.x *= drag;
-    this.vel.z *= drag;
-    if (Math.hypot(this.vel.x, this.vel.z) < 0.04) {
-      this.vel.set(0, 0, 0);
-    }
-
-    this.pos.x += this.vel.x * dt;
-    this.pos.z += this.vel.z * dt;
-
-    // 软边界反弹
-    const bLimX = mapLimitX - 0.35;
-    const bLimZ = mapLimitZ - 0.35;
-    if (this.pos.x < -bLimX) { this.pos.x = -bLimX; this.vel.x = Math.abs(this.vel.x) * 0.65; }
-    if (this.pos.x > bLimX)  { this.pos.x = bLimX;  this.vel.x = -Math.abs(this.vel.x) * 0.65; }
-    if (this.pos.z < -bLimZ) { this.pos.z = -bLimZ; this.vel.z = Math.abs(this.vel.z) * 0.65; }
-    if (this.pos.z > bLimZ)  { this.pos.z = bLimZ;  this.vel.z = -Math.abs(this.vel.z) * 0.65; }
-
-    // 与世界障碍物碰撞反弹
-    const preBx = this.pos.x, preBz = this.pos.z;
-    world.resolve(this.pos, this.ballRadius + 0.05);
-    const pushX = this.pos.x - preBx;
-    const pushZ = this.pos.z - preBz;
-    const pushLen = Math.hypot(pushX, pushZ);
-    if (pushLen > 1e-4) {
-      const nx = pushX / pushLen, nz = pushZ / pushLen;
-      const vn = this.vel.x * nx + this.vel.z * nz;
-      if (vn < 0) {
-        this.vel.x = (this.vel.x - 2 * vn * nx) * 0.68;
-        this.vel.z = (this.vel.z - 2 * vn * nz) * 0.68;
-        sfx.tick();
-      }
-    }
-
-    // 彩蛋互动：如果球滚到场上另一位伙伴脚边，伙伴会开心地把球回传给你！
-    if (companion && companion.root.visible && this.companionCooldown <= 0) {
-      const cdx = this.pos.x - companion.position.x;
-      const cdz = this.pos.z - companion.position.z;
-      const cDist = Math.hypot(cdx, cdz);
-      if (cDist < 0.58) {
-        const toMainX = char.position.x - companion.position.x;
-        const toMainZ = char.position.z - companion.position.z;
-        const mLen = Math.max(0.01, Math.hypot(toMainX, toMainZ));
-        const px = toMainX / mLen, pz = toMainZ / mLen;
-        companion.faceTowards(px, pz);
-        companion.playDribbleFlick(1);
-        companion.playGesture('wave', 1.2);
-        this.vel.set(px * 6.4, 0, pz * 6.4);
-        this.vy = 1.65;
-        this.pos.x = companion.position.x + px * 0.58;
-        this.pos.z = companion.position.z + pz * 0.58;
-        this.companionCooldown = 0.85;
-        this.spawnFootPuffs(this.pos.x, this.pos.z, px, pz);
-        sfx.dribbleTap(3);
-      }
-    }
-
-    // 足球真实滚动自转
-    const bSpd = Math.hypot(this.vel.x, this.vel.z);
-    if (bSpd > 0.03) {
-      const rollAxis = new THREE.Vector3(this.vel.z, 0, -this.vel.x).normalize();
-      this.ballMesh.rotateOnWorldAxis(rollAxis, (bSpd * dt) / this.ballRadius);
-    }
-
-    // 同步球体渲染位置与阴影
-    this.ballGroup.position.set(this.pos.x, 0, this.pos.z);
-    this.ballMesh.position.y = this.pos.y;
-    const airRatio = Math.max(0.48, 1 - (this.pos.y - this.ballRadius) * 0.85);
-    this.shadowMesh.scale.setScalar(airRatio);
-    this.shadowMesh.material.opacity = 0.48 * airRatio;
-
-    // 2. 角色「追球 + 绕位趟球」移动计算
-    const runMaxSpd = 4.95;
-    let moving = false;
-    let speedNorm = 0;
-
-    const toBallX = this.pos.x - char.position.x;
-    const toBallZ = this.pos.z - char.position.z;
-    const distToBall = Math.hypot(toBallX, toBallZ);
-
-    if (hasInput && wantDir) {
-      this.coastTimer = 0.24;
-
-      // 若已追到触球半径内：大力/轻巧一脚把球往操控方向踢出去（带真实不跟脚偏角与提前量！）
-      if (distToBall <= 0.54 && this.kickCooldown <= 0) {
+    const stride = (0.32 - pace * 0.09) + Math.min(0.07, Math.abs(turn) * 0.035);
+    if (moving) {
+      this.tapTime -= dt;
+      if (this.tapTime <= 0) {
+        this.tapTime = stride;
         this.touchCount++;
-        const baseAng = Math.atan2(wantDir.x, wantDir.z);
-        // 不粘脚核心：每脚带 ±18° 左右的自然趟球偏差，球会明显滚出 1.4~2.5 米外，必须迈步追球修正！
-        const waveBias = Math.sin(this.touchCount * 2.15) * 0.26 + (Math.random() - 0.5) * 0.16;
-        const kickAng = baseAng + waveBias;
-        const isBigKnock = this.touchCount % 3 === 0;
-        const nearStop = distToFinalTarget < 1.8 ? 0.68 : 1.0;
-        const kickSpd = (isBigKnock ? 9.25 : 7.95) * nearStop;
-
-        const kx = Math.sin(kickAng);
-        const kz = Math.cos(kickAng);
-        this.vel.set(kx * kickSpd, 0, kz * kickSpd);
-        this.vy = isBigKnock ? 2.05 : 1.35;
-        this.curveSpin = (Math.random() - 0.5) * 2.8;
-
-        // 防止同帧二次重叠
-        this.pos.x = THREE.MathUtils.clamp(char.position.x + kx * 0.56, -bLimX, bLimX);
-        this.pos.z = THREE.MathUtils.clamp(char.position.z + kz * 0.56, -bLimZ, bLimZ);
-        this.ballGroup.position.set(this.pos.x, 0, this.pos.z);
-
-        char.playDribbleFlick(this.touchCount % 2 === 0 ? 1 : -1);
-        this.spawnFootPuffs(char.position.x + kx * 0.25, char.position.z + kz * 0.25, kx, kz);
+        const side = this.touchCount % 2 ? 1 : -1;
+        char.playDribbleFlick(side, 0.47 + pace * 0.22);
         sfx.dribbleTap(this.touchCount % 4);
-        this.kickCooldown = 0.34;
       }
+    } else {
+      this.tapTime = 0;
+    }
 
-      // 追球接应点：球后方偏操控反方向 0.18 处，让小人自然跑出弧线追球并调整下一脚角度！
-      const leadX = this.pos.x + this.vel.x * 0.07 - wantDir.x * 0.18;
-      const leadZ = this.pos.z + this.vel.z * 0.07 - wantDir.z * 0.18;
-      let icX = leadX - char.position.x;
-      let icZ = leadZ - char.position.z;
-      const icLen = Math.hypot(icX, icZ);
-      if (icLen > 1e-4) {
-        icX /= icLen;
-        icZ /= icLen;
-      } else {
-        icX = wantDir.x;
-        icZ = wantDir.z;
-      }
+    const phase = moving ? THREE.MathUtils.clamp(1 - this.tapTime / stride, 0, 1) : 0;
+    const touch = Math.sin(Math.PI * phase) ** 0.8;
+    const quarterTurn = Math.min(1, Math.abs(turn) / 1.3);
+    const reach = (0.27 + pace * 0.38) * (1 - quarterTurn * 0.64);
+    const footSide = this.touchCount % 2 ? 1 : -1;
+    const sideOffset = moving ? footSide * (0.13 - 0.06 * touch) : 0.20;
+    const target = this.footTarget(char, this.carryHeading, 0.51 + reach * touch, sideOffset);
+    if (this.pos.distanceToSquared(target) > 4) this.pos.copy(target);
+    else this.pos.lerp(target, 1 - Math.exp(-(moving ? 23 : 11) * dt));
+  }
 
-      // 球离脚越远，追球权重越高（0.64 ~ 0.95），真正呈现“球不跟脚、人去追球”的生动操控感
-      const chaseW = THREE.MathUtils.clamp((distToBall - 0.30) / 0.72, 0.64, 0.95);
-      let moveX = wantDir.x * (1 - chaseW) + icX * chaseW;
-      let moveZ = wantDir.z * (1 - chaseW) + icZ * chaseW;
-      const mLen = Math.hypot(moveX, moveZ) || 1;
-      moveX /= mLen;
-      moveZ /= mLen;
+  launch() {
+    this.action = 'respawn';
+    this.actionTime = 0;
+    const x = Math.sin(this.kickHeading);
+    const z = Math.cos(this.kickHeading);
+    const shot = this.projectiles.find(({ group }) => !group.visible)
+      ?? this.projectiles.reduce((oldest, next) => oldest.age > next.age ? oldest : next);
+    shot.age = 0;
+    shot.pos.copy(this.pos);
+    shot.vel.set(x, 0, z).multiplyScalar(THREE.MathUtils.lerp(7.0, 12.8, this.kickPower));
+    shot.vy = THREE.MathUtils.lerp(3.6, 7.2, this.kickPower);
+    shot.mesh.quaternion.copy(this.ballMesh.quaternion);
+    shot.mesh.material.opacity = 1;
+    shot.group.visible = true;
+    this.renderBall(shot.group, shot.mesh, shot.shadow, shot.pos);
+    this.ballGroup.visible = false;
+    this.spawnFootPuffs(this.pos.x, this.pos.z, x, z);
+    sfx.kick();
+  }
 
-      const prevX = char.position.x;
-      const prevZ = char.position.z;
-      char.position.x = THREE.MathUtils.clamp(prevX + moveX * runMaxSpd * dt, -mapLimitX, mapLimitX);
-      char.position.z = THREE.MathUtils.clamp(prevZ + moveZ * runMaxSpd * dt, -mapLimitZ, mapLimitZ);
-      world.resolve(char.position, 0.32);
+  advanceFreeBall(shot, dt, world, limitX, limitZ) {
+    const { group, mesh, shadow, pos, vel } = shot;
+    shot.age += dt;
+    if (shot.age >= SHOT_END) {
+      group.visible = false;
+      return;
+    }
 
-      const moved = Math.hypot(char.position.x - prevX, char.position.z - prevZ);
-      if (moved > 0.0008) {
-        moving = true;
-        speedNorm = Math.min(1.2, moved / (runMaxSpd * dt));
-        char.faceTowards(moveX, moveZ);
-        if (world.stepFootprints(char.position, char.heading, moved, char.footprintKind, 0.30)) {
-          sfx.step();
-        }
-      }
-    } else if (this.coastTimer > 0 && distToBall > 0.55) {
-      // 松开按键后的自然惯性跟跑两小步
-      this.coastTimer = Math.max(0, this.coastTimer - dt);
-      const ratio = this.coastTimer / 0.24;
-      const cx = toBallX / Math.max(0.01, distToBall);
-      const cz = toBallZ / Math.max(0.01, distToBall);
-      const prevX = char.position.x;
-      const prevZ = char.position.z;
-      char.position.x = THREE.MathUtils.clamp(prevX + cx * runMaxSpd * 0.55 * ratio * dt, -mapLimitX, mapLimitX);
-      char.position.z = THREE.MathUtils.clamp(prevZ + cz * runMaxSpd * 0.55 * ratio * dt, -mapLimitZ, mapLimitZ);
-      world.resolve(char.position, 0.32);
-      const moved = Math.hypot(char.position.x - prevX, char.position.z - prevZ);
-      if (moved > 0.0008) {
-        moving = true;
-        speedNorm = ratio * 0.75;
-        char.faceTowards(cx, cz);
-        world.stepFootprints(char.position, char.heading, moved, char.footprintKind, 0.30);
+    const airborne = pos.y > this.ballRadius + 0.02 || shot.vy > 0;
+    vel.multiplyScalar(Math.exp(-(airborne ? 0.32 : 3.7) * dt));
+    shot.vy -= 14.8 * dt;
+    pos.y += shot.vy * dt;
+    if (pos.y <= this.ballRadius) {
+      pos.y = this.ballRadius;
+      shot.vy = shot.vy < -0.85 ? -shot.vy * 0.36 : 0;
+      if (shot.vy > 0) vel.multiplyScalar(0.73);
+    }
+
+    const lastX = pos.x, lastZ = pos.z;
+    pos.x += vel.x * dt;
+    pos.z += vel.z * dt;
+    if (Math.abs(pos.x) > limitX || Math.abs(pos.z) > limitZ) {
+      group.visible = false;
+      return;
+    }
+
+    if (pos.y < 0.78) {
+      const beforeX = pos.x, beforeZ = pos.z;
+      world.resolve(pos, this.ballRadius + 0.05);
+      const dx = pos.x - beforeX, dz = pos.z - beforeZ;
+      const push = Math.hypot(dx, dz);
+      if (push > 1e-4) {
+        this.normal.set(dx / push, 0, dz / push);
+        if (vel.dot(this.normal) < 0) vel.reflect(this.normal).multiplyScalar(0.36);
       }
     }
 
-    return { handled: true, moving, speedNorm };
+    const opacity = 1 - THREE.MathUtils.smoothstep(shot.age, SHOT_FADE_START, SHOT_END);
+    mesh.material.opacity = opacity;
+    this.rollBall(mesh, pos.x - lastX, pos.z - lastZ);
+    this.renderBall(group, mesh, shadow, pos, opacity);
+  }
+
+  step({ dt, char, world, wantDir, hasInput, distToFinalTarget = 99, mapLimitX, mapLimitZ }) {
+    if (!this.active) return { handled: false, moving: false, speedNorm: 0 };
+    this.updatePuffs(dt);
+    this.actionTime += dt;
+
+    let speedNorm = 0;
+    const canMove = !this.charging && this.action !== 'windup';
+    if (canMove && hasInput && wantDir) {
+      const runSpeed = 4.28;
+      const pace = Math.min(1, distToFinalTarget / 1.55);
+      const step = Math.min(distToFinalTarget, runSpeed * (0.37 + 0.63 * pace) * dt);
+      const x = char.position.x;
+      const z = char.position.z;
+      char.position.x = THREE.MathUtils.clamp(x + wantDir.x * step, -mapLimitX, mapLimitX);
+      char.position.z = THREE.MathUtils.clamp(z + wantDir.z * step, -mapLimitZ, mapLimitZ);
+      world.resolve(char.position, 0.32);
+      const moved = Math.hypot(char.position.x - x, char.position.z - z);
+      if (moved > 0.0008) {
+        speedNorm = Math.min(1, moved / (runSpeed * dt));
+        char.faceTowards(wantDir.x, wantDir.z);
+        if (world.stepFootprints(char.position, char.heading, moved, char.footprintKind, 0.31)) sfx.step();
+      }
+    }
+
+    if (this.charging) {
+      this.chargeTime = Math.min(FULL_CHARGE, this.chargeTime + dt);
+      const ratio = this.chargeTime / FULL_CHARGE;
+      this.chargeFill.geometry.setDrawRange(0, 6 * Math.floor(ratio * CHARGE_SEGMENTS));
+      this.chargeFill.material.color.setHex(ratio >= 1 ? 0xffdc81 : 0xf3bf57);
+    }
+
+    const lastX = this.pos.x;
+    const lastZ = this.pos.z;
+    const limitX = mapLimitX - this.ballRadius;
+    const limitZ = mapLimitZ - this.ballRadius;
+    for (const shot of this.projectiles) {
+      if (shot.group.visible) this.advanceFreeBall(shot, dt, world, limitX, limitZ);
+    }
+
+    if (this.action === 'respawn') {
+      const progress = THREE.MathUtils.clamp((this.actionTime - RESPAWN_DELAY) / RESPAWN_BOUNCE, 0, 1);
+      this.carryHeading = char.targetHeading;
+      this.pos.copy(this.footTarget(char, this.carryHeading, 0.53, 0.20));
+      this.pos.y += Math.sin(Math.PI * progress) * 0.34;
+      this.ballGroup.visible = progress > 0;
+      this.ballMesh.scale.setScalar(progress * (1 + Math.sin(Math.PI * progress) * 0.75));
+      if (progress >= 1) this.action = 'carry';
+    } else {
+      this.followFoot(char, speedNorm > 0, speedNorm, dt);
+      world.resolve(this.pos, this.ballRadius);
+      if (this.action === 'windup' && this.actionTime >= 0.11) {
+        this.launch();
+      }
+    }
+
+    this.pos.x = THREE.MathUtils.clamp(this.pos.x, -limitX, limitX);
+    this.pos.z = THREE.MathUtils.clamp(this.pos.z, -limitZ, limitZ);
+    this.rollBall(this.ballMesh, this.pos.x - lastX, this.pos.z - lastZ);
+    this.renderBall();
+    return { handled: true, moving: speedNorm > 0, speedNorm };
   }
 }

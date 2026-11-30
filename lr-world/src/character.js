@@ -122,8 +122,8 @@ class BaseCharacter {
 
   playGesture(type, dur = 2.0) { this.gesture = { type, t: 0, dur }; }
 
-  playDribbleFlick(side = 1) {
-    this.dribbleFlick = { side, t: 0, dur: 0.22 };
+  playDribbleFlick(side = 1, strength = 1) {
+    this.dribbleFlick = { side, strength, t: 0, dur: 0.22 + Math.max(0, strength - 1) * 0.14 };
   }
 
   // 计算当前帧通用姿态参数，交由子类驱动 Shader 或骨骼节点
@@ -140,7 +140,7 @@ class BaseCharacter {
     const dr = this.dribbleW;
 
     // 带球跑时步频明显加快，更有追球冲刺感
-    const cadence = (8.5 + speedNorm * 3.5) * (1 - dr) + (13.6 + speedNorm * 4.8) * dr;
+    const cadence = (8.5 + speedNorm * 3.5) * (1 - dr) + (10.6 + speedNorm * 5.2) * dr;
     if (moving) this.walkPhase += dt * cadence;
     const s = Math.sin(this.walkPhase);
     const c = Math.cos(this.walkPhase);
@@ -195,10 +195,10 @@ class BaseCharacter {
       if (p >= 1) {
         this.dribbleFlick = null;
       } else {
-        const kickPulse = Math.sin(p * Math.PI);
+        const kickPulse = Math.sin(p * Math.PI) * df.strength;
         if (df.side > 0) flickR = kickPulse * 0.68;
         else flickL = kickPulse * 0.68;
-        flickHop = kickPulse * 0.08;
+        flickHop = kickPulse * 0.055;
       }
     }
 

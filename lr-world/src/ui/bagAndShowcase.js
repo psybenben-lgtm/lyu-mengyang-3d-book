@@ -1084,6 +1084,7 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
   }
   playerStore.onChange?.(() => refreshBagIcon());
   function setDribbleState(isOn) {
+    dribbleBtn.setAttribute('aria-pressed', String(isOn));
     dribbleBtn.innerHTML = '';
     dribbleBtn.appendChild(makeDribbleStickerCanvas(isOn));
     dribbleBtn.classList.remove('pop-hit');
