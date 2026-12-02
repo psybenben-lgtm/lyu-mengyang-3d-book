@@ -1,20 +1,21 @@
-// 绿茵点球舞台：蜡笔草地触发区 → 3D 球门/聚光灯/小动物球迷有节奏生长 → 场边摄影机追拍射门
+// 绿茵点球舞台：射门撞网、场边吉祥物庆祝和 Brava 杯赛事相册。
 import * as THREE from 'three';
 import {
   blobShadowTexture, crayonShadowTexture, downArrowTexture,
-  bubbleTexture, shootIconTexture, canvasTexture
+  shootIconTexture, canvasTexture
 } from './textures.js';
 import { makePenaltyPitchDecal } from './turfArt.js';
 import { sfx } from './audio.js';
+import { BravaCelebration, GOAL_TIME, PHOTO_TIME } from './scenes/bravaCelebration.js';
+import { bravaAlbum } from './ui/bravaAlbum.js';
+
+const PITCH_READY_TIME = 1.77;
+const KICK_CONTACT_TIME = .78;
+const REPLAY_FADE_END = 1.24;
 
 function easeOutBack(x) {
   const c1 = 1.9, c3 = c1 + 1;
   return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
-}
-function easeOutElastic(x) {
-  if (x <= 0) return 0;
-  if (x >= 1) return 1;
-  return Math.pow(2, -9 * x) * Math.sin((x * 10 - 0.75) * (2 * Math.PI / 3)) + 1;
 }
 function easeOutBounce(x) {
   const n1 = 7.5625, d1 = 2.75;
@@ -54,52 +55,6 @@ function makeSoccerTexture() {
   return canvasTexture(c);
 }
 
-// 小动物球迷圆润面部纹理（黑豆眼+红扑扑腮红+小鼻贴）
-function makeFanFaceTexture(bodyHex, muzzleHex = '#FFFBF4', stripeHex = null) {
-  const c = document.createElement('canvas');
-  c.width = 256; c.height = 128;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = bodyHex;
-  ctx.fillRect(0, 0, 256, 128);
-  const cx = 128, cy = 66;
-  if (stripeHex) {
-    // 额头可爱豹纹/虎斑小条纹
-    ctx.fillStyle = stripeHex;
-    [-14, 0, 14].forEach((dx, i) => {
-      ctx.beginPath(); ctx.ellipse(cx + dx, 28 + (i === 1 ? 3 : 0), 4.5, 11, 0, 0, Math.PI * 2); ctx.fill();
-    });
-  }
-  // 腮红
-  ctx.fillStyle = 'rgba(242, 138, 128, 0.55)';
-  ctx.beginPath(); ctx.ellipse(cx - 26, cy + 8, 9, 6, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(cx + 26, cy + 8, 9, 6, 0, 0, Math.PI * 2); ctx.fill();
-  // 白嘴套
-  ctx.fillStyle = muzzleHex;
-  ctx.beginPath(); ctx.ellipse(cx, cy + 7, 13, 9.5, 0, 0, Math.PI * 2); ctx.fill();
-  // 黑豆眼
-  ctx.fillStyle = '#2E2925';
-  ctx.beginPath(); ctx.arc(cx - 15, cy - 3, 4.3, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.arc(cx + 15, cy - 3, 4.3, 0, Math.PI * 2); ctx.fill();
-  // 小鼻子
-  ctx.fillStyle = '#4A3A31';
-  ctx.beginPath(); ctx.ellipse(cx, cy + 3, 4, 3, 0, 0, Math.PI * 2); ctx.fill();
-  return canvasTexture(c);
-}
-
-// 温暖光斑贴图
-function makeGlowSpotTexture() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 128;
-  const ctx = c.getContext('2d');
-  const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 64);
-  g.addColorStop(0, 'rgba(255, 240, 178, 0.46)');
-  g.addColorStop(0.55, 'rgba(255, 232, 152, 0.18)');
-  g.addColorStop(1, 'rgba(255, 232, 152, 0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 128, 128);
-  return canvasTexture(c);
-}
-
 export class PitchScene {
   constructor(scene, world, cx = 10.5, cz = -5.5, groundArt) {
     this.scene = scene;
@@ -121,21 +76,28 @@ export class PitchScene {
     this.time = 0;
     this.netImpact = { active: false, t: 0, hitLocal: new THREE.Vector3(0.55, 1.05, -0.45) };
     this.sfxFlags = {};
-    this.fans = [];
-    this.confetti = [];
+
   }
 
   // 局部坐标 → 世界坐标
   toWorld(lx, ly, lz) {
-    const v = new THREE.Vector3(lx, ly, lz);
-    v.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.rotY);
-    v.x += this.cx; v.z += this.cz;
-    return v;
+    return this.root.localToWorld(new THREE.Vector3(lx, ly, lz));
   }
 
   get standSpot() { return this.toWorld(0, 0, 2.25); }
+  get kickerWalking() {
+    return this.shootTime < .62 || (this.shootTime > 1.74 && this.shootTime < 2.78);
+  }
   get ballRestLocal() { return new THREE.Vector3(0, 0.20, 0.58); }
-  get focusTarget() { return this.toWorld(0, 0.45, -0.25); }
+  get focusTarget() {
+    return this.show?.root.visible ? this.toWorld(.08, 1.36, -.89) : this.toWorld(0, .45, -.25);
+  }
+  get clickables() { return this.show.root.visible ? this.show.clickables : []; }
+  get isAlbumOpen() { return this.album.isOpen(); }
+
+  openAlbum() {
+    this.album.open();
+  }
 
   async init() {
     // 1. 与中央广场使用相同蜡笔笔触的禁区线，保留触发前的草地底垫。
@@ -184,17 +146,10 @@ export class PitchScene {
     // 4. 构建 3D 圆润哑光球门 + 三维弹性球网
     this.buildGoal();
 
-    // 5. 构建两侧迷你 3D 球场聚光灯架 + 温暖体积光束
-    this.buildSpotlights();
-
-    // 6. 构建 5 只圆滚滚 3D 迷你小动物球迷团
-    this.buildFans();
-
-    // 7. 构建 3D 足球 + 极简手绘射门图标
+    this.show = new BravaCelebration(this.root);
+    await this.show.init();
+    this.album = bravaAlbum(() => this.finishShot());
     this.buildBall();
-
-    // 8. 预建 60 片彩铅色庆祝纸片
-    this.buildConfetti();
 
     // 初始全部隐藏 3D 舞台元素
     this.applyBuildProgress(0, false);
@@ -236,7 +191,8 @@ export class PitchScene {
     addJoint(R * 1.04, postMat, [-W / 2, H, 0]);
     addJoint(R * 1.04, postMat, [W / 2, H, 0]);
     // 软萌底座胶套
-    const padMat = matte(0x7DA7D9, 0.82);
+    const padMat = matte(0xd64938, 0.82);
+    addCyl(R * 1.025, 0.52, padMat, [0, H, 0], [0, 0, Math.PI / 2]);
     addCyl(R * 1.45, 0.10, padMat, [-W / 2, 0.05, 0]);
     addCyl(R * 1.45, 0.10, padMat, [W / 2, 0.05, 0]);
 
@@ -299,230 +255,9 @@ export class PitchScene {
     this.netBaseVerts = new Float32Array(verts);
     this.netWorkVerts = new Float32Array(verts);
     netGeo.setAttribute('position', new THREE.BufferAttribute(this.netWorkVerts, 3));
-    const netMat = new THREE.LineBasicMaterial({ color: 0xC8D0D8, transparent: true, opacity: 0.78 });
+    const netMat = new THREE.LineBasicMaterial({ color: 0x7facbd, transparent: true, opacity: 0.78 });
     this.netLines = new THREE.LineSegments(netGeo, netMat);
     this.goalGroup.add(this.netLines);
-  }
-
-  buildSpotlights() {
-    this.spots = [];
-    const configs = [
-      { x: -2.65, z: -1.55, aimX: -0.35, aimZ: 0.25 },
-      { x: 2.65, z: -1.55, aimX: 0.35, aimZ: 0.25 },
-    ];
-    const poleMat = matte(0x6B88B4, 0.80);
-    const baseMat = matte(0xF5EFE4, 0.84);
-    const headMat = matte(0xF4C553, 0.76);
-    const spotGlowTex = makeGlowSpotTexture();
-
-    configs.forEach((cfg) => {
-      const g = new THREE.Group();
-      const basePos = new THREE.Vector3(cfg.x, 0, cfg.z);
-      g.position.copy(basePos);
-      this.root.add(g);
-
-      // 接触影
-      const sh = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.85, 0.65),
-        new THREE.MeshBasicMaterial({ map: blobShadowTexture(), transparent: true, depthWrite: false, opacity: 0.45, toneMapped: false })
-      );
-      sh.rotation.x = -Math.PI / 2; sh.position.y = 0.008;
-      g.add(sh);
-
-      // 圆盘底座 + 立杆
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.33, 0.12, 20), baseMat);
-      base.position.y = 0.06; g.add(base);
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.062, 2.25, 16), poleMat);
-      pole.position.y = 1.18; g.add(pole);
-      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.09, 14, 12), headMat);
-      cap.position.y = 2.32; g.add(cap);
-
-      // 灯头朝向禁区中心
-      const headPivot = new THREE.Group();
-      headPivot.position.set(0, 2.28, 0);
-      g.add(headPivot);
-
-      const housing = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 0.30, 18), headMat);
-      housing.rotation.x = Math.PI / 2;
-      headPivot.add(housing);
-
-      const bulbMat = matte(0xFFF6CC, 0.4, 0xFFE484, 0.0);
-      const bulb = new THREE.Mesh(new THREE.CircleGeometry(0.21, 18), bulbMat);
-      bulb.position.z = 0.155;
-      headPivot.add(bulb);
-
-      const targetLocal = new THREE.Vector3(cfg.aimX - cfg.x, -2.28, cfg.aimZ - cfg.z);
-      const beamLen = targetLocal.length();
-      headPivot.lookAt(this.toWorld(cfg.aimX, 0, cfg.aimZ));
-      // 注意 root 有旋转，用局部矩阵对齐更稳
-      const dummy = new THREE.Object3D();
-      dummy.position.set(0, 2.28, 0);
-      dummy.lookAt(cfg.aimX - cfg.x, 0, cfg.aimZ - cfg.z);
-      headPivot.quaternion.copy(dummy.quaternion);
-
-      // 温暖半透明体积光锥（Shader 柔和边缘衰减，绝不刺眼）
-      const coneGeo = new THREE.ConeGeometry(0.95, beamLen, 24, 1, true);
-      coneGeo.translate(0, -beamLen / 2, 0);
-      coneGeo.rotateX(-Math.PI / 2); // 尖端在原点，向 +Z 张开
-      const beamMat = new THREE.ShaderMaterial({
-        uniforms: {
-          uColor: { value: new THREE.Color('#FFE999') },
-          uPower: { value: 0.0 },
-        },
-        transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
-        blending: THREE.NormalBlending,
-        vertexShader: /* glsl */`
-          varying vec2 vUv; varying vec3 vNormalV; varying vec3 vViewPos;
-          void main(){
-            vUv = uv;
-            vec4 mv = modelViewMatrix * vec4(position, 1.0);
-            vViewPos = -mv.xyz;
-            vNormalV = normalize(normalMatrix * normal);
-            gl_Position = projectionMatrix * mv;
-          }`,
-        fragmentShader: /* glsl */`
-          uniform vec3 uColor; uniform float uPower;
-          varying vec2 vUv; varying vec3 vNormalV; varying vec3 vViewPos;
-          void main(){
-            // vUv.y: 1 在灯头尖端，0 在地面大口
-            float along = smoothstep(0.0, 0.85, vUv.y) * (1.0 - smoothstep(0.92, 1.0, vUv.y));
-            float rim = pow(abs(dot(normalize(vNormalV), normalize(vViewPos))), 1.35);
-            float a = along * rim * 0.28 * uPower;
-            gl_FragColor = vec4(uColor, a);
-          }`,
-      });
-      const beam = new THREE.Mesh(coneGeo, beamMat);
-      beam.position.z = 0.14;
-      beam.renderOrder = 30;
-      headPivot.add(beam);
-
-      // 地面暖黄柔和光斑
-      const groundGlow = new THREE.Mesh(
-        new THREE.PlaneGeometry(2.5, 2.1),
-        new THREE.MeshBasicMaterial({
-          map: spotGlowTex, transparent: true, depthWrite: false, opacity: 0, toneMapped: false,
-          polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
-        })
-      );
-      groundGlow.rotation.x = -Math.PI / 2;
-      groundGlow.position.set(cfg.aimX, 0.009, cfg.aimZ);
-      groundGlow.renderOrder = 8;
-      this.root.add(groundGlow);
-
-      this.spots.push({ group: g, basePos, bulbMat, beamMat, groundGlow, power: 0 });
-    });
-  }
-
-  buildFans() {
-    // 5 只圆润哑光小动物球迷团，分列球场左右边线外，面向球场中心蹦跳打 Call
-    const specs = [
-      { x: -2.85, z: -0.55, body: '#F4C97A', bodyHex: 0xF4C97A, stripe: '#6E5239', shirt: 0x7BA9DC, earType: 'cat', prop: 'stick', bubble: ['heart', '#F27A86'] },
-      { x: -2.95, z: 0.55,  body: '#F5EFE6', bodyHex: 0xF5EFE6, stripe: null,      shirt: 0xF28B7B, earType: 'bunny', prop: 'scarf', bubble: ['star', '#F5C44F'] },
-      { x: 2.85,  z: -0.65, body: '#C89B74', bodyHex: 0xC89B74, stripe: null,      shirt: 0x7CC49E, earType: 'bear', prop: 'stick', bubble: ['star', '#F5C44F'] },
-      { x: 2.98,  z: 0.35,  body: '#F7D4D8', bodyHex: 0xF7D4D8, stripe: null,      shirt: 0x6F96D1, earType: 'cat', prop: 'scarf', bubble: ['heart', '#F27A86'] },
-      { x: 2.65,  z: 1.30,  body: '#DCE4EC', bodyHex: 0xDCE4EC, stripe: '#8D9AA8', shirt: 0xF4B95A, earType: 'bear', prop: 'stick', bubble: ['heart', '#E86B78'] },
-    ];
-
-    specs.forEach((sp, idx) => {
-      const wrap = new THREE.Group();
-      const basePos = new THREE.Vector3(sp.x, 0, sp.z);
-      wrap.position.copy(basePos);
-      // 面向禁区点球点
-      wrap.rotation.y = Math.atan2(-sp.x, 0.25 - sp.z);
-      this.root.add(wrap);
-
-      // 接触阴影
-      const sh = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.68, 0.54),
-        new THREE.MeshBasicMaterial({ map: blobShadowTexture(), transparent: true, depthWrite: false, opacity: 0.48, toneMapped: false })
-      );
-      sh.rotation.x = -Math.PI / 2; sh.position.y = 0.008;
-      wrap.add(sh);
-
-      const mover = new THREE.Group();
-      wrap.add(mover);
-
-      const furMat = matte(sp.bodyHex, 0.84);
-      const shirtMat = matte(sp.shirt, 0.82);
-      const faceMat = new THREE.MeshStandardMaterial({
-        map: makeFanFaceTexture(sp.body, '#FFFDF8', sp.stripe),
-        roughness: 0.82, metalness: 0,
-      });
-
-      // 圆滚滚小身体 + 短脚丫
-      const torso = new THREE.Mesh(new THREE.SphereGeometry(0.21, 20, 16), shirtMat);
-      torso.scale.set(1, 0.95, 0.92);
-      torso.position.y = 0.26;
-      mover.add(torso);
-
-      for (const sx of [-0.09, 0.09]) {
-        const foot = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 10), furMat);
-        foot.scale.set(1, 0.75, 1.25);
-        foot.position.set(sx, 0.06, 0.03);
-        mover.add(foot);
-      }
-
-      // 1.4 头身大圆头（对齐 Kakao 软胶团子比例）
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.265, 24, 20), faceMat);
-      head.rotation.y = -Math.PI / 2; // 贴图中心朝 +Z
-      head.scale.set(0.95, 0.92, 1.04);
-      head.position.y = 0.60;
-      mover.add(head);
-
-      // 小耳朵
-      for (const sx of [-1, 1]) {
-        if (sp.earType === 'bunny') {
-          const ear = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.14, 8, 12), furMat);
-          ear.position.set(sx * 0.11, 0.89, 0);
-          ear.rotation.z = -sx * 0.14;
-          mover.add(ear);
-        } else if (sp.earType === 'cat') {
-          const ear = new THREE.Mesh(new THREE.ConeGeometry(0.078, 0.14, 14), furMat);
-          ear.position.set(sx * 0.16, 0.83, 0);
-          ear.rotation.z = -sx * 0.35;
-          mover.add(ear);
-        } else {
-          const ear = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 12), furMat);
-          ear.position.set(sx * 0.18, 0.82, 0);
-          mover.add(ear);
-        }
-      }
-
-      // 可摆动的小短手 + 应援棒/小围巾
-      const armL = new THREE.Group(); armL.position.set(-0.20, 0.34, 0.04); mover.add(armL);
-      const armR = new THREE.Group(); armR.position.set(0.20, 0.34, 0.04); mover.add(armR);
-      [armL, armR].forEach((ag, side) => {
-        const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.10, 8, 10), furMat);
-        m.position.set((side ? 1 : -1) * 0.05, 0.05, 0.04);
-        m.rotation.z = (side ? -1 : 1) * 0.55;
-        ag.add(m);
-      });
-
-      if (sp.prop === 'stick') {
-        const stick = new THREE.Mesh(new THREE.CapsuleGeometry(0.036, 0.18, 8, 10), matte(0xF6C94C, 0.72));
-        stick.position.set(0.09, 0.16, 0.06);
-        stick.rotation.z = -0.25;
-        armR.add(stick);
-      } else {
-        // 手举蓝白迷你小围巾
-        const scarf = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.09, 0.03), matte(0x6C98D6, 0.8));
-        scarf.position.set(0, 0.16, 0.12);
-        armR.position.y = 0.38; armL.position.y = 0.38;
-        mover.add(scarf);
-      }
-
-      // 头顶纯图形小爱心/小星星圆泡（严禁废话文字！）
-      const bub = new THREE.Sprite(new THREE.SpriteMaterial({
-        map: bubbleTexture(sp.bubble[0], sp.bubble[1]),
-        transparent: true, depthTest: false, toneMapped: false,
-      }));
-      bub.scale.set(0.38, 0.38, 1);
-      bub.position.set(0, 1.15, 0);
-      bub.renderOrder = 42;
-      mover.add(bub);
-
-      this.fans.push({ wrap, mover, armL, armR, bub, sh, basePos, phase: idx * 1.25 });
-    });
   }
 
   buildBall() {
@@ -562,32 +297,6 @@ export class PitchScene {
     this.root.add(this.shootHit);
   }
 
-  buildConfetti() {
-    const colors = [0xF6C95E, 0x7EB3E6, 0xF2796B, 0x84CFA8, 0xF5A86C, 0xE68BB8];
-    const geo = new THREE.PlaneGeometry(0.16, 0.095);
-    for (let i = 0; i < 76; i++) {
-      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
-        color: colors[i % colors.length], side: THREE.DoubleSide, toneMapped: false,
-      }));
-      m.visible = false;
-      this.root.add(m);
-      this.confetti.push({
-        mesh: m,
-        vel: new THREE.Vector3(),
-        rotSpd: new THREE.Vector3(),
-      });
-    }
-  }
-
-  spawnConfetti() {
-    this.confetti.forEach((c, i) => {
-      c.mesh.visible = true;
-      c.mesh.position.set((Math.random() - 0.5) * 3.0, 1.55 + Math.random() * 0.65, -1.65 + (Math.random() - 0.5) * 0.9);
-      c.vel.set((Math.random() - 0.5) * 3.8, 2.4 + Math.random() * 2.8, 0.9 + Math.random() * 2.6);
-      c.rotSpd.set(4 + (i % 5), 5 + (i % 4), 3 + (i % 6));
-    });
-  }
-
   // 启动 0→1 生长动画
   triggerBuild() {
     if (this.state === 'building' || this.state === 'ready' || this.state === 'shooting') return;
@@ -622,16 +331,18 @@ export class PitchScene {
   // 直接跳到已生长完成态（供 QA 测试钩子使用）
   forceBuilt() {
     this.state = 'ready';
-    this.buildTime = 4.0;
+    this.buildTime = PITCH_READY_TIME;
     this.portalArrow.visible = false;
     this.colPostL.enabled = true;
     this.colPostR.enabled = true;
-    this.applyBuildProgress(4.0, false);
+    this.applyBuildProgress(PITCH_READY_TIME, false);
   }
 
   triggerShoot(lyu) {
     if (this.state !== 'ready') return false;
     this.state = 'shooting';
+    this.album.preload();
+    this.kicker = lyu;
     this.shootTime = 0;
     this.sfxFlags = {};
     this.shootSprite.visible = false;
@@ -641,6 +352,20 @@ export class PitchScene {
     const goalW = this.toWorld(0.35, 0, -1.85);
     lyu.faceTowards(goalW.x - startW.x, goalW.z - startW.z);
     return true;
+  }
+
+  finishShot() {
+    if (this.state !== 'shooting') return;
+    this.kicker.forced = null;
+    this.kicker = null;
+    this.state = 'ready';
+    this.shootTime = 0;
+    this.show.moveAside();
+    this.ballWrap.position.copy(this.ballRestLocal);
+    this.ballShadow.position.set(0, 0.01, this.ballRestLocal.z);
+    this.ballShadow.scale.set(1, 1, 1);
+    this.shootSprite.visible = true;
+    this.shootSprite.material.opacity = 1;
   }
 
   applyBuildProgress(t, playSfx = true) {
@@ -666,39 +391,8 @@ export class PitchScene {
       this.goalGroup.scale.set(sxz, sy, sxz);
     }
 
-    // 1.05 ~ 1.95s: 左右两座聚光灯升起 + 「啪啪」依次亮灯
-    this.spots.forEach((sp, i) => {
-      const sP = THREE.MathUtils.clamp((t - (1.05 + i * 0.18)) / 0.58, 0, 1);
-      sp.group.visible = sP > 0;
-      if (sP > 0) {
-        once('spot_' + i, () => sfx.pop(i * 2));
-        const e = easeOutBack(sP);
-        sp.group.position.set(sp.basePos.x, (e - 1) * 1.2, sp.basePos.z);
-        sp.group.scale.set(1, Math.max(0.05, e), 1);
-      }
-      const onP = THREE.MathUtils.clamp((t - (1.68 + i * 0.24)) / 0.16, 0, 1);
-      if (onP > 0.1) once('light_' + i, () => sfx.lightOn());
-      sp.power = onP;
-      sp.beamMat.uniforms.uPower.value = onP;
-      sp.bulbMat.emissiveIntensity = onP * 0.85;
-      sp.groundGlow.visible = onP > 0;
-      sp.groundGlow.material.opacity = onP * 0.88;
-    });
-
-    // 2.05 ~ 2.95s: 5 只小动物球迷依次「啵啵啵」弹性冒出
-    this.fans.forEach((f, i) => {
-      const fP = THREE.MathUtils.clamp((t - (2.05 + i * 0.14)) / 0.56, 0, 1);
-      f.wrap.visible = fP > 0;
-      if (fP > 0) {
-        once('fan_' + i, () => sfx.boing(i));
-        const s = Math.max(0.001, easeOutElastic(fP));
-        const wob = Math.sin(fP * Math.PI * 3) * (1 - fP) * 0.15;
-        f.wrap.scale.set(s * (1 + wob), s * (1 - wob * 0.8), s * (1 + wob));
-      }
-    });
-
-    // 2.92 ~ 3.45s: 3D 足球弹跳滚落到点球点
-    const bP = THREE.MathUtils.clamp((t - 2.92) / 0.52, 0, 1);
+    // 1.03 ~ 1.55s: 3D 足球弹跳滚落到点球点
+    const bP = THREE.MathUtils.clamp((t - 1.03) / 0.52, 0, 1);
     this.ballWrap.visible = bP > 0;
     this.ballShadow.visible = bP > 0;
     if (bP > 0) {
@@ -712,7 +406,7 @@ export class PitchScene {
       this.ballShadow.position.set(0, 0.01, this.ballWrap.position.z);
     }
 
-    const iconP = THREE.MathUtils.clamp((t - 3.32) / 0.25, 0, 1);
+    const iconP = THREE.MathUtils.clamp((t - 1.52) / 0.25, 0, 1);
     this.shootSprite.visible = iconP > 0 && this.state !== 'shooting';
     this.shootSprite.material.opacity = iconP;
   }
@@ -768,9 +462,9 @@ export class PitchScene {
     if (this.state === 'building') {
       this.buildTime += dt * (this.buildSpeed || 1.0);
       this.applyBuildProgress(this.buildTime, true);
-      if (this.buildTime >= 3.55) {
+      if (this.buildTime >= PITCH_READY_TIME) {
         this.state = 'ready';
-        this.applyBuildProgress(4.0, false);
+        this.applyBuildProgress(PITCH_READY_TIME, false);
       }
     } else if (this.state === 'collapsing') {
       this.buildTime -= dt * (this.buildSpeed || 1.0) * 1.85;
@@ -785,23 +479,6 @@ export class PitchScene {
       this.applyBuildProgress(this.buildTime, false);
     }
 
-    // 球迷日常欢快蹦跳打 Call（庆祝时跳得更高更快）
-    const cheering = this.state === 'shooting' && this.shootTime > 1.30 && this.shootTime < 3.35;
-    this.fans.forEach((f) => {
-      if (!f.wrap.visible) return;
-      const spd = cheering ? 11.5 : 5.2;
-      const amp = cheering ? 0.28 : 0.08;
-      const s = Math.abs(Math.sin(this.time * spd + f.phase));
-      f.mover.position.y = s * amp;
-      f.mover.rotation.z = Math.sin(this.time * (spd * 0.5) + f.phase) * (cheering ? 0.14 : 0.06);
-      const wave = Math.sin(this.time * (cheering ? 18 : 8) + f.phase);
-      f.armR.rotation.x = -0.7 - wave * 0.45;
-      f.armL.rotation.x = -0.4 + wave * 0.35;
-      f.bub.position.y = 1.14 + Math.sin(this.time * 4 + f.phase) * 0.04;
-      const hs = 1 - s * amp * 0.85;
-      f.sh.scale.set(hs, hs, 1);
-    });
-
     // 射门图标呼吸动效
     if (this.state === 'ready' && this.shootSprite.visible) {
       const pulse = 0.66 + Math.sin(this.time * 4.2) * 0.05;
@@ -809,23 +486,18 @@ export class PitchScene {
       this.shootSprite.position.y = 0.88 + Math.sin(this.time * 3.5) * 0.05;
     }
 
-    // 球网回弹与彩纸飘落
+    // 球网回弹
     this.updateNetPhysics(dt);
-    for (const c of this.confetti) {
-      if (!c.mesh.visible) continue;
-      c.vel.y -= 3.2 * dt;
-      c.vel.multiplyScalar(1 - dt * 0.65);
-      c.mesh.position.addScaledVector(c.vel, dt);
-      c.mesh.rotation.x += c.rotSpd.x * dt;
-      c.mesh.rotation.y += c.rotSpd.y * dt;
-      c.mesh.rotation.z += c.rotSpd.z * dt;
-      if (c.mesh.position.y <= 0.03) c.mesh.visible = false;
-    }
-
     // ==================== 场边摄影机追拍射门状态机 ====================
     if (this.state === 'shooting') {
-      this.shootTime += dt;
+      const previous = this.shootTime;
+      this.shootTime = Math.min(PHOTO_TIME, previous + dt);
       const t = this.shootTime;
+      if (previous < GOAL_TIME && t >= GOAL_TIME) this.show.start(t);
+      else this.show.advance(dt);
+      if (previous < PHOTO_TIME) {
+        this.show.sound(previous, t);
+      }
       const once = (k, fn) => { if (!this.sfxFlags[k]) { this.sfxFlags[k] = true; fn(); } };
 
       const runStart = this.toWorld(-0.25, 0, 2.35);
@@ -848,14 +520,17 @@ export class PitchScene {
           zoom: 1.64,
           damp: 7.0,
         };
-      } else if (t < 1.32) {
+      } else if (t < GOAL_TIME) {
         // 阶段 2：跃起腾空抽射 + 足球弧线飞向死角 + 摄影机摇镜追球！
         once('kickAnim', () => {
           lyu.forced = { type: 'kick', t: 0 };
         });
-        if (t > 0.78) {
+        if (t > KICK_CONTACT_TIME) {
           once('kickHit', () => { sfx.kick(); sfx.whoosh(); });
-          const bp = THREE.MathUtils.clamp((t - 0.78) / (1.32 - 0.78), 0, 1);
+          if (this.show.root.visible) {
+            this.show.fadeMascots(1 - THREE.MathUtils.smoothstep(t, KICK_CONTACT_TIME, REPLAY_FADE_END));
+          }
+          const bp = THREE.MathUtils.clamp((t - KICK_CONTACT_TIME) / (GOAL_TIME - KICK_CONTACT_TIME), 0, 1);
           const bx = THREE.MathUtils.lerp(ballStart.x, ballEnd.x, bp) - Math.sin(bp * Math.PI) * 0.28;
           const by = THREE.MathUtils.lerp(ballStart.y, ballEnd.y, bp) + Math.sin(bp * Math.PI) * 0.52;
           const bz = THREE.MathUtils.lerp(ballStart.z, ballEnd.z, bp);
@@ -874,14 +549,13 @@ export class PitchScene {
           zoom: 1.62,
           damp: 8.5,
         };
-      } else if (t < 3.20) {
-        // 阶段 3：破门撞网 + 聚光灯闪烁 + 彩铅纸片飞舞 + 全场蹦跳打 Call！
+      } else {
+        // 撞网后由场边礼花机、吉祥物和摄影机接棒。
         once('goalHit', () => {
           sfx.net();
-          sfx.cheer();
+          sfx.championshipLanding();
           this.netImpact = { active: true, t: 0, hitLocal: ballEnd.clone().sub(this.goalBasePos) };
-          this.spawnConfetti();
-          lyu.forced = { type: 'cheer', t: 0 };
+          lyu.forced = null;
           lyu.faceTowards(-0.72, 0.68);
         });
         // 足球在球网内高光停留 0.25s 再顺网滑落，保证撞网瞬间极具视觉张力
@@ -892,48 +566,32 @@ export class PitchScene {
         this.ballShadow.position.set(this.ballWrap.position.x, 0.01, bz);
         this.ballShadow.scale.set(0.85, 0.85, 1);
 
-        // 聚光灯欢快呼吸闪烁
-        this.spots.forEach((sp, i) => {
-          const fl = 0.65 + 0.45 * Math.sin((t - 1.32) * 16 + i * Math.PI);
-          sp.beamMat.uniforms.uPower.value = fl;
-          sp.groundGlow.material.opacity = fl * 0.9;
-        });
-
-        // 前 0.65s 保持场边低机位追拍特写，随后缓缓升起摇回全景庆祝
-        const holdCam = t < 1.95;
-        return {
-          target: this.toWorld(0.15, 0.82, -0.85),
-          pitchDeg: holdCam ? 21 : 31,
-          yawDeg: holdCam ? -46 : -30,
-          zoom: holdCam ? 1.56 : 1.26,
-          damp: holdCam ? 7.5 : 3.6,
-        };
-      } else {
-        // 阶段 4：丝滑退回球场观赏视角，恢复自由探索
-        this.spots.forEach((sp) => {
-          sp.beamMat.uniforms.uPower.value = 1.0;
-          sp.groundGlow.material.opacity = 0.88;
-        });
-        lyu.forced = null;
-        if (t >= 3.95) {
-          this.state = 'ready';
-          this.ballWrap.position.copy(this.ballRestLocal);
-          this.ballShadow.position.set(0, 0.01, this.ballRestLocal.z);
-          this.ballShadow.scale.set(1, 1, 1);
-          this.shootSprite.visible = true;
-          this.shootSprite.material.opacity = 1;
-          return null;
+        // Let the shooter walk clear of the camera's view of the two mascots.
+        const retreat = THREE.MathUtils.smoothstep(t, 1.74, 2.78);
+        const spectator = this.toWorld(-1.58, 0, .85);
+        const watcher = kickSpot.clone().lerp(spectator, retreat);
+        lyu.setPosition(watcher.x, watcher.z);
+        const duo = this.toWorld(0, .75, -.66);
+        if (retreat > 0 && retreat < 1) {
+          lyu.faceTowards(spectator.x-kickSpot.x, spectator.z-kickSpot.z);
+        } else {
+          lyu.faceTowards(duo.x-watcher.x, duo.z-watcher.z);
         }
+        if (retreat === 1) once('watch', () => { lyu.forced = { type: 'cheer', t: 0 }; });
+        if (t >= PHOTO_TIME) once('photo', () => this.openAlbum());
+        const portrait = window.innerWidth < window.innerHeight;
+        const pose = THREE.MathUtils.smoothstep(t, 4.88, 6.23);
         return {
-          target: this.focusTarget,
-          pitchDeg: 46,
-          yawDeg: -24,
-          zoom: 1.12,
-          damp: 4.2,
+          target: this.toWorld(.12, 1.38 + pose * .06, -.74),
+          pitchDeg: 31 - pose * 7,
+          yawDeg: -17 + pose * 5,
+          zoom: portrait ? .90 + pose * .10 : 1.55 + pose * .14,
+          damp: 5.2,
         };
       }
     }
 
+    this.show.advance(dt);
     return null;
   }
 }

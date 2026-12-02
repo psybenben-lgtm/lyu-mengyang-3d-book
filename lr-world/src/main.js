@@ -445,6 +445,7 @@ async function boot() {
   function isSceneModalBusy() {
     return (
       pitchScene.state === 'shooting' ||
+      pitchScene.isAlbumOpen ||
       claimingJersey ||
       bagUI.isBusy() ||
       chronicleZone.tourActive ||
@@ -1059,6 +1060,13 @@ async function boot() {
       pendingLockerOpen = false;
       suspendDribble();
       pitchScene.triggerShoot(activeChar);
+      return;
+    }
+    if (pitchScene.state === 'ready' && raycaster.intersectObjects(pitchScene.clickables, false).length > 0) {
+      hasMoveTarget = false;
+      pendingLockerOpen = false;
+      suspendDribble();
+      pitchScene.openAlbum();
       return;
     }
 
@@ -2284,7 +2292,7 @@ async function boot() {
     if (showMiniMap) miniMap.update(now * 0.001);
 
     if (pitchScene.state === 'shooting') {
-      moving = pitchScene.shootTime < 0.62;
+      moving = pitchScene.kickerWalking;
       speedNorm = moving ? 1.0 : 0;
     }
 
