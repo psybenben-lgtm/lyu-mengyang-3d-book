@@ -8,7 +8,7 @@ export function initAudio() {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     ctx = new AC();
-    master = ctx.createGain(); master.gain.value = 0.8; master.connect(ctx.destination);
+    master = ctx.createGain(); master.gain.value = enabled ? 0.8 : 0; master.connect(ctx.destination);
   }
   if (ctx.state === 'suspended') ctx.resume();
 }
@@ -57,6 +57,29 @@ export const sfx = {
     [0, 0.15, 0.3].forEach((d, i) => tone('triangle', 520 + i * 130, 660 + i * 130, 0.18, 0.06, d));
   },
   step() { noise(0.04, 0.025, 600, 1.4); },
+  pressShutter(index) {
+    noise(0.025, 0.23, 2900 + index * 190, 0.8);
+    tone('square', 240 + index * 12, 115, 0.035, 0.028);
+    noise(0.044, 0.15, 1750, 0.9, 0.052);
+  },
+  confettiPop() {
+    tone('sine', 148, 54, 0.15, 0.17);
+    noise(0.09, 0.20, 1830, 0.72);
+    noise(0.32, 0.075, 4200, 0.52, 0.06);
+  },
+  championshipLanding() {
+    tone('sine', 158, 42, 0.26, 0.31);
+    noise(0.17, 0.25, 820, 0.7);
+    for (const delay of [0.025, 0.14]) {
+      noise(0.09, 0.25, 2400, 0.64, delay);
+      noise(0.54, 0.09, 4600, 0.62, delay + 0.07);
+    }
+    sfx.cheer();
+    [392, 523.25, 659.25, 783.99].forEach((f, i) => {
+      tone('triangle', f * 0.98, f, i === 3 ? 0.7 : 0.26, 0.077, 0.15 + i * 0.14);
+      tone('sine', f * 1.5, null, 0.38, 0.035, 0.17 + i * 0.14);
+    });
+  },
   chime(p = 0) { tone('sine', 660 + p * 60, null, 0.35, 0.06); tone('sine', 990 + p * 60, null, 0.3, 0.04, 0.06); },
   tick() { tone('sine', 1200, 1500, 0.05, 0.05); },
   doorOpen() {
