@@ -57,10 +57,25 @@ export const sfx = {
     [0, 0.15, 0.3].forEach((d, i) => tone('triangle', 520 + i * 130, 660 + i * 130, 0.18, 0.06, d));
   },
   step() { noise(0.04, 0.025, 600, 1.4); },
+  sprintStep(side) {
+    tone('sine', side ? 136 : 116, 57, 0.085, 0.085);
+    noise(0.068, 0.095, side ? 1740 : 1350, 0.85, 0.012);
+  },
+  cupSettle() {
+    tone('sine', 1397, 1389, 0.40, 0.085);
+    tone('triangle', 698, 690, 0.27, 0.05, 0.06);
+    noise(0.06, 0.08, 460, 0.8);
+  },
+  fabric() { noise(0.23, 0.12, 2150, 0.52); },
   pressShutter(index) {
     noise(0.025, 0.23, 2900 + index * 190, 0.8);
     tone('square', 240 + index * 12, 115, 0.035, 0.028);
     noise(0.044, 0.15, 1750, 0.9, 0.052);
+  },
+  flipLift() {
+    noise(0.28, 0.17, 1350, 0.7);
+    tone('sine', 260, 820, 0.40, 0.055, 0.06);
+    tone('sine', 1244, 1318, 0.42, 0.038, 0.46);
   },
   confettiPop() {
     tone('sine', 148, 54, 0.15, 0.17);

@@ -4,7 +4,7 @@
 //   1. 流动水彩游园带（无僵硬封闭围框！）：顺着 Z-S 灵动波浪动线轻柔晕染暖米嫩绿水彩底带 + 零星手绘爪印与小足球
 //   2. 非均质大中小主次岛屿：2017 嫩绿草坡、2021 暖金中庭主角岛、2026 意大利空翻巅峰舞台形成稳固三幕视觉三角，
 //      搭配 4 种有机差异化轮廓（草坡 / 云朵 / 水滴 / 水彩斑），告别工业均质感
-//   3. 非对称点睛氛围道具：仅在中庭主角与巅峰舞台背侧轻盈点缀 2 段彩旗、2 块低矮赛事牌、2 只小喇叭、2 台复古小电视
+//   3. 非对称点睛氛围道具：在各年份节点附近放置少量彩旗、赛事牌、小喇叭和复古电视
 //   4. 全员人物名称云朵对话框（dialogueBox.js）：点击任意年份小动物/道具均弹出暖奶油云朵对话卡（底部零遮挡）
 //   5. 进场低视角巡礼运镜：Pitch 30° 依次扫过 2017→2024→2026 意大利空翻主秀 → 平滑回退起点 → 弹出小将讲解员对话！
 // ============================================================================
@@ -422,7 +422,6 @@ export class ChronicleZone {
     this.scene.add(this.root);
 
     this.nodes = [];
-    this.buntingCordGroups = [];
     this.megaphoneCones = [];
     this.tvScreens = [];
     this.clickables = [];
@@ -496,8 +495,11 @@ export class ChronicleZone {
     },
   ];
 
-  // 2026 意大利夺冠空翻主秀场在游园动线中的巅峰相对坐标（对应世界 (+11.0, -25.7)）
-  static FINALE_2026_LOCAL = { dx: 24.5, dz: -14.2 };
+  get finalePoint() {
+    if (!this.italyFlipScene) return { dx: 27.9, dz: -16.7 };
+    const target = this.root.worldToLocal(this.italyFlipScene.toWorld(0, 0, 0));
+    return { dx: target.x, dz: target.z };
+  }
 
   get standSpot() {
     return new THREE.Vector3(this.cx - 1.2, 0, this.cz + 2.4);
@@ -668,16 +670,21 @@ export class ChronicleZone {
     const defs = ChronicleZone.NODE_DEFS;
     const ownedIds = new Set((this.playerStore?.profile?.inventory || []).map(x => x.id));
 
-    const pathPoints = [...defs.map(d => ({ dx: d.dx, dz: d.dz })), ChronicleZone.FINALE_2026_LOCAL];
+    const pathPoints = [...defs.map(d => ({ dx: d.dx, dz: d.dz })), this.finalePoint];
 
     // 0. 铺设顺着 Z-S 曲水波浪动线自然流淌的开放式水彩游园流带（彻底告别僵硬封闭围栏框！）
     const ribbonBounds = { minX: -5.5, maxX: 30.5, minZ: -19.5, maxZ: 4.5 };
+    const ribbonPath = pathPoints.slice(0, -1);
+    const previous = ribbonPath.at(-1);
+    const finale = pathPoints.at(-1);
+    // 把手绘步道收在冠军场外，保留区内连续的条纹草坪。
+    ribbonPath.push({ dx: THREE.MathUtils.lerp(previous.dx, finale.dx, 0.42), dz: THREE.MathUtils.lerp(previous.dz, finale.dz, 0.42) });
     const ribbonW = ribbonBounds.maxX - ribbonBounds.minX;
     const ribbonH = ribbonBounds.maxZ - ribbonBounds.minZ;
     const districtPad = new THREE.Mesh(
       new THREE.PlaneGeometry(ribbonW, ribbonH),
       new THREE.MeshBasicMaterial({
-        map: makeWindingParkRibbonTex(pathPoints, ribbonBounds),
+        map: makeWindingParkRibbonTex(ribbonPath, ribbonBounds),
         transparent: true,
         depthWrite: false,
         toneMapped: false,
@@ -878,10 +885,9 @@ export class ChronicleZone {
 
   // 非围合、非对称的点睛嘉年华轻点缀（只在核心舞台背侧自然散布，绝不围成一圈栅栏！）
   buildFestivalPerimeter() {
-    // 仅保留 2 组高空点睛彩旗：1 组烘托 2021 金杯中庭背侧，1 组点缀 2026 夺冠巅峰背侧
+    // 冠军场使用自己的双国旗旗架，这里只装中庭的一跨。
     const buntingSpans = [
       [11.0, -7.2, 16.6, -7.6],
-      [21.0, -17.6, 28.2, -16.8],
     ];
     const pennantColors = [0xEA6E59, 0xF4C44E, 0x6FA9DF, 0x7EC696, 0xF39E68];
     const postMat = clayMat(0xC6AD94, 0.86);
@@ -925,14 +931,12 @@ export class ChronicleZone {
         cordGroup.add(tri);
       }
       grp.add(cordGroup);
-      this.buntingCordGroups.push({ cordGroup, phase: sIdx * 1.1 });
       this.root.add(grp);
     });
 
-    // 仅保留 2 块不对称低矮赛事牌（起点入口一侧 + 2026 巅峰高地侧旁）
+    // 起点入口低矮赛事牌
     const barriers = [
       { x: 3.8,  z: 1.8,   rot: -24, label: '★ 9TH 足球小将 ★',    bg: '#5B8EC9', acc: '#F5C856' },
-      { x: 20.6, z: -15.6, rot: -16, label: '★ 2026 意大利冠军 ★', bg: '#2B5BB8', acc: '#F5C856' },
     ];
     barriers.forEach((b, idx) => {
       const bg = new THREE.Group();
@@ -951,10 +955,9 @@ export class ChronicleZone {
       this.root.add(bg);
     });
 
-    // 2 只三脚架 3D 助威小喇叭（起点迎宾 + 2026 夺冠欢呼）
+    // 起点迎宾的三脚架助威小喇叭
     const horns = [
       { x: -3.2, z: -2.4,  rot: 34 },
-      { x: 28.6, z: -12.6, rot: -42 },
     ];
     horns.forEach((h, idx) => {
       const hg = new THREE.Group();
@@ -1384,9 +1387,6 @@ export class ChronicleZone {
       this.startFlagCloth.rotation.z = Math.sin(this.time * 2.1) * 0.025;
     }
 
-    this.buntingCordGroups.forEach((b) => {
-      b.cordGroup.rotation.z = Math.sin(this.time * 2.4 + b.phase) * 0.028;
-    });
     this.megaphoneCones.forEach((m) => {
       const p = Math.max(0, Math.sin(this.time * 3.6 + m.phase));
       const s = 1 + p * 0.09;
@@ -1492,7 +1492,7 @@ export class ChronicleZone {
 
       if (t < 9.35) {
         const backU = easeInOutCubic((t - 8.10) / 1.25);
-        const endPt = ChronicleZone.FINALE_2026_LOCAL;
+        const endPt = this.finalePoint;
         const tx = THREE.MathUtils.lerp(this.cx + endPt.dx * this.scale, this.cx - 0.8, backU);
         const tz = THREE.MathUtils.lerp(this.cz + endPt.dz * this.scale, this.cz + 1.0, backU);
         this.tourBarEl.querySelector('#ch-year-pill').textContent = '🚩 回到 2017 起点 · 开启园区探索！';

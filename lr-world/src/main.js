@@ -8,7 +8,7 @@ import { PitchScene } from './pitchScene.js';
 import { LockerScene } from './lockerScene.js';
 import { AnniversaryStage } from './scenes/anniversaryScenes.js';
 import { ChronicleZone } from './scenes/chronicleZone.js';
-import { ItalyFlipScene } from './scenes/italyFlipScene.js';
+import { ItalyFlipScene, ITALY_REWARDS } from './scenes/italyFlipScene.js';
 import { GachaScene } from './gachaScene.js';
 import { DribbleSystem } from './dribbleSystem.js';
 import { createGroundPressInput } from './groundPressInput.js';
@@ -145,6 +145,11 @@ async function boot() {
       return aspect < 1 ? Math.max(9.6, 6.5 / aspect) : 9.2;
     }
     return aspect < 1 ? Math.max(9.6, 7.6 / aspect) : 9.0;
+  }
+
+  function fitItalyCamera(zoom) {
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    return aspect < 0.75 ? zoom * 0.84 : zoom;
   }
 
   function syncCameraProjection(mode) {
@@ -308,10 +313,13 @@ async function boot() {
     rotY: THREE.MathUtils.degToRad(-(italyFlipCfg.rotDeg || 0)),
     scale: italyFlipCfg.scale ?? 1.0,
     buildSpeed: italyFlipCfg.buildSpeed ?? 1.0,
-    onRewardCollected: () => bagUI?.refreshBagIcon(),
-    onCollectScarfShowcase: ({ worldPos, onComplete }) => {
+    onCollectReward: ({ action, worldPos, grantedTicket }) => {
       const { x, y } = projectWorldToScreen(worldPos);
-      bagUI.playScarfShowcase({ startScreenX: x, startScreenY: y, onComplete });
+      const origin = { startScreenX: x, startScreenY: y };
+      bagUI.refreshBagIcon();
+      return action === 'trophy'
+        ? bagUI.playTrophyShowcase(origin)
+        : bagUI.playScarfShowcase({ ...origin, grantedTicket });
     },
   });
 
@@ -450,7 +458,6 @@ async function boot() {
       bagUI.isBusy() ||
       chronicleZone.tourActive ||
       chronicleZone.isDialogOpen() ||
-      italyFlipScene.isStoryBusy() ||
       getStoryDialogueUI().isOpen() ||
       gachaUI.isOverlayOpen() ||
       overviewMode
@@ -458,7 +465,7 @@ async function boot() {
   }
 
   function canRoam() {
-    return appState === 'roam' && !inspectingGacha && !isSceneModalBusy();
+    return appState === 'roam' && !inspectingGacha && !isSceneModalBusy() && !italyFlipScene.isStoryBusy();
   }
 
   function beginKickCharge() {
@@ -667,7 +674,7 @@ async function boot() {
     getZones() {
       const inv = playerStore.profile?.inventory || [];
       const visited = playerStore.profile?.visitedStages || [];
-      const hasScarf = inv.some(x => x.id === 'scarf_2014_sigismondi');
+      const hasItalyRewards = Object.values(ITALY_REWARDS).every(({ id }) => inv.some(item => item.id === id));
       const hasJersey = inv.some(x => x.id === 'jersey_no9');
       const stampsCount = playerStore.getChronicleStampsCount?.() ?? 0;
       const tickets = playerStore.getGachaTickets?.() ?? 0;
@@ -725,7 +732,7 @@ async function boot() {
           ry: 14,
           rot: -0.12,
           color: 'rgba(134, 186, 236, 0.86)',
-          pulse: !hasScarf,
+          pulse: !hasItalyRewards,
           detectRadius: 6.8,
         },
         {
@@ -1043,6 +1050,14 @@ async function boot() {
     }
 
     if (topTools.isPanelOpen()) topTools.setPanelOpen(false);
+    if (italyFlipScene.state === 'lap' || italyFlipScene.state === 'backflip') {
+      if (appState === 'roam' && !isSceneModalBusy()) {
+        setPointerNDC(e.clientX, e.clientY);
+        raycaster.setFromCamera(pointerNDC, camera);
+        if (raycaster.intersectObject(italyFlipScene.jinzi.hitMesh, false).length) italyFlipScene.greetJinzi();
+      }
+      return;
+    }
     if (!canRoam() || dribbleSystem.charging) return;
 
     setPointerNDC(e.clientX, e.clientY);
@@ -1086,25 +1101,22 @@ async function boot() {
       }
     }
 
-    // 4.5 点击 2026 意大利夺冠空翻主秀场内的讲解员「孟新艺」或「6号小金子」
-    if (italyFlipScene.state === 'ready' && italyFlipScene.clickables.length) {
-      const itHits = raycaster.intersectObjects(italyFlipScene.clickables, false);
-      if (itHits.length > 0) {
-        const act = italyFlipScene.getClickAction(itHits[0].object);
-        if (act === 'meng') {
-          hasMoveTarget = false;
-          pendingLockerOpen = false;
-          suspendDribble();
-          italyFlipScene.interactWithMeng(activeChar);
-          return;
-        }
-        if (act === 'jinzi') {
-          italyFlipScene.triggerJinziHop();
-          return;
-        }
+    // 点击讲解员观看庆祝，或在颁奖台展开后单独领取纪念品。
+    const italyHits = raycaster.intersectObjects(italyFlipScene.clickables, false);
+    if (italyHits.length > 0) {
+      const action = italyHits[0].object.userData.action;
+      if (action === 'jinzi') {
+        italyFlipScene.greetJinzi();
+        return;
+      }
+      if (action !== 'meng' || italyFlipScene.interactWithMeng(activeChar)) {
+        hasMoveTarget = false;
+        pendingLockerOpen = false;
+        suspendDribble();
+        if (action !== 'meng') italyFlipScene.claimReward(action).catch(console.error);
+        return;
       }
     }
-
     // 5. 任意未展开场景的浮动 ⇩ 箭头：点击即让当前角色跑过去自动触发
     for (const { inst } of allStageEntries) {
       if ((inst.state === 'dormant' || inst.state === 'collapsing') && inst.portalHit) {
@@ -1582,30 +1594,6 @@ async function boot() {
       camRig.curZoom = camRig.goalZoom = 1.14;
       camRig.curTarget.copy(lockerScene.focusTarget);
       camRig.goalTarget.copy(lockerScene.focusTarget);
-    } else if (qaMode === 'scarf_3d') {
-      // 验收状态：2026 意大利夺冠空翻场近景特写 —— 同时清晰检验木架垂挂双毛巾 + 孟新艺手捧展开的真实冠军毛巾贴图！
-      appState = 'roam';
-      tutorialShown = true;
-      qaFreeze = true;
-      bagUI.setVisible(true);
-      miniMap.setVisible(true);
-      topTools.setVisible(true);
-      chronicleZone.forceBuilt();
-      italyFlipScene.forceBuilt();
-      italyFlipScene.scarfClaimed = false;
-      if (italyFlipScene.rackScarfRemovable) italyFlipScene.rackScarfRemovable.visible = true;
-      italyFlipScene.meng.root.position.set(-0.10, 0, -0.15);
-      italyFlipScene.meng.root.rotation.y = -0.35;
-      if (italyFlipScene.mengHeldScarf) italyFlipScene.mengHeldScarf.visible = true;
-      const sp = italyFlipScene.standSpot;
-      lyu.setPosition(sp.x + 0.3, sp.z + 0.15);
-      lyu.faceTowards(italyFlipScene.cx - sp.x, italyFlipScene.cz - sp.z);
-      lyu.update(0.016, false, 0, THREE.MathUtils.degToRad(-28));
-      camRig.curPitch = camRig.goalPitch = 34;
-      camRig.curYaw = camRig.goalYaw = -26;
-      camRig.curZoom = camRig.goalZoom = 1.56;
-      camRig.curTarget.copy(italyFlipScene.toWorld(-0.62, 0.72, -0.52));
-      camRig.goalTarget.copy(camRig.curTarget);
     } else if (qaMode === 'showcase_scarf') {
       // 验收状态：真实冠军毛巾中央手绘闪光收入背包展示定格！
       appState = 'roam';
@@ -1778,123 +1766,45 @@ async function boot() {
       camRig.curZoom = camRig.goalZoom = 1.24;
       camRig.curTarget.set(chronicleZone.cx + 0.15, 0.55, chronicleZone.cz + 0.35);
       camRig.goalTarget.copy(camRig.curTarget);
-    } else if (qaMode === 'italy_flip') {
-      // 验收状态：2026 意大利夺冠空翻主秀场完整落地全貌（蓝白CHAMPIONS充气拱门 + 2014夺冠合影画架 + 围巾木架 + 孟新艺 + 6号小金子）
+    } else if (['italy_flip', 'italy_dialogue', 'italy_replay_dialogue', 'italy_backflip', 'italy_reward', 'italy_live', 'scarf_3d'].includes(qaMode)) {
       appState = 'roam';
       tutorialShown = true;
-      qaFreeze = true;
+      qaFreeze = qaMode !== 'italy_live';
       bagUI.setVisible(true);
       miniMap.setVisible(true);
-      chronicleZone.forceBuilt();
       italyFlipScene.forceBuilt();
-      italyFlipScene.update(0.16, lyu);
       const sp = italyFlipScene.standSpot;
       lyu.setPosition(sp.x, sp.z);
       lyu.faceTowards(italyFlipScene.cx - sp.x, italyFlipScene.cz - sp.z);
-      lyu.playGesture('wave', 3.0);
-      lyu.gesture.t = 0.4;
-      lyu.update(0.016, false, 0, THREE.MathUtils.degToRad(-30));
+      lyu.update(0.12, false, 0, THREE.MathUtils.degToRad(-30));
       camRig.curPitch = camRig.goalPitch = 40;
       camRig.curYaw = camRig.goalYaw = -30;
-      camRig.curZoom = camRig.goalZoom = 1.08;
+      camRig.curZoom = camRig.goalZoom = fitItalyCamera(1.02);
       camRig.curTarget.copy(italyFlipScene.focusTarget);
-      camRig.goalTarget.copy(camRig.curTarget);
-    } else if (qaMode === 'italy_dialogue') {
-      // 验收状态：孟新艺讲解员手绘球门对话框（严格核验桌/手两端 0 遮挡底栏按钮与图标！）
-      appState = 'roam';
-      tutorialShown = true;
-      qaFreeze = true;
-      bagUI.setVisible(true);
-      miniMap.setVisible(true);
-      chronicleZone.forceBuilt();
-      italyFlipScene.forceBuilt();
-      italyFlipScene.scarfClaimed = false;
-      const sp = italyFlipScene.standSpot;
-      lyu.setPosition(sp.x, sp.z);
-      lyu.faceTowards(italyFlipScene.cx - sp.x, italyFlipScene.cz - sp.z);
-      lyu.update(0.016, false, 0, THREE.MathUtils.degToRad(-30));
-      italyFlipScene.interactWithMeng(lyu);
-      camRig.curPitch = camRig.goalPitch = 38;
-      camRig.curYaw = camRig.goalYaw = -30;
-      camRig.curZoom = camRig.goalZoom = 1.15;
-      camRig.curTarget.copy(italyFlipScene.focusTarget);
-      camRig.goalTarget.copy(camRig.curTarget);
-    } else if (qaMode === 'italy_replay_dialogue') {
-      // 验收状态：孟新艺已领取围巾后的双按钮重播手绘球门对话框（严格对齐图 1 场景交互）
-      appState = 'roam';
-      tutorialShown = true;
-      qaFreeze = true;
-      bagUI.setVisible(true);
-      miniMap.setVisible(true);
-      chronicleZone.forceBuilt();
-      italyFlipScene.forceBuilt();
-      const sp = italyFlipScene.standSpot;
-      lyu.setPosition(sp.x, sp.z);
-      lyu.faceTowards(italyFlipScene.cx - sp.x, italyFlipScene.cz - sp.z);
-      lyu.update(0.016, false, 0, THREE.MathUtils.degToRad(-30));
-      italyFlipScene.state = 'dialogue';
-      italyFlipScene.ui.showDialogue('', {
-        html: '<b class="hl">7 战 7 胜的意大利夺冠围巾</b>已经收进你的荣誉柜啦！想再看一次<b class="hl">夺冠空翻庆祝</b>吗？',
-        buttons: [
-          { label: '再看一次空翻', primary: true, onClick: () => {} },
-          { label: '先去逛逛', primary: false, onClick: () => {} },
-        ],
-      });
-      camRig.curPitch = camRig.goalPitch = 40;
-      camRig.curYaw = camRig.goalYaw = -34;
-      camRig.curZoom = camRig.goalZoom = 1.21;
-      camRig.curTarget.copy(italyFlipScene.focusTarget);
-      camRig.goalTarget.copy(camRig.curTarget);
-    } else if (qaMode === 'italy_backflip') {
-      // 验收状态：孟新艺红衣 360° 后空翻空中定格（速度弧线 + 星星彩纸轨迹 + 6号小金子欢呼！）
-      appState = 'roam';
-      tutorialShown = true;
-      qaFreeze = true;
-      bagUI.setVisible(true);
-      miniMap.setVisible(true);
-      chronicleZone.forceBuilt();
-      italyFlipScene.forceBuilt();
-      const sp = italyFlipScene.standSpot;
-      lyu.setPosition(sp.x, sp.z);
-      lyu.faceTowards(italyFlipScene.cx - sp.x, italyFlipScene.cz - sp.z);
-      lyu.update(0.016, false, 0, THREE.MathUtils.degToRad(-34));
-      italyFlipScene.startBackflip();
-      let flipCam = null;
-      for (let k = 0; k < 22; k++) {
-        flipCam = italyFlipScene.update(0.024, lyu);
+      if (qaMode === 'italy_backflip') {
+        italyFlipScene.startBackflip();
+        const peak = italyFlipScene.update(0.84, lyu);
+        camRig.curTarget.copy(peak.target);
+        camRig.curZoom = camRig.goalZoom = fitItalyCamera(peak.zoom);
+        camRig.curPitch = camRig.goalPitch = peak.pitchDeg;
+      } else if (qaMode === 'italy_reward' || qaMode === 'scarf_3d') {
+        italyFlipScene.startBackflip();
+        let rewardCamera;
+        for (let n = 0; n < 110; n += 1) rewardCamera = italyFlipScene.update(0.05, lyu);
+        if (rewardCamera) {
+          camRig.curPitch = camRig.goalPitch = rewardCamera.pitchDeg;
+          camRig.curYaw = camRig.goalYaw = rewardCamera.yawDeg;
+          camRig.curZoom = camRig.goalZoom = fitItalyCamera(rewardCamera.zoom);
+          camRig.curTarget.copy(rewardCamera.target);
+        }
+        if (qaMode === 'scarf_3d') {
+          camRig.curZoom = camRig.goalZoom = 1.5;
+          camRig.curTarget.copy(italyFlipScene.awards.worldPosition('scarf'));
+        }
+      } else {
+        italyFlipScene.update(0.16, lyu);
       }
-      if (flipCam) {
-        camRig.curPitch = camRig.goalPitch = flipCam.pitchDeg;
-        camRig.curYaw = camRig.goalYaw = flipCam.yawDeg;
-        camRig.curZoom = camRig.goalZoom = flipCam.zoom;
-        camRig.curTarget.copy(flipCam.target);
-        camRig.goalTarget.copy(flipCam.target);
-      }
-    } else if (qaMode === 'italy_reward') {
-      // 验收状态：孟新艺捧出 2014 级发光夺冠围巾 + 顶部收集浮卡 + 奖励云朵对话
-      appState = 'roam';
-      tutorialShown = true;
-      qaFreeze = true;
-      bagUI.setVisible(true);
-      miniMap.setVisible(true);
-      chronicleZone.forceBuilt();
-      italyFlipScene.forceBuilt();
-      const sp = italyFlipScene.standSpot;
-      lyu.setPosition(sp.x, sp.z);
-      lyu.faceTowards(italyFlipScene.cx - sp.x, italyFlipScene.cz - sp.z);
-      lyu.update(0.016, false, 0, THREE.MathUtils.degToRad(-24));
-      italyFlipScene.meng.root.position.copy(italyFlipScene.deliverSpotLocal);
-      italyFlipScene.meng.root.rotation.y = 0.45;
-      if (italyFlipScene.mengHeldScarf) italyFlipScene.mengHeldScarf.visible = true;
-      await italyFlipScene.startRewardStage();
-      const rCam = italyFlipScene.update(0.12, lyu);
-      if (rCam) {
-        camRig.curPitch = camRig.goalPitch = rCam.pitchDeg;
-        camRig.curYaw = camRig.goalYaw = rCam.yawDeg;
-        camRig.curZoom = camRig.goalZoom = rCam.zoom;
-        camRig.curTarget.copy(rCam.target);
-        camRig.goalTarget.copy(rCam.target);
-      }
+      camRig.goalTarget.copy(camRig.curTarget);
     } else if (qaMode === 'flag_closeup') {
       // 验收状态：特写核验起点图3同款「金星顶冠 + 珊瑚红燕尾旗（十周年大事记）」与 2017 绿茵球门小熊
       appState = 'roam';
@@ -1985,7 +1895,8 @@ async function boot() {
       renderer.render(scene, camera);
       return;
     }
-    const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
+    const elapsed = Math.max(0.001, (now - lastNow) / 1000);
+    const dt = Math.min(0.05, elapsed);
     lastNow = now;
 
     cover.update(dt);
@@ -2275,7 +2186,7 @@ async function boot() {
 
     // 5. 更新全部 9 大场景与双角色动画
     const chronicleCam = chronicleZone.update(dt, appState === 'roam' ? activeChar : null);
-    const italyFlipCam = italyFlipScene.update(dt, appState === 'roam' ? activeChar : null);
+    const italyFlipCam = italyFlipScene.update(Math.min(0.12, elapsed), appState === 'roam' ? activeChar : null);
     gachaScene.update(dt, activeChar);
     const shotCam = pitchScene.update(dt, activeChar);
     const nearLocker = Math.hypot(activeChar.position.x - lockerScene.cx, activeChar.position.z - lockerScene.cz) < (lockerCfg.focusRadius || 5.2);
@@ -2326,10 +2237,10 @@ async function boot() {
         camRig.goalZoom = shotCam.zoom;
         camRig.goalTarget.copy(shotCam.target);
         damp = shotCam.damp || 6.0;
-      } else if (italyFlipCam) {
+      } else if (italyFlipCam && !overviewMode && !inspectingGacha && !chronicleCam) {
         camRig.goalPitch = italyFlipCam.pitchDeg;
         camRig.goalYaw = italyFlipCam.yawDeg;
-        camRig.goalZoom = italyFlipCam.zoom;
+        camRig.goalZoom = fitItalyCamera(italyFlipCam.zoom);
         camRig.goalTarget.copy(italyFlipCam.target);
         damp = italyFlipCam.damp || 5.2;
       } else if (chronicleCam) {
@@ -2368,7 +2279,7 @@ async function boot() {
           const { cfg, inst } = activeStageEntry;
           camRig.goalPitch = cfg.cam.pitchDeg;
           camRig.goalYaw = cfg.cam.yawDeg;
-          camRig.goalZoom = cfg.cam.zoom;
+          camRig.goalZoom = cfg.id === 'italy_flip' ? fitItalyCamera(cfg.cam.zoom) : cfg.cam.zoom;
           camRig.goalTarget.lerpVectors(
             new THREE.Vector3(activeChar.position.x, 0.45, activeChar.position.z),
             inst.focusTarget,
@@ -2413,6 +2324,7 @@ async function boot() {
 
       syncCameraProjection('roam');
       applyCameraTransform();
+      italyFlipScene.celebration.shake(camera);
     } else if (appState === 'cover' || appState === 'checking') {
       syncCameraProjection('cover');
       applyCameraTransform();

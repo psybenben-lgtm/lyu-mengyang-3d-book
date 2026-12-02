@@ -361,6 +361,7 @@ export class RedPlayer extends BaseCharacter {
       if (node) {
         node.rotation.order = 'XZY';
         this.parts[k] = node;
+        if (k.startsWith('Leg')) node.userData.restY = node.position.y;
       }
     });
 
@@ -379,11 +380,11 @@ export class RedPlayer extends BaseCharacter {
     // 腿部绕 X 轴前后摆动：负角为向前迈腿踢球 (+Z)，正角为向后蹬地 (-Z)
     if (LegL) {
       LegL.rotation.x = -P.legL * 0.92;
-      LegL.position.y = 0.135 + Math.max(0, Math.sin(P.legL * 2.4)) * (0.022 + P.dr * 0.02);
+      LegL.position.y = LegL.userData.restY + Math.max(0, Math.sin(P.legL * 2.4)) * (0.022 + P.dr * 0.02);
     }
     if (LegR) {
       LegR.rotation.x = -P.legR * 0.92;
-      LegR.position.y = 0.135 + Math.max(0, Math.sin(P.legR * 2.4)) * (0.022 + P.dr * 0.02);
+      LegR.position.y = LegR.userData.restY + Math.max(0, Math.sin(P.legR * 2.4)) * (0.022 + P.dr * 0.02);
     }
 
     // 手臂前后摆臂 (rotation.x) + 高举挥手欢呼 (向外张开不遮挡脸颊腮红！)

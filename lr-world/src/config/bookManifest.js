@@ -57,8 +57,8 @@ export const DEFAULT_MANIFEST = {
     {
       id: 'italy_flip',
       title: '2026 意大利夺冠空翻主秀场',
-      x: 11.0,
-      z: -25.7,
+      x: 14.4,
+      z: -28.2,
       rotDeg: -6.0,
       scale: 1.0,
       triggerRadius: 4.6,

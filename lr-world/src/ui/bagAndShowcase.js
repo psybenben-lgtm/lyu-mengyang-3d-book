@@ -109,7 +109,7 @@ export function makeHandDrawnJerseyCanvas(size = 320) {
   return c;
 }
 
-const REAL_SCARF_URL = './stickers/sigismondi_scarf_real.jpg';
+export const ITALY_SCARF_IMAGE_URL = './stickers/sigismondi_scarf_white.png';
 const _imgCache = new Map();
 function loadCachedImage(url) {
   if (!url) return Promise.resolve(null);
@@ -125,7 +125,7 @@ function loadCachedImage(url) {
   return p;
 }
 
-// 绘制「2014级意大利夺冠真实毛巾」手绘贴纸画布（直接贴真实冠军毛巾图 + 手账白边剪纸感）
+// 保留原围巾的长宽比例和白底印花。
 export function makeHandDrawnScarfCanvas(size = 360, realImg = null) {
   const c = document.createElement('canvas');
   c.width = c.height = size;
@@ -135,7 +135,7 @@ export function makeHandDrawnScarfCanvas(size = 360, realImg = null) {
   ctx.scale(s, s);
 
   if (realImg) {
-    // 顶部俏皮手绘暖金丝带小标签「★ 2014 冠军毛巾 ★」
+    // 手账贴纸上的纪念标签
     ctx.save();
     ctx.translate(180, 108);
     ctx.rotate(0.05);
@@ -151,16 +151,16 @@ export function makeHandDrawnScarfCanvas(size = 360, realImg = null) {
     ctx.font = `700 17px ${FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('★ 2014 冠军毛巾 ★', 0, -2);
+    ctx.fillText('★ 2014 冠军围巾 ★', 0, -2);
     ctx.restore();
 
-    // 真实冠军毛巾横幅贴纸（微倾 -5°，手账白色剪纸衬底 + 彩铅描边 + 完整原图）
+    // 横向白边贴纸
     ctx.save();
     ctx.translate(180, 198);
     ctx.rotate(-0.088);
 
     const w = 316;
-    const h = 68;
+    const h = w * realImg.height / realImg.width;
     const pad = 12;
 
     // 白色剪纸贴纸衬边
@@ -173,12 +173,12 @@ export function makeHandDrawnScarfCanvas(size = 360, realImg = null) {
     ctx.fill();
     ctx.shadowColor = 'transparent';
 
-    // 裁剪绘制完整真实毛巾图（完整呈现「中国足球小将 是冠军!!」+ 后空翻 + 流苏）
+    // 以奶油白承托原图的透明区域
     ctx.save();
     ctx.beginPath();
     ctx.roundRect(-w / 2, -h / 2, w, h, 8);
     ctx.clip();
-    ctx.fillStyle = '#1B2A4E';
+    ctx.fillStyle = '#F9F5EB';
     ctx.fillRect(-w / 2, -h / 2, w, h);
     ctx.drawImage(realImg, -w / 2, -h / 2, w, h);
     ctx.restore();
@@ -220,7 +220,7 @@ export function makeHandDrawnScarfCanvas(size = 360, realImg = null) {
   return c;
 }
 
-// 绘制小背包格子用的紧凑横向真实毛巾缩略图
+// 绘制背包里的围巾缩略图。
 function makeScarfSlotThumbDataURL(realImg) {
   if (!realImg) return makeHandDrawnScarfCanvas(240, null).toDataURL('image/png');
   const c = document.createElement('canvas');
@@ -231,7 +231,7 @@ function makeScarfSlotThumbDataURL(realImg) {
   ctx.translate(120, 48);
   ctx.rotate(-0.045);
   const w = 212;
-  const h = 48;
+  const h = w * realImg.height / realImg.width;
   ctx.fillStyle = '#FFFDF9';
   ctx.beginPath();
   ctx.roundRect(-w / 2 - 7, -h / 2 - 7, w + 14, h + 14, 11);
@@ -249,6 +249,89 @@ function makeScarfSlotThumbDataURL(realImg) {
   ctx.stroke();
   ctx.restore();
   return c.toDataURL('image/png');
+}
+
+function makeTrophyStickerCanvas(size = 360) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(size / 360, size / 360);
+  ctx.lineJoin = 'round';
+
+  // 先画垂下的绶带，在杯身两侧留出轮廓。
+  ctx.fillStyle = '#6496BD';
+  ctx.beginPath();
+  ctx.moveTo(107, 117);
+  ctx.bezierCurveTo(99, 162, 90, 194, 67, 214);
+  ctx.lineTo(88, 216);
+  ctx.lineTo(90, 234);
+  ctx.bezierCurveTo(121, 211, 128, 155, 126, 114);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = '#C65544';
+  ctx.beginPath();
+  ctx.moveTo(235, 111);
+  ctx.bezierCurveTo(253, 140, 251, 191, 273, 213);
+  ctx.lineTo(254, 211);
+  ctx.lineTo(244, 227);
+  ctx.bezierCurveTo(225, 199, 233, 149, 222, 124);
+  ctx.closePath();
+  ctx.fill();
+
+  // 双耳用深色边缘和银白内线表现厚度。
+  const handles = new Path2D();
+  handles.moveTo(128, 109);
+  handles.bezierCurveTo(86, 59, 66, 117, 117, 167);
+  handles.moveTo(232, 109);
+  handles.bezierCurveTo(274, 59, 294, 117, 243, 167);
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 13;
+  ctx.strokeStyle = '#526682';
+  ctx.stroke(handles);
+  ctx.lineWidth = 7;
+  ctx.strokeStyle = '#E1EAF0';
+  ctx.stroke(handles);
+
+  const silver = ctx.createLinearGradient(106, 0, 251, 0);
+  silver.addColorStop(0, '#9EACBC');
+  silver.addColorStop(0.38, '#F9FAF6');
+  silver.addColorStop(0.68, '#B6C6D0');
+  silver.addColorStop(1, '#748A9F');
+  ctx.beginPath();
+  ctx.moveTo(109, 104);
+  ctx.lineTo(251, 104);
+  ctx.bezierCurveTo(247, 166, 224, 202, 190, 213);
+  ctx.bezierCurveTo(186, 231, 193, 239, 216, 247);
+  ctx.lineTo(216, 260);
+  ctx.lineTo(144, 260);
+  ctx.lineTo(144, 247);
+  ctx.bezierCurveTo(167, 239, 174, 231, 170, 213);
+  ctx.bezierCurveTo(136, 202, 113, 166, 109, 104);
+  ctx.closePath();
+  ctx.fillStyle = silver;
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = '#526682';
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.ellipse(180, 104, 72, 15, 0, 0, Math.PI * 2);
+  ctx.fillStyle = '#8799AA';
+  ctx.fill();
+  ctx.strokeStyle = '#E5EDF0';
+  ctx.lineWidth = 5;
+  ctx.stroke();
+
+  ctx.fillStyle = '#2D3D55';
+  ctx.beginPath();
+  ctx.roundRect(127, 257, 106, 34, 6);
+  ctx.fill();
+  ctx.fillStyle = '#E9BD70';
+  ctx.beginPath();
+  ctx.roundRect(155, 268, 50, 12, 3);
+  ctx.fill();
+  return canvas;
 }
 
 // 绘制手绘蜡笔风「九周年大事记纪念星章」贴纸画布
@@ -954,6 +1037,10 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
       align-items: center;
       justify-content: center;
     }
+    .bag-slot.wide {
+      grid-column: 1 / -1;
+      min-height: 62px;
+    }
     .bag-slot.collected {
       border-style: solid;
       border-color: #82B2E3;
@@ -1005,9 +1092,11 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
   const jerseyCanvas = makeHandDrawnJerseyCanvas(360);
   const jerseyDataURL = jerseyCanvas.toDataURL('image/png');
   const starThumbDataURL = makeHandDrawnStarCanvas('', 180).toDataURL('image/png');
+  const trophyCanvas = makeTrophyStickerCanvas();
+  const trophyDataURL = trophyCanvas.toDataURL('image/png');
   let realScarfImg = null;
   let scarfDataURL = makeScarfSlotThumbDataURL(null);
-  loadCachedImage(REAL_SCARF_URL).then((img) => {
+  loadCachedImage(ITALY_SCARF_IMAGE_URL).then((img) => {
     if (!img) return;
     realScarfImg = img;
     scarfDataURL = makeScarfSlotThumbDataURL(img);
@@ -1129,6 +1218,7 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
   function renderBagSlots() {
     const inv = playerStore.profile?.inventory || [];
     const hasScarf = inv.some(x => x.id === 'scarf_2014_sigismondi');
+    const hasTrophy = inv.some(x => x.id === 'trophy_2014_sigismondi');
     const hasJersey = inv.some(x => x.id === 'jersey_no9');
     const stamps = inv.filter(x => x.category === 'chronicle_stamp');
     const gachaCards = inv.filter(x => x.category === 'gacha_card');
@@ -1138,8 +1228,11 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
     const firstCard = gachaCards[gachaCards.length - 1];
     const defs = [
       hasScarf
-        ? `<div class="bag-slot collected"><img class="wide-sticker" src="${scarfDataURL}" alt="2014级意大利夺冠毛巾"/><span class="slot-name">意大利夺冠毛巾</span></div>`
-        : `<div class="bag-slot"><span class="slot-empty">🧣</span><span class="slot-name" style="color:#ACA499">2026空翻待领</span></div>`,
+        ? `<div class="bag-slot collected"><img class="wide-sticker" src="${scarfDataURL}" alt="2014级意大利夺冠围巾"/><span class="slot-name">冠军围巾</span></div>`
+        : `<div class="bag-slot"><span class="slot-empty">🧣</span><span class="slot-name" style="color:#ACA499">冠军围巾待领</span></div>`,
+      hasTrophy
+        ? `<div class="bag-slot collected"><img src="${trophyDataURL}" alt="2014级意大利冠军奖杯"/><span class="slot-name">冠军奖杯</span></div>`
+        : `<div class="bag-slot"><span class="slot-empty">🏆</span><span class="slot-name" style="color:#ACA499">冠军奖杯待领</span></div>`,
       hasJersey
         ? `<div class="bag-slot collected"><img src="${jerseyDataURL}" alt="蓝白条纹球衣"/><span class="slot-name">小将蓝白球衣</span></div>`
         : `<div class="bag-slot"><span class="slot-empty">？</span><span class="slot-name" style="color:#ACA499">更衣室待发现</span></div>`,
@@ -1150,7 +1243,7 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
         ? `<div class="bag-slot collected"><img src="${firstCard.meta?.image || ''}" alt="${firstCard.name}" style="border-radius:6px;"/><span class="slot-name">球星卡 ×${gachaCards.length}</span></div>`
         : `<div class="bag-slot"><span class="slot-empty">🃏</span><span class="slot-name" style="color:#ACA499">中央抽卡待抽取</span></div>`,
       `<div class="bag-slot ${playerStore.profile?.serialNo ? 'collected' : ''}"><span class="slot-empty" style="font-size:18px;color:#5A524A;">${playerStore.profile?.serialNo || '🎟️'}</span><span class="slot-name">抽卡券 ×${playerStore.getGachaTickets?.() ?? 1}</span></div>`,
-      `<div class="bag-slot ${visitedCount > 0 ? 'collected' : ''}"><div style="font-size:28px;margin-bottom:2px;">🗺️</div><span class="slot-name">已探索展区 ${visitedCount}/9</span></div>`,
+      `<div class="bag-slot wide ${visitedCount > 0 ? 'collected' : ''}"><div style="font-size:28px;margin-bottom:2px;">🗺️</div><span class="slot-name">已探索展区 ${visitedCount}/9</span></div>`,
     ];
     slotsEl.innerHTML = defs.join('');
   }
@@ -1438,9 +1531,21 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
     });
   }
 
-  // 2) 2014级意大利夺冠真实毛巾收包动效
-  async function playScarfShowcase({ startScreenX, startScreenY, holdForever = false, onComplete } = {}) {
-    const img = realScarfImg || await loadCachedImage(REAL_SCARF_URL);
+  function playTrophyShowcase({ startScreenX, startScreenY, holdForever = false, onComplete } = {}) {
+    playItemShowcase({
+      canvas: trophyCanvas,
+      title: '获得「2014级意大利冠军奖杯」！',
+      subtitle: '已收藏到小背包',
+      startScreenX,
+      startScreenY,
+      holdSec: 1.40,
+      holdForever,
+      onComplete,
+    });
+  }
+
+  async function playScarfShowcase({ startScreenX, startScreenY, holdForever = false, grantedTicket = true, onComplete } = {}) {
+    const img = realScarfImg || await loadCachedImage(ITALY_SCARF_IMAGE_URL);
     if (img) {
       realScarfImg = img;
       scarfDataURL = makeScarfSlotThumbDataURL(img);
@@ -1448,8 +1553,8 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
     const scarfCanvas = makeHandDrawnScarfCanvas(360, img);
     playItemShowcase({
       canvas: scarfCanvas,
-      title: '获得「2014级意大利夺冠毛巾」！',
-      subtitle: '获赠抽卡券 +1 🎟️ · 点击任意处收入小背包',
+      title: '获得「2014级意大利夺冠围巾」！',
+      subtitle: grantedTicket ? '已收藏到小背包 · 获赠抽卡券 +1' : '已收藏到小背包',
       startScreenX,
       startScreenY,
       holdSec: 1.60,
@@ -1512,7 +1617,7 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
     setActiveCharacterIcon,
     async openNotebook() {
       if (!realScarfImg) {
-        const img = await loadCachedImage(REAL_SCARF_URL);
+        const img = await loadCachedImage(ITALY_SCARF_IMAGE_URL);
         if (img) {
           realScarfImg = img;
           scarfDataURL = makeScarfSlotThumbDataURL(img);
@@ -1523,6 +1628,7 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
     },
     refreshBagIcon,
     playJerseyShowcase,
+    playTrophyShowcase,
     playScarfShowcase,
     playStarShowcase,
     playCardShowcase,
