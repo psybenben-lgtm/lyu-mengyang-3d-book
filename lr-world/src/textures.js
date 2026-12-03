@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 
 export const FONT = '"ZCOOL KuaiLe", "YouYuan", "Microsoft YaHei UI", sans-serif';
+// 对话框专用免费可商用粗圆体（975Maru SC Bold，SIL OFL 1.1），配合水平缩放 90% 还原文艺粗圆质感
+export const DIALOGUE_FONT = '"975Maru SC", "ZCOOL KuaiLe", "YouYuan", "Microsoft YaHei UI", sans-serif';
 
 // 可复现随机
 export function rng(seed = 1) {

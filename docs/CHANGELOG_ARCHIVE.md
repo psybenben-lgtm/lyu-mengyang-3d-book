@@ -4,6 +4,15 @@
 
 ---
 
+## `v0.5.3` — 2026-12-03（手绘足球门通用对话框 UI 升级）
+
+- **全新手绘足球门对话框组件**：
+  - 新增透明手绘球门底图 `lr-world/public/ui/dialogue_goal_frame.png` 与免费可商用粗圆体依赖 `cn-fontsource-975-maru-sc-bold`（`DIALOGUE_FONT`）；
+  - 重构 `lr-world/src/ui/dialogueBox.js`，支持斜橄榄绿笔刷说话人名牌自适应、关键词橄榄草绿高亮、桌面/移动端防遮挡净空与 `onHide` 回调；
+  - 统一 `italyFlipScene.js` 对话框调用并新增 `italy_replay_dialogue` 验收态，消除旧版重复弹窗样式代码。
+
+---
+
 ## `v0.5.2` — 2026-11-30（主源码仓库全面公开化 & 双端 Pages 同步）
 
 - 将源码主仓库 `psybenben-lgtm/lyu-mengyang-3d-book` 由 `PRIVATE` 切换为 **`PUBLIC`（公开仓库）**，补齐仓库在线试玩入口链接与 `README.md` 指引；

@@ -1763,7 +1763,7 @@ async function boot() {
       camRig.curTarget.copy(italyFlipScene.focusTarget);
       camRig.goalTarget.copy(camRig.curTarget);
     } else if (qaMode === 'italy_dialogue') {
-      // 验收状态：孟新艺讲解员暖奶油云朵对话框（严格核验桌/手两端 0 遮挡底栏按钮与图标！）
+      // 验收状态：孟新艺讲解员手绘球门对话框（严格核验桌/手两端 0 遮挡底栏按钮与图标！）
       appState = 'roam';
       tutorialShown = true;
       qaFreeze = true;
@@ -1780,6 +1780,32 @@ async function boot() {
       camRig.curPitch = camRig.goalPitch = 38;
       camRig.curYaw = camRig.goalYaw = -30;
       camRig.curZoom = camRig.goalZoom = 1.15;
+      camRig.curTarget.copy(italyFlipScene.focusTarget);
+      camRig.goalTarget.copy(camRig.curTarget);
+    } else if (qaMode === 'italy_replay_dialogue') {
+      // 验收状态：孟新艺已领取围巾后的双按钮重播手绘球门对话框（严格对齐图 1 场景交互）
+      appState = 'roam';
+      tutorialShown = true;
+      qaFreeze = true;
+      bagUI.setVisible(true);
+      miniMap.setVisible(true);
+      chronicleZone.forceBuilt();
+      italyFlipScene.forceBuilt();
+      const sp = italyFlipScene.standSpot;
+      lyu.setPosition(sp.x, sp.z);
+      lyu.faceTowards(italyFlipScene.cx - sp.x, italyFlipScene.cz - sp.z);
+      lyu.update(0.016, false, 0, THREE.MathUtils.degToRad(-30));
+      italyFlipScene.state = 'dialogue';
+      italyFlipScene.ui.showDialogue('', {
+        html: '<b class="hl">7 战 7 胜的意大利夺冠围巾</b>已经收进你的荣誉柜啦！想再看一次<b class="hl">夺冠空翻庆祝</b>吗？',
+        buttons: [
+          { label: '再看一次空翻', primary: true, onClick: () => {} },
+          { label: '先去逛逛', primary: false, onClick: () => {} },
+        ],
+      });
+      camRig.curPitch = camRig.goalPitch = 40;
+      camRig.curYaw = camRig.goalYaw = -34;
+      camRig.curZoom = camRig.goalZoom = 1.21;
       camRig.curTarget.copy(italyFlipScene.focusTarget);
       camRig.goalTarget.copy(camRig.curTarget);
     } else if (qaMode === 'italy_backflip') {

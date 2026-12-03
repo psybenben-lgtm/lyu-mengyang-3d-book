@@ -474,7 +474,7 @@ function makeSpeedArcTexture() {
   return canvasTexture(c);
 }
 
-// ==================== 动森风格云朵对话框 + 手绘收集浮卡 UI ====================
+// ==================== 统一手绘足球门对话框代理 + 手绘收集浮卡 UI ====================
 let sharedUI = null;
 
 function ensureItalyStoryUI() {
@@ -482,120 +482,6 @@ function ensureItalyStoryUI() {
 
   const style = document.createElement('style');
   style.textContent = `
-    /* 动森风格暖奶油云朵对话框：桌面端 bottom >= 112px、移动端 bottom >= 144px，严禁与底栏按钮及贴纸图标重叠 */
-    .italy-dialogue-wrap {
-      position: fixed;
-      left: 50%;
-      bottom: max(112px, calc(106px + env(safe-area-inset-bottom, 0px)));
-      transform: translateX(-50%) translateY(14px) scale(0.96);
-      z-index: 43;
-      width: min(588px, calc(100vw - 28px));
-      pointer-events: none;
-      opacity: 0;
-      transition: opacity 0.24s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    @media (max-width: 680px) {
-      .italy-dialogue-wrap {
-        bottom: max(144px, calc(138px + env(safe-area-inset-bottom, 0px)));
-      }
-      .italy-dialogue-card {
-        padding: 22px 20px 16px;
-      }
-      .italy-dialogue-text {
-        font-size: 16.5px;
-      }
-    }
-    .italy-dialogue-wrap.visible {
-      opacity: 1;
-      pointer-events: auto;
-      transform: translateX(-50%) translateY(0) scale(1);
-    }
-    .italy-dialogue-card {
-      position: relative;
-      background: #FCF5E1;
-      border: 3px solid #E5D4B3;
-      border-radius: 34px 36px 32px 36px / 30px 32px 30px 32px;
-      padding: 26px 30px 22px;
-      box-shadow: 0 10px 28px rgba(62, 46, 28, 0.16), inset 0 -3px 0 rgba(218, 198, 158, 0.45);
-      cursor: pointer;
-    }
-    .italy-dialogue-card::before,
-    .italy-dialogue-card::after {
-      content: "";
-      position: absolute;
-      background: #FCF5E1;
-      border: 3px solid #E5D4B3;
-      border-radius: 50%;
-      z-index: -1;
-    }
-    .italy-dialogue-card::before {
-      width: 34px; height: 34px;
-      left: -10px; top: 50%; transform: translateY(-50%);
-    }
-    .italy-dialogue-card::after {
-      width: 34px; height: 34px;
-      right: -10px; top: 50%; transform: translateY(-50%);
-    }
-    .italy-speaker-pill {
-      position: absolute;
-      top: -19px;
-      left: 24px;
-      background: #E8823E;
-      color: #FFFDF8;
-      font-family: ${FONT};
-      font-size: 16px;
-      letter-spacing: 0.6px;
-      padding: 5px 18px 6px;
-      border-radius: 999px;
-      box-shadow: 0 4px 10px rgba(176, 86, 30, 0.26);
-      transform: rotate(-1.6deg);
-    }
-    .italy-dialogue-text {
-      font-family: ${FONT};
-      font-size: clamp(18px, 3.6vw, 22px);
-      line-height: 1.56;
-      color: #3A3028;
-      letter-spacing: 0.4px;
-      min-height: 54px;
-    }
-    .italy-dialogue-footer {
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
-      gap: 10px;
-      margin-top: 10px;
-    }
-    .italy-next-hint {
-      font-family: ${FONT};
-      font-size: 13px;
-      color: #A08668;
-      animation: italyBlink 1.2s ease-in-out infinite;
-    }
-    @keyframes italyBlink {
-      0%, 100% { opacity: 0.45; transform: translateY(0); }
-      50% { opacity: 1; transform: translateY(2px); }
-    }
-    .italy-action-btn {
-      border: none;
-      border-radius: 999px;
-      padding: 7px 18px;
-      font-family: ${FONT};
-      font-size: 15px;
-      cursor: pointer;
-      transition: transform 0.15s ease;
-    }
-    .italy-action-btn:hover { transform: scale(1.05); }
-    .italy-action-btn:active { transform: scale(0.95); }
-    .italy-action-btn.primary {
-      background: #D9483B;
-      color: #FFFDF8;
-      box-shadow: 0 4px 10px rgba(196, 56, 44, 0.25);
-    }
-    .italy-action-btn.ghost {
-      background: #EFE4CC;
-      color: #5C4B3B;
-    }
-
     /* 画面中央手绘贴纸风收集浮卡：「获得：2014级夺冠纪念围巾 ✓」 */
     .italy-reward-toast {
       position: fixed;
@@ -628,67 +514,40 @@ function ensureItalyStoryUI() {
   `;
   document.head.appendChild(style);
 
-  const wrap = document.createElement('div');
-  wrap.className = 'italy-dialogue-wrap';
-  wrap.innerHTML = `
-    <div class="italy-dialogue-card">
-      <div class="italy-speaker-pill">讲解员 · 孟新艺</div>
-      <div class="italy-dialogue-text"></div>
-      <div class="italy-dialogue-footer"></div>
-    </div>
-  `;
-  document.body.appendChild(wrap);
-
   const toast = document.createElement('div');
   toast.className = 'italy-reward-toast';
   toast.innerHTML = `获得：2014级夺冠纪念围巾 <span class="check">✓</span>`;
   document.body.appendChild(toast);
 
-  const cardEl = wrap.querySelector('.italy-dialogue-card');
-  const textEl = wrap.querySelector('.italy-dialogue-text');
-  const footerEl = wrap.querySelector('.italy-dialogue-footer');
-
-  let onCardClick = null;
-  wrap.addEventListener('pointerdown', (e) => e.stopPropagation());
-  cardEl.addEventListener('click', (e) => {
-    e.stopPropagation();
-    if (onCardClick) onCardClick();
-  });
+  const storyUI = getStoryDialogueUI();
 
   sharedUI = {
-    showDialogue(text, { hint = '点击继续 ▼', buttons = null, onClick = null } = {}) {
-      textEl.textContent = text;
-      footerEl.innerHTML = '';
-      onCardClick = onClick;
-      if (buttons && buttons.length) {
-        buttons.forEach((b) => {
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = `italy-action-btn ${b.primary ? 'primary' : 'ghost'}`;
-          btn.textContent = b.label;
-          btn.addEventListener('click', (ev) => {
-            ev.stopPropagation();
-            if (b.onClick) b.onClick();
-          });
-          footerEl.appendChild(btn);
-        });
-      } else if (hint) {
-        const sp = document.createElement('span');
-        sp.className = 'italy-next-hint';
-        sp.textContent = hint;
-        footerEl.appendChild(sp);
-      }
-      wrap.classList.add('visible');
+    showDialogue(textOrHtml, {
+      speaker = '讲解员 · 孟新艺',
+      html = null,
+      hint = '点击继续 ▼',
+      buttons = null,
+      onClick = null,
+      onHide = null,
+    } = {}) {
+      storyUI.showDialogue({
+        speaker,
+        text: html !== null ? '' : textOrHtml,
+        html,
+        hint,
+        buttons,
+        onClick,
+        onHide,
+      });
     },
     hideDialogue() {
-      wrap.classList.remove('visible');
-      onCardClick = null;
+      storyUI.hideDialogue({ silent: true });
     },
     showRewardToast(show) {
       toast.classList.toggle('visible', !!show);
     },
     isOpen() {
-      return wrap.classList.contains('visible');
+      return storyUI.isOpen();
     },
   };
   return sharedUI;
@@ -1671,7 +1530,8 @@ export class ItalyFlipScene {
     if (this.scarfClaimed) {
       this.state = 'dialogue';
       sfx.pop(2);
-      this.ui.showDialogue('7 战 7 胜的意大利夺冠围巾已经收进你的荣誉柜啦！想再看一次夺冠空翻庆祝吗？', {
+      this.ui.showDialogue('', {
+        html: '<b class="hl">7 战 7 胜的意大利夺冠围巾</b>已经收进你的荣誉柜啦！想再看一次<b class="hl">夺冠空翻庆祝</b>吗？',
         buttons: [
           {
             label: '再看一次空翻',
@@ -1692,6 +1552,9 @@ export class ItalyFlipScene {
             },
           },
         ],
+        onHide: () => {
+          if (this.state === 'dialogue') this.state = 'ready';
+        },
       });
       return true;
     }
@@ -1706,11 +1569,12 @@ export class ItalyFlipScene {
   }
 
   showDialogueStep(idx) {
-    const lines = [
-      '欢迎来到 5 月 30 日意大利 SIGISMONDI 杯！那届比赛我们 2014 级 7 战 7 胜，一路拼到了决赛点球大战！',
-      '我罚进决胜点球的那一刻太激动了！看好了，现在给你现场还原一次空翻庆祝，然后去给你拿纪念围巾~',
+    const linesHtml = [
+      '欢迎来到 <b class="hl">5 月 30 日意大利 SIGISMONDI 杯</b>！那届比赛我们 <b class="hl">2014 级 7 战 7 胜</b>，一路拼到了决赛点球大战！',
+      '我罚进决胜点球的那一刻太激动了！看好了，现在给你现场还原一次<b class="hl">空翻庆祝</b>，然后去给你拿<b class="hl">纪念围巾</b>~',
     ];
-    this.ui.showDialogue(lines[idx], {
+    this.ui.showDialogue('', {
+      html: linesHtml[idx],
       hint: idx === 0 ? '点击继续 (1/2) ▼' : '点击观看空翻庆祝 ▶',
       onClick: () => {
         sfx.tick();
@@ -1720,6 +1584,9 @@ export class ItalyFlipScene {
         } else {
           this.startBackflip();
         }
+      },
+      onHide: () => {
+        if (this.state === 'dialogue') this.state = 'ready';
       },
     });
   }
@@ -1774,9 +1641,10 @@ export class ItalyFlipScene {
     await playerStore.grantGachaTicket?.(1, 'italy_flip_scarf');
     if (this.onRewardCollected) this.onRewardCollected();
 
-    // 孟新艺捧出真实冠军毛巾 + 云朵对话框，点击即触发「毛巾飞到屏幕中央闪手绘光 → 抛物线飞入右下角小背包」动画！
+    // 孟新艺捧出真实冠军毛巾 + 统一手绘足球门对话框，点击即触发「毛巾飞到屏幕中央闪手绘光 → 抛物线飞入右下角小背包」动画！
     this.ui.showRewardToast(false);
-    this.ui.showDialogue('7 战 7 胜的冠军纪念毛巾送给你！快收入小背包里，还附赠 1 张球星抽卡券哦~', {
+    this.ui.showDialogue('', {
+      html: '<b class="hl">7 战 7 胜的冠军纪念毛巾</b>送给你！快收入小背包里，还附赠 <b class="hl">1 张球星抽卡券</b>哦~',
       hint: '点击收入小背包 ✨',
       onClick: () => {
         const startWorldPos = this.getHeldScarfWorldPos();
@@ -1794,6 +1662,13 @@ export class ItalyFlipScene {
           });
         } else {
           sfx.bagZip();
+          this.resetMengToHome();
+          this.state = 'ready';
+        }
+      },
+      onHide: () => {
+        if (this.state === 'reward') {
+          if (this.mengHeldScarf) this.mengHeldScarf.visible = false;
           this.resetMengToHome();
           this.state = 'ready';
         }

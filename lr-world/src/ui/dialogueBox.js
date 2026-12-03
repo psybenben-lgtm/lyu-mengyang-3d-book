@@ -1,9 +1,13 @@
 // ============================================================================
-// 动森/手账绘本风通用「人物云朵对话框」组件（dialogueBox.js）
-// 对齐参考图样式：暖奶油云朵底卡 + 倾斜暖橙说话人名牌 + 关键词琥珀高亮 + 底部防遮挡净空
-// 桌面端 bottom >= 112px，移动端 <=680px bottom >= 144px，严禁遮挡下方任何按钮与贴纸图标！
+// 手绘足球门通用「人物对话框」组件（dialogueBox.js）
+// 视觉规范：
+//   1. 底图采用纯净透明手绘球门底图（./ui/dialogue_goal_frame.png，1024×308 原比例）
+//   2. 左上角斜橄榄绿笔刷区：深炭棕标题（-15.5° 倾斜 + 水平缩放 90%）
+//   3. 中央米白球门内框：975Maru SC Bold（SIL OFL 1.1 免费可商用）+ 水平缩放 90%
+//      正文深炭棕 #382F28 + 关键词橄榄草绿 #77802F 高亮
+//   4. 响应式防遮挡净空：大宽屏贴近底部复刻图 4 布局，中屏/手机自动避开底栏按钮与贴纸图标
 // ============================================================================
-import { FONT } from '../textures.js';
+import { DIALOGUE_FONT } from '../textures.js';
 import { sfx } from '../audio.js';
 
 let singleton = null;
@@ -16,138 +20,285 @@ export function getStoryDialogueUI() {
     .story-dialogue-wrap {
       position: fixed;
       left: 50%;
-      bottom: max(112px, calc(106px + env(safe-area-inset-bottom, 0px)));
-      transform: translateX(-50%) translateY(14px) scale(0.96);
+      /* 常规桌面屏留出左下快捷胶囊与右下贴纸栏安全净空（约 76px），零遮挡 */
+      bottom: max(78px, calc(74px + env(safe-area-inset-bottom, 0px)));
+      transform: translateX(-50%) translateY(18px) scale(0.96);
       z-index: 43;
-      width: min(588px, calc(100vw - 28px));
+      width: min(742px, 58vw, calc(100vw - 24px));
       pointer-events: none;
       opacity: 0;
-      transition: opacity 0.24s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-      font-family: ${FONT};
+      transition: opacity 0.24s ease, transform 0.30s cubic-bezier(0.22, 1, 0.36, 1);
+      font-family: ${DIALOGUE_FONT};
+      -webkit-font-smoothing: antialiased;
+    }
+    /* 超宽屏（>=1680px，左右底栏中间净宽 > 800px）还原图 4 贴近底部居中的舒展落位，且绝不遮挡「更衣室」按钮 */
+    @media (min-width: 1680px) {
+      .story-dialogue-wrap {
+        bottom: max(24px, calc(20px + env(safe-area-inset-bottom, 0px)));
+        width: min(760px, 46vw);
+      }
     }
     .story-dialogue-wrap.visible {
       opacity: 1;
       pointer-events: auto;
       transform: translateX(-50%) translateY(0) scale(1);
     }
+
     .story-dialogue-card {
       position: relative;
-      background: #FCF5E1;
-      border: 3px solid #E5D4B3;
-      border-radius: 36px 38px 34px 36px / 30px 32px 30px 32px;
-      padding: 26px 30px 20px;
-      box-shadow: 0 10px 28px rgba(62, 46, 28, 0.16), inset 0 -3px 0 rgba(218, 198, 158, 0.45);
+      width: 100%;
       cursor: pointer;
+      container-type: inline-size;
+      user-select: none;
+      -webkit-user-select: none;
     }
-    /* 左右云朵鼓包弧边，还原参考图手绘云朵质感 */
-    .story-dialogue-card::before,
-    .story-dialogue-card::after {
-      content: "";
+
+    /* 手绘足球门主体容器：严格锁定 1024:308 原图比例，足球与球门柱永不拉伸变形 */
+    .story-goal-frame {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1024 / 308;
+      filter: drop-shadow(0 8px 18px rgba(56, 47, 40, 0.14));
+    }
+
+    .story-goal-bg {
       position: absolute;
-      background: #FCF5E1;
-      border: 3px solid #E5D4B3;
-      border-radius: 50%;
-      z-index: -1;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: fill;
+      pointer-events: none;
     }
-    .story-dialogue-card::before {
-      width: 36px; height: 36px;
-      left: -11px; top: 50%; transform: translateY(-50%);
-    }
-    .story-dialogue-card::after {
-      width: 36px; height: 36px;
-      right: -11px; top: 50%; transform: translateY(-50%);
-    }
-    .story-speaker-pill {
+
+    /* 左上角斜橄榄绿笔刷名牌（居中嵌于笔刷饱满中心 15.6%, 23.6%，倾角 -15.5°，水平缩放 90%） */
+    .story-speaker-label {
       position: absolute;
-      top: -19px;
-      left: 24px;
-      background: #E8823E;
-      color: #FFFDF8;
-      font-family: ${FONT};
-      font-size: 16px;
-      letter-spacing: 0.6px;
-      padding: 5px 18px 6px;
-      border-radius: 999px;
-      box-shadow: 0 4px 10px rgba(176, 86, 30, 0.26);
-      transform: rotate(-1.6deg);
+      left: 15.6%;
+      top: 23.6%;
+      transform: translate(-50%, -50%) rotate(-15.5deg) scaleX(0.9);
+      transform-origin: center center;
+      font-family: ${DIALOGUE_FONT};
+      font-weight: 400;
+      font-size: 4.85cqw;
+      line-height: 1;
+      color: #382F28;
+      letter-spacing: 0.04em;
       white-space: nowrap;
+      text-align: center;
+      pointer-events: none;
+      text-shadow: 0 1px 0 rgba(255, 252, 238, 0.25);
     }
+    .story-speaker-label.speaker-md {
+      font-size: 3.65cqw;
+      letter-spacing: 0.02em;
+    }
+    .story-speaker-label.speaker-lg {
+      font-size: 3.05cqw;
+      letter-spacing: 0.01em;
+    }
+
+    /* 球门米白内部纯净安全区：top>=40% 严防碰撞绿色笔刷斜边，right>=15.2% 严防碰撞右上足球 */
+    .story-dialogue-body {
+      position: absolute;
+      left: 12.8%;
+      right: 15.2%;
+      top: 40.0%;
+      bottom: 14.0%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: stretch;
+      pointer-events: none;
+    }
+    .story-dialogue-card.has-buttons .story-dialogue-body {
+      top: 40.5%;
+      bottom: 13.0%;
+      justify-content: space-between;
+    }
+
+    .story-dialogue-text-box {
+      width: 100%;
+      overflow: visible;
+    }
+    /* 通过 111.111% 排布宽度 + scaleX(0.9) 左锚缩放，精确实现水平缩放 90% 且换行右边界严丝合缝 */
     .story-dialogue-text {
-      font-family: ${FONT};
-      font-size: clamp(17.5px, 3.6vw, 22px);
-      line-height: 1.56;
-      color: #3A3028;
-      letter-spacing: 0.4px;
-      min-height: 50px;
+      width: 111.111%;
+      transform: scaleX(0.9);
+      transform-origin: left top;
+      font-family: ${DIALOGUE_FONT};
+      font-weight: 400;
+      font-size: 3.68cqw;
+      line-height: 1.40;
+      color: #382F28;
+      letter-spacing: 0.015em;
+      text-align: left;
+      word-break: break-word;
     }
+    .story-dialogue-card.is-medium .story-dialogue-text {
+      font-size: 3.22cqw;
+      line-height: 1.36;
+    }
+    .story-dialogue-card.is-long .story-dialogue-text {
+      font-size: 2.62cqw;
+      line-height: 1.30;
+    }
+    .story-dialogue-card.has-buttons .story-dialogue-text {
+      font-size: 2.95cqw;
+      line-height: 1.28;
+    }
+    .story-dialogue-card.has-buttons.is-long .story-dialogue-text {
+      font-size: 2.20cqw;
+      line-height: 1.24;
+    }
+
+    /* 关键词高亮：对齐图 3 橄榄草绿 #77802F，禁止加粗防止粗圆体合成糊边 */
     .story-dialogue-text .hl {
-      color: #D4792B;
+      color: #77802F;
       font-weight: 400;
     }
+
+    /* 桌面端按钮区（嵌在球门米白框内右下角，紧致不顶文字） */
     .story-dialogue-footer {
       display: flex;
       align-items: center;
       justify-content: flex-end;
-      gap: 10px;
-      margin-top: 10px;
-      flex-wrap: wrap;
+      gap: 1.2cqw;
+      margin-top: 0.5cqw;
+      flex-wrap: nowrap;
+      pointer-events: auto;
     }
+    .story-dialogue-footer:empty {
+      display: none;
+    }
+
+    /* 纯点击继续提示：轻巧浮动于球门米白框右下角，不挤占 2 行正文垂直居中 */
     .story-next-hint {
-      font-family: ${FONT};
-      font-size: 13px;
-      color: #A08668;
-      animation: storyBlink 1.2s ease-in-out infinite;
+      position: absolute;
+      right: 12.4%;
+      bottom: 13.5%;
+      font-family: ${DIALOGUE_FONT};
+      font-weight: 400;
+      font-size: 1.85cqw;
+      color: #8E8464;
+      letter-spacing: 0.02em;
+      pointer-events: none;
+      transform-origin: right bottom;
+      animation: storyBlink 1.3s ease-in-out infinite;
+    }
+    .story-next-hint > span {
+      display: inline-block;
+      transform: scaleX(0.9);
+      transform-origin: right center;
+    }
+    .story-next-hint:empty {
+      display: none;
     }
     @keyframes storyBlink {
-      0%, 100% { opacity: 0.45; transform: translateY(0); }
-      50% { opacity: 1; transform: translateY(2px); }
+      0%, 100% { opacity: 0.48; transform: translateY(0); }
+      50% { opacity: 0.96; transform: translateY(2px); }
     }
+
+    /* 手账风格操作按钮：胶囊轮廓保持圆润不变形，内部文字独立水平缩放 90% */
     .story-action-btn {
       border: none;
       border-radius: 999px;
-      padding: 7px 18px;
-      font-family: ${FONT};
-      font-size: 15px;
+      padding: 0.68cqw 2.1cqw 0.78cqw;
+      font-family: ${DIALOGUE_FONT};
+      font-weight: 400;
+      font-size: 1.98cqw;
+      line-height: 1.1;
       cursor: pointer;
-      transition: transform 0.15s ease;
+      white-space: nowrap;
+      transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.15s ease;
     }
-    .story-action-btn:hover { transform: scale(1.05); }
-    .story-action-btn:active { transform: scale(0.95); }
+    .story-action-btn > span {
+      display: inline-block;
+      transform: scaleX(0.9);
+      transform-origin: center center;
+    }
+    .story-action-btn:hover { transform: translateY(-1px) scale(1.04); filter: brightness(1.03); }
+    .story-action-btn:active { transform: translateY(1px) scale(0.96); }
     .story-action-btn.primary {
-      background: #E87A54;
+      background: #D85844;
       color: #FFFDF8;
-      box-shadow: 0 4px 10px rgba(196, 82, 48, 0.24);
+      box-shadow: 0 3px 9px rgba(178, 56, 40, 0.26), inset 0 -2px 0 rgba(145, 38, 25, 0.25);
     }
     .story-action-btn.gold {
-      background: #F4C34C;
-      color: #3A2E20;
-      box-shadow: 0 4px 10px rgba(186, 140, 42, 0.22);
+      background: #DFC852;
+      color: #382F28;
+      box-shadow: 0 3px 9px rgba(146, 132, 42, 0.24), inset 0 -2px 0 rgba(124, 114, 34, 0.24);
     }
     .story-action-btn.ghost {
-      background: #EFE4CC;
-      color: #5C4B3B;
+      background: #EAE2CC;
+      color: #55483A;
+      box-shadow: 0 2px 6px rgba(72, 60, 44, 0.10), inset 0 -2px 0 rgba(154, 140, 112, 0.22);
     }
+
+    /* 手机端独立外挂按钮栏（默认隐藏，<=560px 且有按钮时贴在草地底座下方，确保球门原图永不变形、正文零挤压） */
+    .story-mobile-actions {
+      display: none;
+    }
+
     @media (max-width: 680px) {
       .story-dialogue-wrap {
-        bottom: max(144px, calc(138px + env(safe-area-inset-bottom, 0px)));
+        bottom: max(138px, calc(132px + env(safe-area-inset-bottom, 0px)));
+        width: min(560px, calc(100vw - 14px));
       }
-      .story-dialogue-card {
-        padding: 22px 20px 16px;
-      }
-      .story-speaker-pill {
-        font-size: 14.5px;
-        padding: 4px 14px 5px;
-        top: -16px;
-        left: 18px;
+      .story-dialogue-body {
+        left: 12.6%;
+        right: 15.2%;
+        top: 39.5%;
+        bottom: 13.5%;
       }
       .story-dialogue-text {
-        font-size: 16.5px;
-        line-height: 1.5;
-        min-height: 44px;
+        font-size: 3.55cqw;
+        line-height: 1.35;
       }
-      .story-action-btn {
+      .story-dialogue-card.is-medium .story-dialogue-text {
+        font-size: 3.12cqw;
+        line-height: 1.32;
+      }
+      .story-dialogue-card.is-long .story-dialogue-text {
+        font-size: 2.60cqw;
+        line-height: 1.26;
+      }
+      .story-next-hint {
+        font-size: 2.30cqw;
+        bottom: 12.5%;
+      }
+    }
+
+    /* 手机窄屏带按钮态：球门框专注清晰展示正文，操作按钮优雅外挂于绿草底条正下方 */
+    @media (max-width: 560px) {
+      .story-dialogue-card.has-buttons .story-dialogue-body {
+        top: 39.5%;
+        bottom: 13.5%;
+        justify-content: center;
+      }
+      .story-dialogue-card.has-buttons .story-dialogue-text {
+        font-size: 3.35cqw;
+        line-height: 1.32;
+      }
+      .story-dialogue-card.has-buttons.is-long .story-dialogue-text {
+        font-size: 2.55cqw;
+        line-height: 1.24;
+      }
+      .story-dialogue-card.has-buttons .story-dialogue-footer {
+        display: none;
+      }
+      .story-dialogue-card.has-buttons .story-mobile-actions {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        margin-top: 7px;
+        flex-wrap: wrap;
+        pointer-events: auto;
+      }
+      .story-mobile-actions .story-action-btn {
+        padding: 6px 16px 7px;
         font-size: 13.5px;
-        padding: 6px 14px;
       }
     }
   `;
@@ -157,74 +308,117 @@ export function getStoryDialogueUI() {
   wrap.className = 'story-dialogue-wrap';
   wrap.innerHTML = `
     <div class="story-dialogue-card">
-      <div class="story-speaker-pill" id="story-speaker-pill">小将讲解员</div>
-      <div class="story-dialogue-text" id="story-dialogue-text"></div>
-      <div class="story-dialogue-footer" id="story-dialogue-footer"></div>
+      <div class="story-goal-frame">
+        <img class="story-goal-bg" src="./ui/dialogue_goal_frame.png" alt="" draggable="false" />
+        <div class="story-speaker-label" id="story-speaker-label">小将讲解员</div>
+        <div class="story-dialogue-body">
+          <div class="story-dialogue-text-box">
+            <div class="story-dialogue-text" id="story-dialogue-text"></div>
+          </div>
+          <div class="story-dialogue-footer" id="story-dialogue-footer"></div>
+        </div>
+        <div class="story-next-hint" id="story-next-hint"></div>
+      </div>
+      <div class="story-mobile-actions" id="story-mobile-actions"></div>
     </div>
   `;
   document.body.appendChild(wrap);
 
   const cardEl = wrap.querySelector('.story-dialogue-card');
-  const speakerEl = wrap.querySelector('#story-speaker-pill');
+  const speakerEl = wrap.querySelector('#story-speaker-label');
   const textEl = wrap.querySelector('#story-dialogue-text');
   const footerEl = wrap.querySelector('#story-dialogue-footer');
+  const hintEl = wrap.querySelector('#story-next-hint');
+  const mobileActionsEl = wrap.querySelector('#story-mobile-actions');
 
   let onCardClick = null;
+  let onHideCallback = null;
 
   wrap.addEventListener('pointerdown', (e) => e.stopPropagation());
   cardEl.addEventListener('click', (e) => {
     e.stopPropagation();
     if (onCardClick) {
       onCardClick();
-    } else if (!footerEl.querySelector('button')) {
+    } else if (!footerEl.querySelector('button') && !mobileActionsEl.querySelector('button')) {
       sfx.pop?.(1);
       hideDialogue();
     }
   });
 
+  function makeActionButton(b) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    const kind = b.kind || (b.primary ? 'primary' : 'ghost');
+    btn.className = `story-action-btn ${kind}`;
+    const span = document.createElement('span');
+    span.textContent = b.label;
+    btn.appendChild(span);
+    btn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      if (b.onClick) b.onClick();
+    });
+    return btn;
+  }
+
   function showDialogue({
     speaker = '小将讲解员',
-    speakerColor = '#E8823E',
+    // speakerColor 保留向后兼容参数位，新 UI 统一使用底图绿色手绘笔刷 + 深炭棕字
     text = '',
     html = null,
     hint = '点击继续 ▼',
     buttons = null,
     onClick = null,
+    onHide = null,
   } = {}) {
-    speakerEl.textContent = speaker;
-    speakerEl.style.background = speakerColor;
+    // 切换新对话时，如上一条有外部关闭监听先释放（不触发旧状态残留）
+    onHideCallback = null;
+
+    const cleanSpeaker = String(speaker || '小将讲解员').trim();
+    speakerEl.textContent = cleanSpeaker;
+    // 按字符视觉宽度估算档位，确保任意说话人名字都优雅居中在斜绿笔刷条内
+    const visualUnits = [...cleanSpeaker].reduce((acc, ch) => acc + (/[\u4e00-\u9fff]/.test(ch) ? 1 : 0.56), 0);
+    speakerEl.classList.remove('speaker-md', 'speaker-lg');
+    if (visualUnits > 7.2) speakerEl.classList.add('speaker-lg');
+    else if (visualUnits > 5.4) speakerEl.classList.add('speaker-md');
+
     if (html !== null) textEl.innerHTML = html;
     else textEl.textContent = text;
 
-    footerEl.innerHTML = '';
-    onCardClick = onClick;
+    const plainLen = (textEl.textContent || '').trim().length;
+    const hasButtons = !!(buttons && buttons.length);
+    cardEl.classList.toggle('has-buttons', hasButtons);
+    cardEl.classList.toggle('is-long', plainLen >= 54);
+    cardEl.classList.toggle('is-medium', plainLen >= 42 && plainLen < 54);
 
-    if (buttons && buttons.length) {
+    footerEl.innerHTML = '';
+    mobileActionsEl.innerHTML = '';
+    hintEl.innerHTML = '';
+    onCardClick = onClick;
+    onHideCallback = onHide;
+
+    if (hasButtons) {
       buttons.forEach((b) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        const kind = b.kind || (b.primary ? 'primary' : 'ghost');
-        btn.className = `story-action-btn ${kind}`;
-        btn.textContent = b.label;
-        btn.addEventListener('click', (ev) => {
-          ev.stopPropagation();
-          if (b.onClick) b.onClick();
-        });
-        footerEl.appendChild(btn);
+        footerEl.appendChild(makeActionButton(b));
+        mobileActionsEl.appendChild(makeActionButton(b));
       });
     } else if (hint) {
       const sp = document.createElement('span');
-      sp.className = 'story-next-hint';
       sp.textContent = hint;
-      footerEl.appendChild(sp);
+      hintEl.appendChild(sp);
     }
 
     wrap.classList.add('visible');
   }
 
-  function hideDialogue() {
+  function hideDialogue({ silent = false } = {}) {
+    const wasVisible = wrap.classList.contains('visible');
     wrap.classList.remove('visible');
     onCardClick = null;
+    const cb = onHideCallback;
+    onHideCallback = null;
+    if (wasVisible && !silent && typeof cb === 'function') {
+      cb();
+    }
   }
 
   function isOpen() {
