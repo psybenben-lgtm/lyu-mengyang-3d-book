@@ -4,6 +4,16 @@
 
 ---
 
+## `v0.5.5` — 2026-12-04（新园区场景群、抽卡系统重构与导览升级）
+
+- **全新园区 3D 场景群接入**：
+  - 新增 `brandPlazaScene.js`（品牌广场）、`dreamSpaceScene.js`（梦想空间）、`entranceScene.js`（入口迎宾）、`expeditionRailway.js`（远征铁路）、`parkScenery.js`（公园景观）、`romanRestaurantScene.js`（罗马餐厅）、`stadium2034Scene.js`（2034 球场）、`tsinghuaScene.js`（清华园）、`districtGrounds.js` 与 `clayHelpers.js`，以及 `lr-world/public/assets/` 配套资源；
+  - 新增 `lr-world/src/ui/worldLabels.js` 世界地标浮标系统，同步更新 `bookManifest.js`、`main.js`、`miniMap.js` 与 `studioInspector.js`。
+- **抽卡与音频/存档系统升级**：
+  - 重构 `gachaScene.js` 与 `ui/gachaOverlay.js`，并更新 `audio.js`、`playerStore.js`、`bagAndShowcase.js` 与 `world.js`。
+
+---
+
 ## `v0.5.4` — 2026-12-04（真实带球转向控球区、5 位可操控角色与新 UI 实装）
 
 - **3D 足球与真实带球转向控球空间优化**：

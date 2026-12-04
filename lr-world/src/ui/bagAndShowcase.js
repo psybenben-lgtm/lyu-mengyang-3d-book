@@ -958,9 +958,11 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
       align-items: center;
       gap: 8px;
       overflow-x: auto;
-      max-width: calc(100vw - 295px);
-      padding: 4px 2px;
+      max-width: calc(100vw - 365px);
+      padding: 4px 10px 4px 2px;
       scrollbar-width: none;
+      -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 18px), transparent 100%);
+      mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 18px), transparent 100%);
     }
     .quick-nav-pills::-webkit-scrollbar { display: none; }
     .qnav-pill {
@@ -968,8 +970,8 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
       background: rgba(253, 252, 249, 0.94);
       color: #3B3530;
       font-family: ${FONT};
-      font-size: 14px;
-      padding: 8px 16px;
+      font-size: 12px;
+      padding: 5px 10px;
       border-radius: 999px;
       cursor: pointer;
       box-shadow: 0 4px 12px rgba(45, 38, 30, 0.09);
@@ -1345,10 +1347,15 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
       <span class="gc-ticket-dot" id="dock-ticket-dot">1</span>
     </button>
     <div class="quick-nav-pills">
-      <button type="button" class="qnav-pill" data-jump="chronicle">九周年大事记</button>
-      <button type="button" class="qnav-pill" data-jump="italy_flip">2026空翻</button>
-      <button type="button" class="qnav-pill" data-jump="pitch">绿茵球场</button>
+      <button type="button" class="qnav-pill" data-jump="entrance">入园站</button>
+      <button type="button" class="qnav-pill" data-jump="gacha">抽卡广场</button>
+      <button type="button" class="qnav-pill" data-jump="expedition">远征列车</button>
+      <button type="button" class="qnav-pill" data-jump="italy_flip">意大利夺冠</button>
+      <button type="button" class="qnav-pill" data-jump="pitch">Brava球场</button>
+      <button type="button" class="qnav-pill" data-jump="stadium_2034">2034杯</button>
       <button type="button" class="qnav-pill" data-jump="locker">更衣室</button>
+      <button type="button" class="qnav-pill" data-jump="dream_space">造梦空间</button>
+      <button type="button" class="qnav-pill" data-jump="brand_reserved">品牌预留区</button>
     </div>
   `;
   document.body.appendChild(leftDock);
@@ -1453,7 +1460,7 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
         ? `<div class="bag-slot collected"><img src="${firstCard.meta?.image || ''}" alt="${firstCard.name}" style="border-radius:6px;"/><span class="slot-name">球星卡 ×${gachaCards.length}</span></div>`
         : `<div class="bag-slot"><span class="slot-empty">🃏</span><span class="slot-name" style="color:#ACA499">中央抽卡待抽取</span></div>`,
       `<div class="bag-slot ${playerStore.profile?.serialNo ? 'collected' : ''}"><span class="slot-empty" style="font-size:18px;color:#5A524A;">${playerStore.profile?.serialNo || '🎟️'}</span><span class="slot-name">抽卡券 ×${playerStore.getGachaTickets?.() ?? 1}</span></div>`,
-      `<div class="bag-slot wide ${visitedCount > 0 ? 'collected' : ''}"><div style="font-size:28px;margin-bottom:2px;">🗺️</div><span class="slot-name">已探索展区 ${visitedCount}/9</span></div>`,
+      `<div class="bag-slot wide ${visitedCount > 0 ? 'collected' : ''}"><div style="font-size:28px;margin-bottom:2px;">🗺️</div><span class="slot-name">已探索展区 ${visitedCount}/11</span></div>`,
     ];
     slotsEl.innerHTML = defs.join('');
   }
@@ -1802,7 +1809,7 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
 
   // 4) 抽卡球星卡收包动效（使用真实抽取到的球星卡面，自动唤起右下角小背包承接！）
   async function playCardShowcase({ card, startScreenX, startScreenY, holdForever = false, onComplete } = {}) {
-    const c = card || { name: '吕孟洋', grade: 'GOLD CARD', pool: 'real', image: './cards/real_lyu_gold.jpg' };
+    const c = card || { name: '吕孟洋', grade: 'SSR · 主角卡', pool: 'mixed', image: './assets/gacha/cards/card_lyumengyang.png' };
     const img = await loadCachedImage(c.image);
     const cardCanvas = makeHandDrawnCardCanvas(img, c, 360);
     playItemShowcase({

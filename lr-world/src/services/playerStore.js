@@ -72,14 +72,15 @@ export class PlayerStore {
         createdAt: new Date().toISOString(),
         visitedStages: [],       // 已唤醒探索过的场景 ID
         inventory: [],           // 收集到的物品背包 [{ id, name, icon, acquiredAt, meta }]
-        stats: { goalsScored: 0, stepsWalked: 0, gachaTickets: 1, gachaDraws: 0 },
+        stats: { goalsScored: 0, stepsWalked: 0, gachaTickets: 2, gachaDraws: 0, stardust: 0 },
         rewardGrants: ['welcome_ticket'], // 已发放过的抽卡券里程碑键，防止重复刷券
       };
       await this.adapter.saveProfile(p);
     } else {
       p.stats = p.stats || { goalsScored: 0, stepsWalked: 0 };
-      if (typeof p.stats.gachaTickets !== 'number') p.stats.gachaTickets = 1;
+      if (typeof p.stats.gachaTickets !== 'number') p.stats.gachaTickets = 2;
       if (typeof p.stats.gachaDraws !== 'number') p.stats.gachaDraws = 0;
+      if (typeof p.stats.stardust !== 'number') p.stats.stardust = 0;
       if (!Array.isArray(p.rewardGrants)) p.rewardGrants = ['welcome_ticket'];
     }
     this.profile = p;
@@ -141,7 +142,34 @@ export class PlayerStore {
   }
 
   getGachaTickets() {
-    return this.profile?.stats?.gachaTickets ?? 1;
+    return this.profile?.stats?.gachaTickets ?? 2;
+  }
+
+  getStardust() {
+    return this.profile?.stats?.stardust ?? 0;
+  }
+
+  async addStardust(amount = 1) {
+    if (!this.profile) await this.init();
+    this.profile.stats.stardust = (this.profile.stats.stardust || 0) + amount;
+    let ticketsGranted = 0;
+    while (this.profile.stats.stardust >= 2) {
+      this.profile.stats.stardust -= 2;
+      this.profile.stats.gachaTickets = (this.profile.stats.gachaTickets || 0) + 1;
+      ticketsGranted++;
+    }
+    await this.adapter.saveProfile(this.profile);
+    this.emit();
+    return { ticketsGranted, stardust: this.profile.stats.stardust };
+  }
+
+  async grantMilestoneTicket(reasonKey, count = 1) {
+    return this.grantGachaTicket(count, reasonKey);
+  }
+
+  getUnlockedCardCounts(total = 7) {
+    const owned = this.getCollectedCardIds();
+    return { owned: owned.size, total };
   }
 
   getChronicleStampsCount() {

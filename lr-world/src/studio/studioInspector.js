@@ -100,10 +100,10 @@ export function mountStudioInspector({ manifest, registry, onFocusTarget }) {
       fieldsEl.appendChild(row);
     };
 
-    const limX = manifest.worldBounds?.limitX || 28;
-    const limZ = manifest.worldBounds?.limitZ || 25;
-    addSlider('X 坐标 (左右)', -limX, limX, 0.1, item.x, (v) => { item.x = v; syncLiveObject(groupKey, item); });
-    addSlider('Z 坐标 (前后)', -limZ, limZ, 0.1, item.z, (v) => { item.z = v; syncLiveObject(groupKey, item); });
+    const limX = manifest.worldBounds?.limitX || 50;
+    const limZ = manifest.worldBounds?.limitZ || 48;
+    addSlider('X 坐标 (左右)', -limX, limX, 0.2, item.x, (v) => { item.x = v; syncLiveObject(groupKey, item); });
+    addSlider('Z 坐标 (前后)', -limZ, limZ, 0.2, item.z, (v) => { item.z = v; syncLiveObject(groupKey, item); });
 
     if (groupKey === 'stages') {
       addSlider('旋转角 (°)', -180, 180, 1, item.rotDeg || 0, (v) => { item.rotDeg = v; syncLiveObject(groupKey, item); });

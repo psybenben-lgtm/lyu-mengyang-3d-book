@@ -104,9 +104,9 @@ export function createMiniMapUI({ getZones, getPlayerPos, onSelectZone }) {
     // 屏幕下向量：(sin(-32°),  cos(-32°)) = (-0.530, +0.848)
     const sx = wx * COS - wz * SIN;
     const sy = wx * SIN + wz * COS;
-    // 地图世界可视范围约 ±28m × ±26m，四周保留呼吸边距
-    const mx = 158 + sx * 4.45;
-    const my = 128 + sy * 3.68;
+    // 适配 ±50m × ±48m 扩展后游乐园园区，四周保留呼吸边距
+    const mx = 158 + sx * 2.55;
+    const my = 128 + sy * 2.15;
     return [mx, my];
   }
 
@@ -172,7 +172,24 @@ export function createMiniMapUI({ getZones, getPlayerPos, onSelectZone }) {
     const player = getPlayerPos ? getPlayerPos() : { x: 0, z: 0, heading: 0 };
     lastZonesScreen = [];
 
-    // 1. 先绘制大区底色（例如九年大事记整体园区边界轮廓）与各板块粗略粉彩色块
+    // 1. 先绘制大区底色（远征铁路虚线环）与各板块有机粉彩色块
+    ctx.save();
+    ctx.setLineDash([5, 5]);
+    ctx.strokeStyle = 'rgba(139, 94, 52, 0.42)';
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    for (let i = 0; i <= 48; i++) {
+      const a = (i / 48) * Math.PI * 2;
+      const rx = Math.cos(a) * 28.5 + Math.sin(a * 2) * 2.5;
+      const rz = -1.5 + Math.sin(a) * 21.5 + Math.cos(a * 3) * 2.0;
+      const [px, py] = worldToMap(rx, rz);
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.stroke();
+    ctx.restore();
+
     let nearestLabel = '中央抽卡广场';
     let nearestDist = Infinity;
 

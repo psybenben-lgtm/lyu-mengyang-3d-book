@@ -1,7 +1,85 @@
-// WebAudio 合成音效：零外部资源
+// WebAudio 合成音效与柔和手账绘本背景音乐：零外部资源
 let ctx = null;
 let enabled = true;
 let master = null;
+let bgmGain = null;
+let bgmTimer = null;
+let bgmStep = 0;
+
+// 温暖治愈系五声音乐盒 + 柔和木管和弦（C大调五声，约 76 BPM）
+const BGM_MELODY = [
+  523.25, 0, 659.25, 783.99, 659.25, 0, 587.33, 523.25,
+  440.00, 0, 523.25, 659.25, 587.33, 0, 392.00, 0,
+  523.25, 659.25, 783.99, 1046.5, 880.00, 0, 783.99, 659.25,
+  587.33, 0, 659.25, 523.25, 523.25, 0, 0, 0,
+];
+const BGM_BASS = [
+  261.63, 0, 0, 0, 196.00, 0, 0, 0,
+  220.00, 0, 0, 0, 196.00, 0, 0, 0,
+  174.61, 0, 0, 0, 261.63, 0, 0, 0,
+  196.00, 0, 0, 0, 261.63, 0, 0, 0,
+];
+
+function playBgmTick() {
+  if (!ctx || !enabled || !bgmGain) return;
+  const t = ctx.currentTime;
+  const idx = bgmStep % BGM_MELODY.length;
+  bgmStep++;
+
+  const mel = BGM_MELODY[idx];
+  if (mel > 0) {
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(mel, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.16, t + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.68);
+    o.connect(g);
+    g.connect(bgmGain);
+    o.start(t);
+    o.stop(t + 0.72);
+  }
+
+  const bass = BGM_BASS[idx];
+  if (bass > 0) {
+    const ob = ctx.createOscillator();
+    const gb = ctx.createGain();
+    ob.type = 'triangle';
+    ob.frequency.setValueAtTime(bass, t);
+    gb.gain.setValueAtTime(0.0001, t);
+    gb.gain.linearRampToValueAtTime(0.11, t + 0.08);
+    gb.gain.exponentialRampToValueAtTime(0.0001, t + 1.45);
+    ob.connect(gb);
+    gb.connect(bgmGain);
+    ob.start(t);
+    ob.stop(t + 1.5);
+  }
+}
+
+export function startBgm() {
+  if (!ctx || !enabled) return;
+  if (!bgmGain) {
+    bgmGain = ctx.createGain();
+    bgmGain.gain.value = 0.22;
+    bgmGain.connect(master);
+  }
+  if (bgmTimer) return;
+  bgmTimer = setInterval(playBgmTick, 395);
+}
+
+export function stopBgm() {
+  if (bgmTimer) {
+    clearInterval(bgmTimer);
+    bgmTimer = null;
+  }
+}
+
+export function duckBgm(factor = 0.35) {
+  if (!ctx || !bgmGain) return;
+  bgmGain.gain.cancelScheduledValues(ctx.currentTime);
+  bgmGain.gain.linearRampToValueAtTime(0.22 * factor, ctx.currentTime + 0.2);
+}
 
 export function initAudio() {
   if (!ctx) {
@@ -11,8 +89,18 @@ export function initAudio() {
     master = ctx.createGain(); master.gain.value = enabled ? 0.8 : 0; master.connect(ctx.destination);
   }
   if (ctx.state === 'suspended') ctx.resume();
+  if (enabled) startBgm();
 }
-export function setSound(on) { enabled = on; if (master) master.gain.value = on ? 0.8 : 0; }
+export function setSound(on) {
+  enabled = on;
+  if (master) master.gain.value = on ? 0.8 : 0;
+  if (on) {
+    if (ctx && ctx.state === 'suspended') ctx.resume();
+    startBgm();
+  } else {
+    stopBgm();
+  }
+}
 export function soundOn() { return enabled; }
 
 function tone(type, f0, f1, dur, vol = 0.1, delay = 0) {
@@ -151,5 +239,42 @@ export const sfx = {
     const base = 523.25 + (idx % 5) * 65;
     tone('triangle', base, base * 1.25, 0.18, 0.10);
     tone('sine', base * 1.5, base * 2.0, 0.24, 0.08, 0.07);
+  },
+  trainWhistle() {
+    // 暖木玩具小火车双音汽笛
+    tone('triangle', 440, 446, 0.22, 0.085);
+    tone('sine', 554.37, 560, 0.22, 0.06);
+    tone('triangle', 440, 434, 0.34, 0.09, 0.28);
+    tone('sine', 554.37, 548, 0.34, 0.065, 0.28);
+  },
+  zipTick(progress = 0) {
+    const step = Math.floor(progress * 18);
+    tone('triangle', 560 + step * 28, 240, 0.032, 0.065);
+  },
+  boxPop() {
+    tone('sine', 175, 660, 0.24, 0.16);
+    [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+      tone('sine', freq, null, 0.55, 0.055, 0.06 + i * 0.045);
+    });
+  },
+  cardFlip() {
+    tone('sine', 320, 860, 0.22, 0.11);
+    noise(0.08, 0.05, 2200, 1.0);
+  },
+  scanSweep() {
+    tone('sine', 220, 960, 1.15, 0.08);
+    tone('triangle', 440, 1320, 0.9, 0.035, 0.12);
+  },
+  tileNote(idx = 0) {
+    const notes = [523.25, 587.33, 659.25, 698.46, 783.99, 880, 987.77, 1046.5, 1174.66, 1318.5, 1396.91];
+    const f = notes[idx % notes.length];
+    tone('triangle', f, f * 1.005, 0.44, 0.09);
+    tone('sine', f * 2, null, 0.30, 0.03, 0.02);
+  },
+  schoolBell() {
+    [0, 0.14, 0.28, 0.42].forEach((d, i) => {
+      tone('sine', 1174.66, 1168, 0.36, 0.075, d);
+      tone('triangle', 1760, null, 0.22, 0.03, d + 0.02);
+    });
   },
 };

@@ -110,7 +110,9 @@ export class World {
       vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);} `,
       fragmentShader: `uniform sampler2D map; uniform float uOpacity; varying vec2 vUv;
         void main(){ vec4 c = texture2D(map, vec2(vUv.x, vUv.y)); float fade = smoothstep(0.0, 0.85, vUv.y);
-        gl_FragColor = vec4(c.rgb, c.a * uOpacity * fade); #include <colorspace_fragment> }`,
+        gl_FragColor = vec4(c.rgb, c.a * uOpacity * fade);
+#include <colorspace_fragment>
+}`,
       polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
     });
     const refl = new THREE.Mesh(new THREE.PlaneGeometry(w, reflLen), reflMat);

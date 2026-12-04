@@ -1,193 +1,110 @@
 // ============================================================================
-// 足球小将 3D 孵化旋转抽卡机场景板块（Scene Cartridge v2 · 支持特写检视与双卡池联动）
-// 圆形孵化器底座 + 立体主轴 360° 滑动旋转展示台 + 双卡池切换（真实金卡池 / 手绘Q版池）
-// 遵循 AGENTS.md 统一场景契约，天然支持 F2 调参台实时拖动、缩放与重播生长！
+// 中央星光广场 · 射门扭蛋塔（gachaScene.js）
+// 核心元素：
+//   1. 奶油圆砖广场 + 五角星马赛克 + 向外渐隐踏砖（融入绿茵场地，无悬浮底盘）
+//   2. 射门扭蛋塔：底座正面嵌红白小球门 + 磨砂扭蛋舱 + 旋转摇柄 + 顶部 3D 狮子头皇冠顶饰
+//   3. 半圆环抱的 5 位小将透明立卡（吕孟洋/邝兆镭/李昊炎/孟新艺/金岷宇）
+//   4. 票根亭（领 NO.00xxxx 专属编号+抽卡券）与 2017 初心长凳
 // ============================================================================
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { downArrowTexture, blobShadowTexture, roughLine, crayonGrain, canvasTexture, FONT } from './textures.js';
+import { clayMat, roundedBoxGeo, makeSignTex, makeSignBoard, makeCrayonPadSprite } from './scenes/clayHelpers.js';
 import { sfx } from './audio.js';
+import { playerStore } from './services/playerStore.js';
+import { getStoryDialogueUI } from './ui/dialogueBox.js';
+
+const STANDEE_CHARACTERS = [
+  { id: 'lyumengyang', name: '吕孟洋', grade: '2009级', img: './assets/gacha/characters/char_lyumengyang.png', color: 0x3554A8 },
+  { id: 'kuangzhaolei', name: '邝兆镭', grade: '2009级', img: './assets/gacha/characters/char_kuangzhaolei.png', color: 0xE0675A },
+  { id: 'lihaoyan', name: '李昊炎', grade: '2012级', img: './assets/gacha/characters/char_lihaoyan.png', color: 0xE8A838 },
+  { id: 'mengxinyi', name: '孟新艺', grade: '2014级', img: './assets/gacha/characters/char_mengxinyi.png', color: 0xB84A3E },
+  { id: 'jinmingyu', name: '金岷宇', grade: '2014级', img: './assets/gacha/characters/char_jinmingyu.png', color: 0xF2C866 },
+];
 
 function easeOutBack(x) {
   const c1 = 1.78, c3 = c1 + 1;
   return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
 }
 
-function clayMat(hex, roughness = 0.84, metalness = 0.05) {
-  return new THREE.MeshStandardMaterial({ color: hex, roughness, metalness });
-}
-
-function makeCrayonPadTex() {
-  const c = document.createElement('canvas');
-  c.width = 640; c.height = 640;
-  const ctx = c.getContext('2d');
-  ctx.save();
-  ctx.translate(320, 320);
-
-  // 多层柔和蜡笔排线圆垫
-  for (let i = 0; i < 6; i++) {
-    ctx.beginPath();
-    ctx.arc(Math.cos(i * 1.3) * 5, Math.sin(i * 1.7) * 5, 256 - (i % 2) * 10, 0, Math.PI * 2);
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(244, 206, 146, 0.24)' : 'rgba(156, 208, 172, 0.22)';
-    ctx.fill();
-  }
-
-  // 粗糙彩铅虚线圈
-  for (let k = 0; k < 28; k++) {
-    const a0 = (k / 28) * Math.PI * 2;
-    const a1 = a0 + 0.13;
-    roughLine(
-      ctx,
-      [
-        [Math.cos(a0) * 242, Math.sin(a0) * 242],
-        [Math.cos(a1) * 242, Math.sin(a1) * 242],
-      ],
-      { color: '#C89246', width: 6, passes: 2, seed: 50 + k, alpha: 0.72 }
-    );
-  }
-
-  // 前缘手写小标题
-  ctx.font = `400 38px ${FONT}`;
-  ctx.fillStyle = '#4A3F36';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('球星抽卡孵化台', 0, 276);
-  ctx.restore();
-  crayonGrain(ctx, 640, 640, 0.22, 88);
-  return canvasTexture(c);
-}
-
-function makeCardBackTex(poolId) {
-  const c = document.createElement('canvas');
-  c.width = 256; c.height = 352;
-  const ctx = c.getContext('2d');
-  if (poolId === 'real') {
-    const grad = ctx.createLinearGradient(0, 0, 256, 352);
-    grad.addColorStop(0, '#9B6D2C');
-    grad.addColorStop(0.5, '#1D4D42');
-    grad.addColorStop(1, '#122633');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 256, 352);
-    ctx.strokeStyle = '#E6C274';
-    ctx.lineWidth = 14;
-    ctx.strokeRect(10, 10, 236, 332);
-    ctx.fillStyle = '#F6D782';
-    ctx.font = 'bold 20px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('CHINA FOOTBALL', 128, 164);
-    ctx.fillText('9TH GOLD', 128, 194);
-  } else {
-    ctx.fillStyle = '#B83D32';
-    ctx.fillRect(0, 0, 256, 352);
-    ctx.strokeStyle = 'rgba(72, 18, 14, 0.25)';
-    ctx.lineWidth = 4;
-    for (let x = 0; x < 256; x += 32) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 352); ctx.stroke(); }
-    for (let y = 0; y < 352; y += 32) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y); ctx.stroke(); }
-    ctx.fillStyle = '#252120';
-    for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(32 + i * 64, 0, 32, 0, Math.PI); ctx.fill(); }
-    ctx.fillStyle = '#FAF3E4';
-    ctx.strokeStyle = '#252120';
-    ctx.lineWidth = 8;
-    ctx.beginPath();
-    ctx.arc(128, 176, 54, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-  }
-  return canvasTexture(c);
-}
-
 export class GachaScene {
-  constructor(scene, world, cx = 6.4, cz = 7.4, { onInspectMachine = null, initialPool = 'real' } = {}) {
+  constructor(scene, world, cx = 0, cz = 0, { onInspectMachine = null, onShootDraw = null } = {}) {
     this.scene = scene;
     this.world = world;
     this.cx = cx;
     this.cz = cz;
     this.rotY = 0;
-    this.scale = 0.88;
+    this.scale = 1.0;
     this.buildSpeed = 1.0;
-    this.state = 'dormant'; // 'dormant' | 'building' | 'ready' | 'collapsing'
+    this.state = 'dormant';
     this.onInspectMachine = onInspectMachine;
-    this.activePool = initialPool;
-
-    this.pools = {
-      real: {
-        accentHex: 0xC89843,
-        ringHex: 0x45B59B,
-        edgeHex: 0xE8C882,
-        cards: [
-          './cards/real_lyu_gold.jpg',
-          './cards/real_bicycle_gold.jpg',
-          './cards/real_45_gold.jpg',
-          './cards/real_goal_gold.jpg',
-        ],
-      },
-      chibi: {
-        accentHex: 0xC94D40,
-        ringHex: 0xF3C252,
-        edgeHex: 0xFAF3E6,
-        cards: [
-          './cards/card_power_shot.jpg',
-          './cards/card_bicycle_kick.jpg',
-          './cards/card_45_blast.jpg',
-          './cards/card_goal_frame.jpg',
-        ],
-      },
-    };
+    this.onShootDraw = onShootDraw;
 
     this.root = new THREE.Group();
     this.root.position.set(cx, 0, cz);
-    this.house = new THREE.Group(); // 兼容 studioInspector 的 scale 控制口
+    this.house = new THREE.Group();
     this.house.scale.setScalar(this.scale);
-    this.machinePivot = this.house;
     this.root.add(this.house);
     this.scene.add(this.root);
 
     this.buildParts = [];
-    this.carouselSlots = [];
-    this.ledBeads = [];
+    this.capsules = [];
+    this.standees = [];
     this.clickables = [];
-    this.carouselGroup = null;
-    this.finialOrb = null;
-    this.haloRing = null;
+    this.towerFaceYaw = THREE.MathUtils.degToRad(-32); // 小球门正对主视角方向
+    this.crankGroup = null;
+    this.lionGroup = null;
+    this.lionFallback = null;
+    this.ticketBoardFace = null;
+
+    this.crankSpinTime = 0;
+    this.lionCheerTime = 0;
+    this.hoverBounce = 0;
+    this.buildTime = 0;
+    this.time = 0;
+
     this.portalArrow = null;
     this.portalHit = null;
+    this.bodyHit = null;
 
-    this.accentMat = clayMat(this.pools[initialPool].accentHex, 0.78, 0.10);
-    this.energyMat = new THREE.MeshStandardMaterial({
-      color: this.pools[initialPool].ringHex,
-      emissive: this.pools[initialPool].ringHex,
-      emissiveIntensity: 0.36,
-      roughness: 0.45,
-    });
-
-    this.spindleAngle = 0;
-    this.spindleVel = 0;
-    this.targetSpindleAngle = null;
-    this.poolSwapSpin = 0;
-    this.lastDetentIndex = 0;
-
-    this.buildTime = 0;
-    this.collapseTime = 0;
-    this.time = 0;
-    this.hoverBounce = 0;
-
-    this.collider = { x: cx, z: cz, r: 1.55 * this.scale, enabled: false };
-    if (world?.circles) world.circles.push(this.collider);
+    this.colliders = [
+      { x: cx, z: cz, r: 2.05 * this.scale, enabled: false, lx: 0, lz: 0 },
+      { x: cx - 5.1, z: cz + 3.8, r: 1.15 * this.scale, enabled: false, lx: -5.1, lz: 3.8 },
+    ];
+    this.colliders.forEach((c) => world?.circles?.push(c));
   }
 
   get standSpot() {
-    const local = new THREE.Vector3(-1.85, 0, 2.35).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.rotY);
+    const local = new THREE.Vector3(-2.6, 0, 4.2).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.rotY);
     return new THREE.Vector3(this.cx + local.x, 0, this.cz + local.z);
   }
 
   get focusTarget() {
-    return new THREE.Vector3(this.cx, 1.65 * this.scale, this.cz);
+    return new THREE.Vector3(this.cx, 1.9 * this.scale, this.cz);
+  }
+
+  getGoalTargetWorld() {
+    const g = new THREE.Vector3(
+      Math.sin(this.towerFaceYaw) * 2.15,
+      0,
+      Math.cos(this.towerFaceYaw) * 2.15
+    ).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.rotY);
+    return {
+      x: this.cx + g.x * this.scale,
+      z: this.cz + g.z * this.scale,
+      r: 1.35 * this.scale,
+    };
   }
 
   syncColliders(enabled) {
-    this.collider.x = this.cx;
-    this.collider.z = this.cz;
-    this.collider.r = 1.52 * this.scale;
-    this.collider.enabled = enabled;
+    this.colliders.forEach((c) => {
+      const wp = new THREE.Vector3(c.lx * this.scale, 0, c.lz * this.scale)
+        .applyAxisAngle(new THREE.Vector3(0, 1, 0), this.rotY);
+      c.x = this.cx + wp.x;
+      c.z = this.cz + wp.z;
+      c.r = (c.lx === 0 ? 2.05 : 1.15) * this.scale;
+      c.enabled = enabled;
+    });
   }
 
   regPart(obj, delay, duration, mode = 'pop') {
@@ -200,259 +117,333 @@ export class GachaScene {
   }
 
   async init() {
-    // 地面手绘蜡笔圆垫 + 底部柔和投影
-    const pad = new THREE.Mesh(
-      new THREE.PlaneGeometry(5.2, 5.2),
-      new THREE.MeshBasicMaterial({
-        map: makeCrayonPadTex(),
-        transparent: true,
-        depthWrite: false,
-        toneMapped: false,
-        polygonOffset: true,
-        polygonOffsetFactor: -2,
-        polygonOffsetUnits: -2,
-      })
-    );
-    pad.rotation.x = -Math.PI / 2;
-    pad.position.y = 0.004;
-    pad.renderOrder = 3;
-    this.root.add(pad);
+    // 1. 地面奶油砖广场底垫（贴地 y = 0.009，与绿茵条纹自然融合）
+    this.root.add(makeCrayonPadSprite(7.2, '#F4EBDD', 101, '星光广场 · 射门扭蛋塔'));
 
-    const baseShadow = new THREE.Mesh(
-      new THREE.PlaneGeometry(3.8, 3.8),
-      new THREE.MeshBasicMaterial({
-        map: blobShadowTexture(),
-        transparent: true,
-        depthWrite: false,
-        opacity: 0.45,
-        toneMapped: false,
-      })
+    const plazaGroup = new THREE.Group();
+    const plazaDisc = new THREE.Mesh(
+      new THREE.CylinderGeometry(6.4, 6.5, 0.06, 48),
+      clayMat(0xF6EEDF, 0.90)
     );
-    baseShadow.rotation.x = -Math.PI / 2;
-    baseShadow.position.y = 0.006;
-    baseShadow.renderOrder = 4;
-    this.house.add(baseShadow);
+    plazaDisc.position.y = 0.03;
+    plazaGroup.add(plazaDisc);
 
-    // 未唤醒时的手绘浮动箭头 ⇩ + 隐形点击热区
-    const arrowMat = new THREE.SpriteMaterial({
+    [[5.2, 5.45], [3.6, 3.82]].forEach(([a, b]) => {
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(a, b, 48),
+        new THREE.MeshBasicMaterial({ color: 0xE7D6B8, side: THREE.DoubleSide })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.065;
+      plazaGroup.add(ring);
+    });
+
+    // 中心金色五角星马赛克
+    const starShape = new THREE.Shape();
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + (i * Math.PI) / 5;
+      const rr = i % 2 ? 0.92 : 2.15;
+      const x = Math.cos(a) * rr, y = Math.sin(a) * rr;
+      i === 0 ? starShape.moveTo(x, y) : starShape.lineTo(x, y);
+    }
+    starShape.closePath();
+    const starMesh = new THREE.Mesh(
+      new THREE.ShapeGeometry(starShape),
+      new THREE.MeshBasicMaterial({ color: 0xF5D47A, side: THREE.DoubleSide })
+    );
+    starMesh.rotation.x = -Math.PI / 2;
+    starMesh.position.y = 0.068;
+    plazaGroup.add(starMesh);
+    this.house.add(this.regPart(plazaGroup, 0.0, 0.36, 'pop'));
+
+    // 未唤醒浮动箭头
+    this.portalArrow = new THREE.Sprite(new THREE.SpriteMaterial({
       map: downArrowTexture(),
       transparent: true,
       depthWrite: false,
       toneMapped: false,
-    });
-    this.portalArrow = new THREE.Sprite(arrowMat);
-    this.portalArrow.scale.set(0.76, 0.84, 1);
-    this.portalArrow.position.set(0, 1.15, 0);
+    }));
+    this.portalArrow.scale.set(0.78, 0.86, 1);
+    this.portalArrow.position.set(0, 1.25, 0);
     this.portalArrow.renderOrder = 24;
     this.root.add(this.portalArrow);
 
     this.portalHit = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.85, 1.85, 2.2, 16),
+      new THREE.CylinderGeometry(2.6, 2.6, 2.4, 16),
       new THREE.MeshBasicMaterial({ visible: false })
     );
-    this.portalHit.position.set(0, 1.0, 0);
+    this.portalHit.position.y = 1.1;
     this.root.add(this.portalHit);
 
-    // 1. 圆形多层孵化器底座 + 4只圆润胶囊支脚
-    const baseGroup = new THREE.Group();
-    const lowerDisc = new THREE.Mesh(new THREE.CylinderGeometry(1.56, 1.74, 0.34, 44), clayMat(0xFAF3E6, 0.86));
-    lowerDisc.position.y = 0.22;
-    baseGroup.add(lowerDisc);
-    const lowerRim = new THREE.Mesh(new THREE.TorusGeometry(1.58, 0.10, 14, 44), clayMat(0xE8C084, 0.84));
-    lowerRim.rotation.x = Math.PI / 2;
-    lowerRim.position.y = 0.37;
-    baseGroup.add(lowerRim);
+    // 2. 射门扭蛋塔（正对 -32° 镜头朝向）
+    const tower = new THREE.Group();
+    tower.rotation.y = this.towerFaceYaw;
 
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-      const foot = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 14), clayMat(0x52463F, 0.88));
-      foot.scale.set(1.15, 0.72, 0.95);
-      foot.position.set(Math.cos(a) * 1.54, 0.18, Math.sin(a) * 1.54);
-      baseGroup.add(foot);
-    }
-    // 前侧圆润大出卡口与Q弹红金抽卡按钮装饰
-    const slotMouth = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.24, 0.26), clayMat(0x3B332E, 0.88));
-    slotMouth.position.set(0, 0.26, 1.58);
-    baseGroup.add(slotMouth);
-    const frontBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.25, 0.14, 24), clayMat(0xE0634E, 0.78));
-    frontBtn.rotation.x = Math.PI * 0.38;
-    frontBtn.position.set(0, 0.68, 1.38);
-    baseGroup.add(frontBtn);
+    const baseDrum = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.92, 1.65, 36), clayMat(0xE0675A, 0.84));
+    baseDrum.position.y = 0.86;
+    tower.add(baseDrum);
 
-    this.house.add(this.regPart(baseGroup, 0.04, 0.42, 'pop'));
+    const rimBottom = new THREE.Mesh(new THREE.TorusGeometry(1.86, 0.11, 12, 40), clayMat(0xFAF3E6, 0.84));
+    rimBottom.rotation.x = Math.PI / 2;
+    rimBottom.position.y = 0.16;
+    const rimTop = new THREE.Mesh(new THREE.TorusGeometry(1.74, 0.13, 12, 40), clayMat(0xFAF3E6, 0.84));
+    rimTop.rotation.x = Math.PI / 2;
+    rimTop.position.y = 1.68;
+    tower.add(rimBottom, rimTop);
 
-    // 2. 圆形中鼓 + 发光能量环 + 灯珠
-    const drumGroup = new THREE.Group();
-    const midDrum = new THREE.Mesh(new THREE.CylinderGeometry(1.24, 1.42, 0.62, 44), this.accentMat);
-    midDrum.position.y = 0.66;
-    drumGroup.add(midDrum);
+    // 正面嵌入式红白小球门（踢球进门即可触发扭蛋出卡！）
+    const goalBack = new THREE.Mesh(roundedBoxGeo(1.42, 0.96, 0.36, 0.08), clayMat(0x2E3B5A, 0.86));
+    goalBack.position.set(0, 0.56, 1.68);
+    tower.add(goalBack);
 
-    const energyBand = new THREE.Mesh(new THREE.TorusGeometry(1.30, 0.075, 14, 44), this.energyMat);
-    energyBand.rotation.x = Math.PI / 2;
-    energyBand.position.y = 0.66;
-    drumGroup.add(energyBand);
-
-    const upperDeck = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 1.26, 0.22, 44), clayMat(0xFAF3E6, 0.84));
-    upperDeck.position.y = 1.04;
-    drumGroup.add(upperDeck);
-
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      const bead = new THREE.Mesh(
-        new THREE.SphereGeometry(0.068, 12, 10),
-        new THREE.MeshStandardMaterial({ color: 0xFFF2B2, emissive: 0xF4C04E, emissiveIntensity: 0.55, roughness: 0.5 })
-      );
-      bead.position.set(Math.cos(a) * 1.38, 0.48, Math.sin(a) * 1.38);
-      drumGroup.add(bead);
-      this.ledBeads.push(bead);
-    }
-    this.house.add(this.regPart(drumGroup, 0.18, 0.44, 'rise'));
-
-    // 3. 孵化玻璃穹顶 + 中心立体主轴 + 顶冠星石
-    const coreGroup = new THREE.Group();
-    const dome = new THREE.Mesh(
-      new THREE.SphereGeometry(0.96, 28, 20, 0, Math.PI * 2, 0, Math.PI * 0.55),
-      new THREE.MeshStandardMaterial({ color: 0xFFFDF9, roughness: 0.28, transparent: true, opacity: 0.32 })
-    );
-    dome.position.y = 1.12;
-    coreGroup.add(dome);
-
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.17, 2.34, 22), clayMat(0xFAF3E6, 0.80));
-    shaft.position.y = 2.26;
-    coreGroup.add(shaft);
-
-    // 中心卡包微缩陈列（让孵化舱内也能看到待抽取的盲盒卡包！）
-    const miniPack = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.64, 0.10), this.accentMat);
-    miniPack.position.set(0, 1.48, 0.32);
-    miniPack.rotation.z = -0.10;
-    coreGroup.add(miniPack);
-
-    this.finialOrb = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 1), clayMat(0xF5C856, 0.65, 0.12));
-    this.finialOrb.position.y = 3.62;
-    coreGroup.add(this.finialOrb);
-
-    this.haloRing = new THREE.Mesh(new THREE.TorusGeometry(1.22, 0.034, 12, 48), this.energyMat);
-    this.haloRing.rotation.x = Math.PI / 2 + 0.16;
-    this.haloRing.position.y = 1.76;
-    coreGroup.add(this.haloRing);
-    this.house.add(this.regPart(coreGroup, 0.34, 0.44, 'pop'));
-
-    // 4. 立体主轴 360° 旋转 4 卡牌展示台
-    this.carouselGroup = new THREE.Group();
-    this.carouselGroup.position.set(0, 2.54, 0);
-    const track = new THREE.Mesh(new THREE.TorusGeometry(1.20, 0.028, 10, 44), clayMat(0xE8C084, 0.78, 0.10));
-    track.rotation.x = Math.PI / 2;
-    track.position.y = -0.44;
-    this.carouselGroup.add(track);
-
-    // 横向连接小悬臂，更有立体机械手账玩具感
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * Math.PI * 2;
-      const spoke = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 1.18, 10), clayMat(0xE8C084, 0.8));
-      spoke.rotation.z = Math.PI / 2;
-      spoke.rotation.y = -a + Math.PI / 2;
-      spoke.position.set(Math.sin(a) * 0.58, -0.05, Math.cos(a) * 0.58);
-      this.carouselGroup.add(spoke);
-    }
-
-    this.loader = new THREE.TextureLoader();
-    this.texCache = new Map();
-    const loadCardTex = (url) => {
-      if (!this.texCache.has(url)) {
-        const t = this.loader.load(url);
-        t.colorSpace = THREE.SRGBColorSpace;
-        t.anisotropy = 8;
-        this.texCache.set(url, t);
-      }
-      return this.texCache.get(url);
-    };
-    this.loadCardTex = loadCardTex;
-
-    // 预热两套卡池共 8 张贴图
-    Object.values(this.pools).forEach(p => p.cards.forEach(loadCardTex));
-
-    this.backTexReal = makeCardBackTex('real');
-    this.backTexChibi = makeCardBackTex('chibi');
-    const pool = this.pools[this.activePool];
-
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * Math.PI * 2;
-      const pivot = new THREE.Group();
-      pivot.position.set(Math.sin(a) * 1.24, 0, Math.cos(a) * 1.24);
-      pivot.rotation.y = a;
-
-      const edgeMat = clayMat(pool.edgeHex, 0.76, 0.12);
-      const frontMat = new THREE.MeshBasicMaterial({ map: loadCardTex(pool.cards[i]), toneMapped: false });
-      const backMat = new THREE.MeshBasicMaterial({
-        map: this.activePool === 'real' ? this.backTexReal : this.backTexChibi,
-        toneMapped: false,
-      });
-      const cardMesh = new THREE.Mesh(
-        new THREE.BoxGeometry(0.90, 1.24, 0.036),
-        [edgeMat, edgeMat, edgeMat, edgeMat, frontMat, backMat]
-      );
-      cardMesh.userData.cardSlotIndex = i;
-      pivot.add(cardMesh);
-      this.carouselGroup.add(pivot);
-      this.carouselSlots.push({ pivot, cardMesh, frontMat, backMat, edgeMat });
-    }
-    this.house.add(this.regPart(this.carouselGroup, 0.50, 0.52, 'pop'));
-
-    // 整台抽卡机的隐形大交互包围体，方便远近一键点中
-    this.bodyHit = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.72, 1.78, 3.85, 20),
-      new THREE.MeshBasicMaterial({ visible: false })
-    );
-    this.bodyHit.position.set(0, 1.95, 0);
-    this.house.add(this.bodyHit);
-    this.clickables = [this.bodyHit, ...this.carouselSlots.map(s => s.cardMesh)];
-  }
-
-  setPool(poolId, withAnim = true) {
-    if (!this.pools[poolId]) return;
-    this.activePool = poolId;
-    const pool = this.pools[poolId];
-    this.accentMat.color.setHex(pool.accentHex);
-    this.energyMat.color.setHex(pool.ringHex);
-    this.energyMat.emissive.setHex(pool.ringHex);
-
-    this.carouselSlots.forEach((slot, i) => {
-      slot.frontMat.map = this.loadCardTex(pool.cards[i]);
-      slot.frontMat.needsUpdate = true;
-      slot.backMat.map = poolId === 'real' ? this.backTexReal : this.backTexChibi;
-      slot.backMat.needsUpdate = true;
-      slot.edgeMat.color.setHex(pool.edgeHex);
+    [-0.70, 0.70].forEach((gx) => {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 1.08, 10), clayMat(0xFFFFFF, 0.8));
+      post.position.set(gx, 0.58, 1.88);
+      tower.add(post);
+    });
+    const crossbar = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 1.48, 10), clayMat(0xFFFFFF, 0.8));
+    crossbar.rotation.z = Math.PI / 2;
+    crossbar.position.set(0, 1.12, 1.88);
+    tower.add(crossbar);
+    [-0.45, 0, 0.45].forEach((sx) => {
+      const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, 0.20, 10), clayMat(0xE0675A, 0.82));
+      stripe.rotation.z = Math.PI / 2;
+      stripe.position.set(sx, 1.12, 1.88);
+      tower.add(stripe);
     });
 
-    if (withAnim) {
-      this.poolSwapSpin = Math.PI * 2;
-      this.hoverBounce = 0.95;
-      sfx.poolSwap?.();
+    // 出卡吐舌口
+    const chute = new THREE.Mesh(roundedBoxGeo(0.75, 0.14, 0.62, 0.05), clayMat(0xF2B6C6, 0.84));
+    chute.position.set(-1.42, 0.36, 1.50);
+    chute.rotation.y = -0.58;
+    tower.add(chute);
+
+    // 右侧金色摇柄
+    this.crankGroup = new THREE.Group();
+    this.crankGroup.position.set(1.86, 0.95, 0);
+    const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.38, 12), clayMat(0xF2C866, 0.76));
+    axle.rotation.z = Math.PI / 2;
+    axle.position.x = 0.15;
+    const arm = new THREE.Mesh(roundedBoxGeo(0.14, 0.74, 0.14, 0.05), clayMat(0xF2C866, 0.76));
+    arm.position.set(0.32, 0.30, 0);
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), clayMat(0xE0675A, 0.80));
+    knob.position.set(0.32, 0.68, 0);
+    this.crankGroup.add(axle, arm, knob);
+    tower.add(this.crankGroup);
+
+    // 磨砂半透明扭蛋舱 + 16 颗翻滚双色胶囊
+    const dome = new THREE.Mesh(
+      new THREE.SphereGeometry(1.62, 28, 22),
+      new THREE.MeshStandardMaterial({
+        color: 0xFFF7EA,
+        roughness: 0.92,
+        metalness: 0.0,
+        transparent: true,
+        opacity: 0.44,
+        depthWrite: false,
+      })
+    );
+    dome.position.y = 3.16;
+    tower.add(dome);
+
+    const capCols = [0xE0675A, 0x3554A8, 0xF2C866, 0x7FB7A8, 0xF2B6C6, 0x9DC3E0];
+    const capTopGeo = new THREE.SphereGeometry(0.30, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+    const capBotGeo = new THREE.SphereGeometry(0.30, 14, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2);
+    const whiteMat = clayMat(0xFAF3E6, 0.82);
+
+    for (let i = 0; i < 16; i++) {
+      const cg = new THREE.Group();
+      const ang = (i / 16) * Math.PI * 2 * 1.7;
+      const rad = 0.35 + (i % 3) * 0.32;
+      cg.position.set(Math.cos(ang) * rad, 2.25 + (i % 4) * 0.46, Math.sin(ang) * rad);
+      const top = new THREE.Mesh(capTopGeo, clayMat(capCols[i % capCols.length], 0.80));
+      const bot = new THREE.Mesh(capBotGeo, whiteMat);
+      cg.add(top, bot);
+      cg.userData.base = cg.position.clone();
+      cg.userData.phase = i * 0.9;
+      tower.add(cg);
+      this.capsules.push(cg);
+    }
+
+    // 塔顶红金皇冠底座 + 3D 狮子模型（异步加载 brava-lion.glb 替换熊头！）
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.96, 0.38, 24), clayMat(0xE0675A, 0.82));
+    crown.position.y = 4.78;
+    const crownGold = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.08, 10, 28), clayMat(0xF2C866, 0.72));
+    crownGold.rotation.x = Math.PI / 2;
+    crownGold.position.y = 4.96;
+    tower.add(crown, crownGold);
+
+    this.lionGroup = new THREE.Group();
+    this.lionGroup.position.set(0, 4.96, 0);
+    tower.add(this.lionGroup);
+
+    // 加载前占位小狮子（待 brava-lion.glb 加载完成自动切换）
+    this.lionFallback = new THREE.Group();
+    const lHead = new THREE.Mesh(new THREE.SphereGeometry(0.46, 16, 14), clayMat(0xF2C56B, 0.84));
+    lHead.position.y = 0.56;
+    const lMane = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.14, 10, 18), clayMat(0xC9704C, 0.86));
+    lMane.position.y = 0.56;
+    this.lionFallback.add(lMane, lHead);
+    this.lionGroup.add(this.lionFallback);
+
+    this.loadLionTopper();
+
+    this.house.add(this.regPart(tower, 0.08, 0.52, 'rise'));
+
+    // 3. 半圆环抱的 5 位小将独立透明立卡（吕孟洋/邝兆镭/李昊炎/孟新艺/金岷宇）
+    const texLoader = new THREE.TextureLoader();
+    const backAngle = Math.atan2(-0.85, 0.53);
+    STANDEE_CHARACTERS.forEach((ch, i) => {
+      const a = backAngle + THREE.MathUtils.degToRad(-66 + i * 33);
+      const sx = Math.cos(a) * 4.75;
+      const sz = Math.sin(a) * 4.75;
+      const standGrp = new THREE.Group();
+      standGrp.position.set(sx, 0, sz);
+      standGrp.rotation.y = this.towerFaceYaw + (a - backAngle) * 0.35;
+
+      const base = new THREE.Mesh(roundedBoxGeo(1.05, 0.18, 0.52, 0.06), clayMat(0xFAF3E6, 0.85));
+      base.position.y = 0.09;
+      const badge = new THREE.Mesh(roundedBoxGeo(0.95, 0.14, 0.08, 0.03), clayMat(ch.color, 0.82));
+      badge.position.set(0, 0.14, 0.25);
+      standGrp.add(base, badge);
+
+      const t = texLoader.load(ch.img);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = 8;
+      const cardMat = new THREE.MeshBasicMaterial({
+        map: t,
+        transparent: true,
+        alphaTest: 0.15,
+        side: THREE.DoubleSide,
+        toneMapped: false,
+      });
+      const cardMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.52, 1.72), cardMat);
+      cardMesh.position.set(0, 1.06, 0);
+      cardMesh.rotation.x = -0.14;
+      cardMesh.userData.standeeChar = ch;
+      standGrp.add(cardMesh);
+
+      const sh = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.35, 0.72),
+        new THREE.MeshBasicMaterial({ map: blobShadowTexture(), transparent: true, depthWrite: false, opacity: 0.42 })
+      );
+      sh.rotation.x = -Math.PI / 2;
+      sh.position.y = 0.012;
+      standGrp.add(sh);
+
+      standGrp.userData.phase = i * 1.2;
+      this.standees.push(standGrp);
+      this.clickables.push(cardMesh);
+      this.house.add(this.regPart(standGrp, 0.26 + i * 0.07, 0.42, 'pop'));
+    });
+
+    // 4. 西南角票根亭（领取 NO.00xxxx 专属编号 + 抽卡券）
+    const booth = new THREE.Group();
+    booth.position.set(-5.1, 0, 3.8);
+    booth.rotation.y = 0.45;
+    const bBody = new THREE.Mesh(roundedBoxGeo(1.75, 1.45, 1.25, 0.14), clayMat(0xFAF3E6, 0.86));
+    bBody.position.y = 0.72;
+    const bRoof = new THREE.Mesh(roundedBoxGeo(2.05, 0.20, 1.50, 0.06), clayMat(0xE0675A, 0.84));
+    bRoof.position.y = 1.50;
+    const serialTxt = this.playerStore?.profile?.serialNo || '点此领编号';
+    const bTex = makeSignTex([serialTxt, '九周年纪念票根亭'], {
+      w: 400, h: 170, bg: '#FFF8EA', fg: '#C94D40', border: '#E0675A', fs: 42, fs2: 24, radius: 14,
+    });
+    const bSign = new THREE.Mesh(new THREE.PlaneGeometry(1.42, 0.60), new THREE.MeshBasicMaterial({ map: bTex, toneMapped: false }));
+    bSign.position.set(0, 0.88, 0.65);
+    bSign.userData.plazaAction = 'ticket_booth';
+    this.ticketBoardFace = bSign;
+    booth.add(bBody, bRoof, bSign);
+    this.clickables.push(bSign);
+    this.house.add(this.regPart(booth, 0.42, 0.44, 'pop'));
+
+    // 5. 北侧 2017 初心长凳
+    const bench = new THREE.Group();
+    bench.position.set(0, 0, -5.8);
+    const seat = new THREE.Mesh(roundedBoxGeo(1.85, 0.12, 0.54, 0.05), clayMat(0xC99A6B, 0.86));
+    seat.position.y = 0.44;
+    const back = new THREE.Mesh(roundedBoxGeo(1.85, 0.42, 0.10, 0.04), clayMat(0xC99A6B, 0.86));
+    back.position.set(0, 0.68, -0.22);
+    [-0.72, 0.72].forEach((lx) => {
+      const leg = new THREE.Mesh(roundedBoxGeo(0.12, 0.42, 0.46, 0.04), clayMat(0x8A6A52, 0.88));
+      leg.position.set(lx, 0.21, 0);
+      bench.add(leg);
+    });
+    const benchBoard = makeSignBoard(['2017.08', '上海集结 · 初心长凳'], {
+      w: 1.35, h: 0.56, postH: 0.44, fs: 30, fs2: 20,
+    });
+    benchBoard.position.set(1.45, 0, 0.2);
+    benchBoard.rotation.y = -0.22;
+    const benchHit = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.4, 1.2), new THREE.MeshBasicMaterial({ visible: false }));
+    benchHit.position.y = 0.7;
+    benchHit.userData.plazaAction = 'origin_bench';
+    bench.add(seat, back, benchBoard, benchHit);
+    this.clickables.push(benchHit);
+    this.house.add(this.regPart(bench, 0.48, 0.42, 'pop'));
+
+    // 整座扭蛋塔隐形大点击热区
+    this.bodyHit = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.05, 2.05, 5.4, 18),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    this.bodyHit.position.set(0, 2.7, 0);
+    this.bodyHit.userData.plazaAction = 'open_gacha';
+    this.house.add(this.bodyHit);
+    this.clickables.unshift(this.bodyHit);
+  }
+
+  async loadLionTopper() {
+    try {
+      const gltf = await new GLTFLoader().loadAsync('./models/brava-lion.glb');
+      const model = gltf.scene;
+      model.traverse((obj) => {
+        if (obj.isMesh) {
+          const old = obj.material;
+          if (old?.map) {
+            old.map.colorSpace = THREE.SRGBColorSpace;
+            old.map.anisotropy = 8;
+          }
+          obj.material = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            map: old?.map || null,
+            roughness: 0.84,
+            metalness: 0.0,
+            emissive: new THREE.Color(0xfffcf6),
+            emissiveMap: old?.map || null,
+            emissiveIntensity: 0.34,
+          });
+          obj.frustumCulled = false;
+        }
+      });
+
+      const box = new THREE.Box3().setFromObject(model);
+      const size = box.getSize(new THREE.Vector3());
+      const center = box.getCenter(new THREE.Vector3());
+      const maxDim = Math.max(size.x, size.y, size.z) || 1;
+      const targetH = 1.68;
+      const sc = targetH / maxDim;
+      model.scale.setScalar(sc);
+      model.position.set(-center.x * sc, -box.min.y * sc - 0.04, -center.z * sc);
+
+      if (this.lionFallback) {
+        this.lionFallback.visible = false;
+      }
+      this.lionGroup.add(model);
+    } catch (_) {
+      // 保留占位小狮子模型
     }
   }
 
-  spinBy(deltaRad) {
-    this.targetSpindleAngle = null;
-    this.spindleAngle += deltaRad;
-    this.spindleVel = deltaRad;
-  }
-
-  stepCarousel(dir = 1) {
-    const step = Math.PI / 2;
-    const base = this.targetSpindleAngle !== null
-      ? this.targetSpindleAngle
-      : Math.round(this.spindleAngle / step) * step;
-    this.targetSpindleAngle = base + dir * step;
-    this.spindleVel = 0;
-    this.hoverBounce = 0.55;
-    sfx.tick?.();
-  }
-
-  getFrontCardIndex() {
-    // 相机在偏前负角方向观察，换算当前最朝前的卡槽索引 (0..3)
-    const step = Math.PI / 2;
-    const norm = (((-Math.round(this.spindleAngle / step)) % 4) + 4) % 4;
-    return norm;
+  triggerShootSpin() {
+    this.crankSpinTime = 1.1;
+    this.lionCheerTime = 1.4;
+    this.hoverBounce = 0.9;
+    sfx.cheer?.();
+    if (this.onShootDraw) {
+      setTimeout(() => this.onShootDraw(), 420);
+    } else if (this.onInspectMachine) {
+      setTimeout(() => this.onInspectMachine(), 420);
+    }
   }
 
   triggerBuild() {
@@ -461,7 +452,7 @@ export class GachaScene {
     this.buildTime = 0;
     this.syncColliders(true);
     if (this.portalArrow) this.portalArrow.visible = false;
-    this.buildParts.forEach(p => {
+    this.buildParts.forEach((p) => {
       p.obj.visible = true;
       p.obj.scale.set(0.001, 0.001, 0.001);
       p.played = false;
@@ -469,13 +460,7 @@ export class GachaScene {
     sfx.rise?.();
   }
 
-  triggerCollapse() {
-    if (this.state !== 'ready' && this.state !== 'building') return;
-    this.state = 'collapsing';
-    this.collapseTime = 0;
-    this.syncColliders(false);
-    sfx.collapse?.();
-  }
+  triggerCollapse() {}
 
   replayBuild(speed = this.buildSpeed) {
     this.buildSpeed = speed;
@@ -487,7 +472,7 @@ export class GachaScene {
     this.state = 'ready';
     this.syncColliders(true);
     if (this.portalArrow) this.portalArrow.visible = false;
-    this.buildParts.forEach(p => {
+    this.buildParts.forEach((p) => {
       p.obj.visible = true;
       p.obj.scale.copy(p.restScale);
       p.obj.position.copy(p.restPos);
@@ -495,29 +480,75 @@ export class GachaScene {
     });
   }
 
-  handleClick() {
-    if (this.state === 'dormant' || this.state === 'collapsing') {
+  handleClick(hitObj) {
+    if (this.state === 'dormant') {
       this.triggerBuild();
       return true;
     }
+
+    const standeeChar = hitObj?.userData?.standeeChar;
+    if (standeeChar) {
+      sfx.pop?.(2);
+      getStoryDialogueUI().showDialogue({
+        speaker: `小将立卡 · ${standeeChar.name}`,
+        speakerColor: '#3554A8',
+        html: `<b>${standeeChar.name}（${standeeChar.grade}）</b>已收录至中央星光广场混池扭蛋机！点击扭蛋机或对着底座小球门踢出一脚，即可体验 <b>盲盒拆包 + 伪3D 视差卡片</b>！`,
+        hint: '点击继续漫步 ▼',
+      });
+      return true;
+    }
+
+    const act = hitObj?.userData?.plazaAction;
+    if (act === 'ticket_booth') {
+      sfx.treasure?.();
+      playerStore.ensureSerialNumber().then(async (serial) => {
+        const bonus = await playerStore.grantMilestoneTicket('ticket_booth_claim', 1);
+        if (this.ticketBoardFace) {
+          this.ticketBoardFace.material.map = makeSignTex([serial, '九周年纪念票根已领 ✓'], {
+            w: 400, h: 170, bg: '#FFF8EA', fg: '#C94D40', border: '#E0675A', fs: 42, fs2: 22, radius: 14,
+          });
+          this.ticketBoardFace.material.needsUpdate = true;
+        }
+        getStoryDialogueUI().showDialogue({
+          speaker: '星光广场 · 票根亭',
+          speakerColor: '#C94D40',
+          html: `恭喜领取你的全球唯一九周年纪念编号 <b>${serial}</b>！${bonus ? '<br/>同时获赠 <b>+1 张抽卡券</b>，快去对着扭蛋塔小球门射门抽卡吧！' : '<br/>专属身份卡已妥善保存在右下角小背包中。'}`,
+          hint: '点击继续漫步 ▼',
+        });
+      });
+      return true;
+    }
+
+    if (act === 'origin_bench') {
+      sfx.pop?.(1);
+      getStoryDialogueUI().showDialogue({
+        speaker: '2017.08 · 初心长凳',
+        speakerColor: '#8A6A52',
+        html: '一切从这里开始：2017 年 8 月首批 2009 级小将集结上海，同年 9 月武磊个人出资 5 万元接力支持，开启九年走南闯北的梦想征程。',
+        hint: '点击继续漫步 ▼',
+      });
+      return true;
+    }
+
+    // 默认点击扭蛋塔：进入特写或直接打开混池抽卡
     this.hoverBounce = 1.0;
+    this.crankSpinTime = 0.8;
     sfx.boing?.(2);
-    if (this.onInspectMachine) this.onInspectMachine(this.activePool);
+    if (this.onInspectMachine) this.onInspectMachine();
     return true;
   }
 
-  // 特写检视模式相机参数计算
   getCloseupCamera({ zoomMul = 1.0, pitchOffsetDeg = 0 } = {}) {
     return {
-      target: new THREE.Vector3(this.cx, 1.92 * this.scale, this.cz),
-      pitchDeg: THREE.MathUtils.clamp(25 + pitchOffsetDeg, 15, 42),
-      yawDeg: -18,
-      zoom: THREE.MathUtils.clamp(1.64 * zoomMul, 1.25, 2.30),
+      target: new THREE.Vector3(this.cx, 2.35 * this.scale, this.cz),
+      pitchDeg: THREE.MathUtils.clamp(24 + pitchOffsetDeg, 14, 42),
+      yawDeg: -32,
+      zoom: THREE.MathUtils.clamp(1.38 * zoomMul, 1.05, 2.0),
       damp: 6.5,
     };
   }
 
-  update(dt) {
+  update(dt, activeChar) {
     this.time += dt;
     this.root.position.set(this.cx, 0, this.cz);
     this.root.rotation.y = this.rotY;
@@ -525,7 +556,7 @@ export class GachaScene {
 
     if (this.portalArrow && this.state === 'dormant') {
       this.portalArrow.visible = true;
-      this.portalArrow.position.y = 1.12 + Math.sin(this.time * 3.2) * 0.14;
+      this.portalArrow.position.y = 1.25 + Math.sin(this.time * 3.2) * 0.14;
     }
 
     if (this.state === 'building') {
@@ -546,7 +577,7 @@ export class GachaScene {
           const e = easeOutBack(local);
           if (p.mode === 'rise') {
             p.obj.scale.set(p.restScale.x, Math.max(0.01, p.restScale.y * e), p.restScale.z);
-            p.obj.position.y = p.restPos.y - (1 - Math.min(1, local)) * 0.45;
+            p.obj.position.y = p.restPos.y - (1 - Math.min(1, local)) * 0.42;
           } else {
             const s = Math.max(0.01, e);
             p.obj.scale.set(p.restScale.x * s, p.restScale.y * s, p.restScale.z * s);
@@ -557,62 +588,60 @@ export class GachaScene {
         }
       });
       if (allDone) this.state = 'ready';
-    } else if (this.state === 'collapsing') {
-      this.collapseTime += dt * 1.9;
-      const p = Math.min(1, this.collapseTime / 0.48);
-      const s = Math.max(0.001, 1 - p * p);
-      this.buildParts.forEach(part => {
-        part.obj.scale.set(part.restScale.x * s, part.restScale.y * s, part.restScale.z * s);
-      });
-      if (p >= 1) {
-        this.state = 'dormant';
-        this.buildParts.forEach(part => { part.obj.visible = false; });
-        if (this.portalArrow) this.portalArrow.visible = true;
-      }
     }
 
     if (this.hoverBounce > 0) {
       this.hoverBounce = Math.max(0, this.hoverBounce - dt * 3.2);
-      const sq = Math.sin((1 - this.hoverBounce) * Math.PI * 2.5) * this.hoverBounce * 0.075;
+      const sq = Math.sin((1 - this.hoverBounce) * Math.PI * 2.5) * this.hoverBounce * 0.065;
       this.house.scale.set(this.scale * (1 + sq), this.scale * (1 - sq), this.scale * (1 + sq));
     } else {
       this.house.scale.setScalar(this.scale);
     }
 
-    // 主轴旋转物理（步进定位 / 换池旋转 / 手滑惯性 / 慢速呼吸自转）
-    if (this.poolSwapSpin > 0.01) {
-      const delta = this.poolSwapSpin * Math.min(1, dt * 8.5);
-      this.spindleAngle += delta;
-      this.poolSwapSpin -= delta;
-    } else if (this.targetSpindleAngle !== null) {
-      this.spindleAngle = THREE.MathUtils.damp(this.spindleAngle, this.targetSpindleAngle, 9.5, dt);
-      if (Math.abs(this.spindleAngle - this.targetSpindleAngle) < 0.006) {
-        this.spindleAngle = this.targetSpindleAngle;
-        this.targetSpindleAngle = null;
+    // 摇柄转动与胶囊舱内轻微翻滚
+    if (this.crankGroup) {
+      if (this.crankSpinTime > 0) {
+        this.crankSpinTime = Math.max(0, this.crankSpinTime - dt);
+        this.crankGroup.rotation.x += dt * 11.5;
+      } else {
+        this.crankGroup.rotation.x += dt * 0.35;
       }
-    } else if (Math.abs(this.spindleVel) > 0.0015) {
-      this.spindleAngle += this.spindleVel;
-      this.spindleVel *= Math.pow(0.90, dt * 60);
-      const detent = Math.round(this.spindleAngle / (Math.PI / 2));
-      if (detent !== this.lastDetentIndex) {
-        this.lastDetentIndex = detent;
-        sfx.tick?.();
-      }
-    } else {
-      this.spindleAngle += dt * 0.22;
     }
 
-    if (this.carouselGroup) this.carouselGroup.rotation.y = this.spindleAngle;
-    if (this.finialOrb) this.finialOrb.rotation.y = this.time * 1.4;
-    if (this.haloRing) this.haloRing.rotation.z = this.time * 0.65;
-
-    this.ledBeads.forEach((b, i) => {
-      b.material.emissiveIntensity = 0.35 + 0.45 * Math.max(0, Math.sin(this.time * 4.2 - i * 0.75));
+    const shake = this.crankSpinTime > 0 ? 0.14 : 0.035;
+    this.capsules.forEach((cg) => {
+      const b = cg.userData.base;
+      const ph = cg.userData.phase;
+      cg.position.set(
+        b.x + Math.sin(this.time * 2.4 + ph) * shake,
+        b.y + Math.cos(this.time * 2.9 + ph) * shake,
+        b.z + Math.sin(this.time * 2.1 + ph * 1.3) * shake
+      );
+      cg.rotation.x += dt * (this.crankSpinTime > 0 ? 4.5 : 0.45);
+      cg.rotation.y += dt * (this.crankSpinTime > 0 ? 3.8 : 0.35);
     });
 
-    this.carouselSlots.forEach((slot, i) => {
-      slot.pivot.position.y = Math.abs(Math.sin(this.time * 2.1 + i * 1.4)) * 0.10;
+    // 塔顶 3D 狮子微微转头看向玩家，射门时上下欢呼点头！
+    if (this.lionGroup) {
+      if (activeChar) {
+        const dx = activeChar.position.x - this.cx;
+        const dz = activeChar.position.z - this.cz;
+        const targetAng = Math.atan2(dx, dz) - this.towerFaceYaw;
+        this.lionGroup.rotation.y = Math.sin(targetAng) * 0.42;
+      }
+      if (this.lionCheerTime > 0) {
+        this.lionCheerTime = Math.max(0, this.lionCheerTime - dt);
+        this.lionGroup.position.y = 4.96 + Math.abs(Math.sin(this.time * 12)) * 0.24;
+      } else {
+        this.lionGroup.position.y = 4.96 + Math.sin(this.time * 2.2) * 0.035;
+      }
+    }
+
+    // 立卡微摇呼吸
+    this.standees.forEach((st) => {
+      st.rotation.z = Math.sin(this.time * 1.4 + st.userData.phase) * 0.035;
     });
+
     return null;
   }
 }
