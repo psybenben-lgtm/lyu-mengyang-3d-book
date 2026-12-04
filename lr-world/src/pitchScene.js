@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import {
   blobShadowTexture, crayonShadowTexture, downArrowTexture,
-  shootIconTexture, canvasTexture
+  shootIconTexture, createSoccerBallGeometry
 } from './textures.js';
 import { makePenaltyPitchDecal } from './turfArt.js';
 import { sfx } from './audio.js';
@@ -31,28 +31,6 @@ function matte(hex, rough = 0.84, emissive = 0x000000, emissiveIntensity = 0) {
     color: hex, roughness: rough, metalness: 0.0,
     emissive, emissiveIntensity,
   });
-}
-
-// 手绘感五边形足球纹理
-function makeSoccerTexture() {
-  const c = document.createElement('canvas');
-  c.width = 512; c.height = 256;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#FAF8F2';
-  ctx.fillRect(0, 0, 512, 256);
-  ctx.fillStyle = '#363940';
-  const pts = [[64, 72], [192, 72], [320, 72], [448, 72], [128, 184], [256, 184], [384, 184], [0, 184], [512, 184], [256, 18], [128, 242]];
-  pts.forEach(([x, y]) => {
-    ctx.beginPath();
-    for (let k = 0; k < 5; k++) {
-      const a = (k * 72 - 90) * Math.PI / 180;
-      const px = x + 28 * Math.cos(a), py = y + 28 * Math.sin(a);
-      k === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
-    }
-    ctx.closePath();
-    ctx.fill();
-  });
-  return canvasTexture(c);
 }
 
 export class PitchScene {
@@ -273,8 +251,8 @@ export class PitchScene {
     this.root.add(this.ballShadow);
 
     this.ballMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(0.20, 24, 20),
-      new THREE.MeshStandardMaterial({ map: makeSoccerTexture(), roughness: 0.72, metalness: 0 })
+      createSoccerBallGeometry(0.20),
+      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.74, metalness: 0, emissive: new THREE.Color(0xfffcf5), emissiveIntensity: 0.08 })
     );
     this.ballWrap.position.copy(this.ballRestLocal);
     this.ballWrap.add(this.ballMesh);

@@ -260,3 +260,136 @@ export function canvasTexture(c) {
   t.anisotropy = 8;
   return t;
 }
+
+// 标准 32 面体（12 五边形 + 20 六边形）圆润软胶 3D 足球几何体（零 UV 极点畸变）
+export function createSoccerBallGeometry(radius = 0.21) {
+  const phi = (1 + Math.sqrt(5)) / 2;
+  const raw = [
+    [-1,  phi,  0], [ 1,  phi,  0], [-1, -phi,  0], [ 1, -phi,  0],
+    [ 0, -1,  phi], [ 0,  1,  phi], [ 0, -1, -phi], [ 0,  1, -phi],
+    [ phi,  0, -1], [ phi,  0,  1], [-phi,  0, -1], [-phi,  0,  1],
+  ];
+  const V = raw.map(([x, y, z]) => new THREE.Vector3(x, y, z).normalize());
+  const F = [
+    [0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11],
+    [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
+    [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9],
+    [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1],
+  ];
+
+  const cut = (a, b) => new THREE.Vector3().addScaledVector(V[a], 2).add(V[b]).normalize();
+  const panels = [];
+
+  for (const [a, b, c] of F) {
+    panels.push({
+      isPent: false,
+      corners: [cut(a, b), cut(b, a), cut(b, c), cut(c, b), cut(c, a), cut(a, c)],
+    });
+  }
+
+  for (let i = 0; i < 12; i++) {
+    const axis = V[i];
+    const up = Math.abs(axis.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+    const t1 = new THREE.Vector3().crossVectors(up, axis).normalize();
+    const t2 = new THREE.Vector3().crossVectors(axis, t1).normalize();
+    const neighbors = [];
+    for (let j = 0; j < 12; j++) {
+      if (i !== j && axis.dot(V[j]) > 0.4) {
+        neighbors.push({ j, ang: Math.atan2(V[j].dot(t2), V[j].dot(t1)) });
+      }
+    }
+    neighbors.sort((p, q) => p.ang - q.ang);
+    panels.push({
+      isPent: true,
+      corners: neighbors.map(({ j }) => cut(i, j)),
+    });
+  }
+
+  const colCream = new THREE.Color(0xfef7e6);
+  const colPent = new THREE.Color(0x36475c);
+  const colSeam = new THREE.Color(0xd7c59d);
+
+  const positions = [];
+  const normals = [];
+  const colors = [];
+
+  const rings = [0.0, 0.34, 0.66, 0.91, 1.0];
+  const seg = 3;
+
+  const pushVertex = (unitP, center, u, col) => {
+    const inSeam = u > 0.915;
+    const uNorm = Math.min(1, u / 0.91);
+    const puff = inSeam ? 0.988 : 1.0 + 0.015 * (1.0 - uNorm * uNorm);
+    positions.push(unitP.x * radius * puff, unitP.y * radius * puff, unitP.z * radius * puff);
+
+    const n = unitP.clone();
+    if (!inSeam && u > 1e-4) {
+      const radial = unitP.clone().addScaledVector(center, -unitP.dot(center));
+      if (radial.lengthSq() > 1e-8) {
+        radial.normalize();
+        n.addScaledVector(radial, 0.11 * uNorm).normalize();
+      }
+    }
+    normals.push(n.x, n.y, n.z);
+    colors.push(col.r, col.g, col.b);
+  };
+
+  for (const { isPent, corners } of panels) {
+    const center = new THREE.Vector3();
+    corners.forEach((p) => center.add(p));
+    center.normalize();
+
+    const K = corners.length;
+    const rim = [];
+    for (let k = 0; k < K; k++) {
+      const p0 = corners[k];
+      const p1 = corners[(k + 1) % K];
+      for (let s = 0; s < seg; s++) {
+        rim.push(new THREE.Vector3().lerpVectors(p0, p1, s / seg).normalize());
+      }
+    }
+
+    const M = rim.length;
+    const panelCol = isPent ? colPent : colCream;
+
+    for (let m = 0; m < M; m++) {
+      const rA = rim[m];
+      const rB = rim[(m + 1) % M];
+
+      for (let b = 0; b < rings.length - 1; b++) {
+        const u0 = rings[b];
+        const u1 = rings[b + 1];
+        const isSeamBand = b === rings.length - 2;
+        const cBand = isSeamBand ? colSeam : panelCol;
+
+        const p00 = new THREE.Vector3().lerpVectors(center, rA, u0).normalize();
+        const p10 = new THREE.Vector3().lerpVectors(center, rA, u1).normalize();
+        const p11 = new THREE.Vector3().lerpVectors(center, rB, u1).normalize();
+        const p01 = new THREE.Vector3().lerpVectors(center, rB, u0).normalize();
+
+        if (b === 0) {
+          pushVertex(center, center, 0, cBand);
+          pushVertex(p10, center, u1, cBand);
+          pushVertex(p11, center, u1, cBand);
+        } else {
+          const uMid0 = isSeamBand ? 0.96 : u0;
+          const uMid1 = isSeamBand ? 0.99 : u1;
+          pushVertex(p00, center, uMid0, cBand);
+          pushVertex(p10, center, uMid1, cBand);
+          pushVertex(p11, center, uMid1, cBand);
+
+          pushVertex(p00, center, uMid0, cBand);
+          pushVertex(p11, center, uMid1, cBand);
+          pushVertex(p01, center, uMid0, cBand);
+        }
+      }
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.computeBoundingSphere();
+  return geo;
+}

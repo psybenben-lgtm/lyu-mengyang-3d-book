@@ -1,9 +1,9 @@
 import './bravaAlbum.css';
 
 const prints=[
-  ['brava-shoulders.png','叠肩挥起蓝色球衣'],
-  ['brava-cup.png','全队举起 Brava 杯'],
-  ['brava-mvp.png','金靴与 MVP'],
+  ['brava-shoulders.jpg','叠肩挥起蓝色球衣'],
+  ['brava-cup.jpg','全队举起 Brava 杯'],
+  ['brava-mvp.jpg','金靴与 MVP'],
 ];
 
 export function bravaAlbum(onClose) {

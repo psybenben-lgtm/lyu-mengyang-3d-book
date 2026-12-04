@@ -264,7 +264,7 @@ class BaseCharacter {
 
 export class Lyu extends BaseCharacter {
   constructor(scene) {
-    super(scene, { id: 'lyu', name: '吕孟洋', height: 1.25, footprintKind: 'paw' });
+    super(scene, { id: 'lyu', name: '雪豹小将', height: 1.25, footprintKind: 'paw' });
     this.uniforms = {
       uLegL: { value: 0 }, uLegR: { value: 0 }, uLift: { value: 0.03 },
       uArmSwingL: { value: 0 }, uArmSwingR: { value: 0 },
@@ -402,6 +402,83 @@ export class RedPlayer extends BaseCharacter {
     if (Head) {
       Head.rotation.z = -P.headRoll;
       Head.rotation.x = P.headNod;
+    }
+  }
+}
+
+export class SkinnedMascotCharacter extends BaseCharacter {
+  constructor(scene, { id, name, height = 1.22, footprintKind = 'paw' }) {
+    super(scene, { id, name, height, footprintKind });
+    this.bones = {};
+  }
+
+  async load(url) {
+    const gltf = await new GLTFLoader().loadAsync(url);
+    const model = gltf.scene;
+    model.traverse((obj) => {
+      if (obj.isBone) {
+        obj.rotation.order = 'XZY';
+        this.bones[obj.name] = obj;
+      }
+      if (obj.isMesh) {
+        const old = obj.material;
+        if (old?.map) {
+          old.map.colorSpace = THREE.SRGBColorSpace;
+          old.map.anisotropy = 8;
+        }
+        obj.material = new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          map: old?.map || null,
+          roughness: 0.85,
+          metalness: 0.0,
+          emissive: new THREE.Color(0xfffcf6),
+          emissiveMap: old?.map || null,
+          emissiveIntensity: 0.34,
+        });
+        obj.castShadow = false;
+        obj.receiveShadow = false;
+        obj.frustumCulled = false;
+      }
+    });
+
+    const holder = new THREE.Group();
+    holder.add(model);
+    holder.scale.setScalar(this.height);
+    this.model = model;
+    this.body.add(holder);
+    this.marker.position.y = this.height + 0.38;
+  }
+
+  update(dt, moving, speedNorm, camYaw, dribbleMode = false) {
+    const P = this.computePose(dt, moving, speedNorm, camYaw, dribbleMode);
+    const { Torso, Head, ArmL, ArmR, HandL, HandR, LegL, LegR, FootL, FootR, Tail } = this.bones;
+
+    if (LegL) LegL.rotation.x = -P.legL * 0.82;
+    if (LegR) LegR.rotation.x = -P.legR * 0.82;
+    if (FootL) FootL.rotation.x = Math.max(0, P.legL) * 0.34;
+    if (FootR) FootR.rotation.x = Math.max(0, P.legR) * 0.34;
+
+    if (ArmL) {
+      const raise = P.armRaiseL;
+      ArmL.rotation.x = -P.swingL * 0.78 - raise * 1.12;
+      ArmL.rotation.z = raise > 0.25 ? (0.14 + Math.sin(this.time * 12.5) * 0.20 * Math.min(1, raise)) : 0.04;
+    }
+    if (ArmR) {
+      const raise = P.armRaiseR;
+      ArmR.rotation.x = -P.swingR * 0.78 - raise * 1.12;
+      ArmR.rotation.z = raise > 0.25 ? (-0.14 + Math.cos(this.time * 12.5) * 0.22 * Math.min(1, raise)) : -0.04;
+    }
+    if (HandL) HandL.rotation.x = -0.08 * P.w;
+    if (HandR) HandR.rotation.x = -0.08 * P.w;
+
+    if (Torso) Torso.rotation.x = P.w * 0.05;
+    if (Head) {
+      Head.rotation.z = -P.headRoll;
+      Head.rotation.x = P.headNod;
+    }
+    if (Tail) {
+      Tail.rotation.x = Math.abs(P.c) * 0.16 * P.w;
+      Tail.rotation.z = Math.sin(this.time * (P.moving ? (9 + P.dr * 5) : 2.5)) * (P.moving ? 0.28 : 0.14);
     }
   }
 }

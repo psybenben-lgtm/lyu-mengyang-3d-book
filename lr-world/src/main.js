@@ -1,7 +1,7 @@
 import './style.css';
 import * as THREE from 'three';
 import { createPaperGround, setGroundTurfBlend } from './paper.js';
-import { Lyu, RedPlayer } from './character.js';
+import { Lyu, SkinnedMascotCharacter } from './character.js';
 import { World } from './world.js';
 import { Cover } from './cover.js';
 import { PitchScene } from './pitchScene.js';
@@ -202,10 +202,15 @@ async function boot() {
   const world = new World(scene);
   const dribbleSystem = new DribbleSystem(scene);
 
-  // 并行加载手写字库、吕孟洋 3D 模型与新红衣小将 3D 模型
+  // 并行加载手写字库与 5 位可操控足球小将 3D 角色模型
   const lyu = new Lyu(scene);
-  const redPlayer = new RedPlayer(scene);
-  const glyphSample = '中国足球小将九周年线上展馆大事记游园绿茵启航初露锋芒远征巴士星夜坚守首夺金杯留洋远航主场山呼荣耀战旗球星抽卡孵化台叫醒吕孟洋出发20172026Click?？·！，';
+  const lionChar = new SkinnedMascotCharacter(scene, { id: 'lion', name: '狮子小将', height: 1.22, footprintKind: 'paw' });
+  const rabbitChar = new SkinnedMascotCharacter(scene, { id: 'rabbit', name: '兔子小将', height: 1.25, footprintKind: 'paw' });
+  const mouseChar = new SkinnedMascotCharacter(scene, { id: 'mouse', name: '苗苗鼠', height: 1.22, footprintKind: 'paw' });
+  const redPlayer = new SkinnedMascotCharacter(scene, { id: 'player_v2', name: '红衣小将', height: 1.24, footprintKind: 'shoe' });
+  const playableRoster = [lyu, lionChar, rabbitChar, mouseChar, redPlayer];
+
+  const glyphSample = '中国足球小将九周年线上展馆大事记游园绿茵启航初露锋芒远征巴士星夜坚守首夺金杯留洋远航主场山呼荣耀战旗球星抽卡孵化台叫醒足球小将出发20172026Click?？·！，';
   const fontTask = Promise.race([
     Promise.all([
       document.fonts.load('400 94px "ZCOOL KuaiLe"', glyphSample),
@@ -215,7 +220,10 @@ async function boot() {
   ]).catch(() => {});
 
   const lyuTask = lyu.load('./models/lyu.glb');
-  const redTask = redPlayer.load('./models/red_player.glb');
+  const lionTask = lionChar.load('./models/brava-lion.glb');
+  const rabbitTask = rabbitChar.load('./models/brava-rabbit.glb');
+  const mouseTask = mouseChar.load('./models/miaomiao-mouse.glb');
+  const redTask = redPlayer.load('./models/player-v2.glb');
 
   await fontTask;
   // 3. 封面层就绪后立刻同步当前视口尺寸并渲染首帧完整封面
@@ -226,9 +234,12 @@ async function boot() {
   applyCameraTransform();
   renderer.render(scene, camera);
 
-  // 4. 等待双 3D 角色与玩家本地档案就绪
+  // 4. 等待全部可操控 3D 角色与玩家本地档案就绪
   await Promise.all([
     lyuTask,
+    lionTask,
+    rabbitTask,
+    mouseTask,
     redTask,
     playerStore.init(),
   ]);
@@ -239,23 +250,33 @@ async function boot() {
     0,
     manifest.companionSpawn?.z ?? 1.15
   );
+  const initialSpawns = new Map([
+    [lyu, spawnPos.clone()],
+    [lionChar, new THREE.Vector3(-2.75, 0, 1.35)],
+    [rabbitChar, new THREE.Vector3(2.55, 0, 3.55)],
+    [mouseChar, new THREE.Vector3(-0.35, 0, 4.75)],
+    [redPlayer, compSpawn.clone()],
+  ]);
 
-  lyu.setPosition(spawnPos.x, spawnPos.z);
-  lyu.visibleScale = 0;
-  lyu.root.visible = false;
-  lyu.setMainProtagonist(true);
-
-  redPlayer.setPosition(compSpawn.x, compSpawn.z);
-  redPlayer.visibleScale = 0;
-  redPlayer.root.visible = false;
-  redPlayer.setMainProtagonist(false);
+  const companionStates = new Map();
+  playableRoster.forEach((ch, idx) => {
+    const sp = initialSpawns.get(ch);
+    ch.setPosition(sp.x, sp.z);
+    ch.visibleScale = 0;
+    ch.root.visible = false;
+    ch.setMainProtagonist(ch === lyu);
+    companionStates.set(ch, {
+      anchor: sp.clone(),
+      wanderTimer: 1.6 + idx * 0.65,
+      goal: null,
+      greetCooldown: 0,
+      moving: false,
+      speedNorm: 0,
+    });
+  });
 
   let activeChar = lyu;
-  let companionChar = redPlayer;
-  let compAnchor = compSpawn.clone();
-  let compWanderTimer = 2.0;
-  let compGoal = null;
-  let compGreetCooldown = 0;
+  let companionChar = lionChar;
 
   // 注册表：供创作者控制台 (?studio=1 / F2) 实时检索和微调任意元素
   const registry = { stages: new Map(), standees: new Map(), decals: new Map() };
@@ -607,30 +628,37 @@ async function boot() {
     bagUI.setDribbleState(dribbleEnabled);
   }
 
-  function handleSwapCharacter() {
-    if (!canRoam()) return;
+  function switchToCharacter(nextChar) {
+    if (!canRoam() || !nextChar || nextChar === activeChar) return;
     initAudio();
     suspendDribble();
     const prevMain = activeChar;
-    activeChar = companionChar;
-    companionChar = prevMain;
+    activeChar = nextChar;
+    companionChar = playableRoster[(playableRoster.indexOf(activeChar) + 1) % playableRoster.length];
 
-    activeChar.setMainProtagonist(true);
-    companionChar.setMainProtagonist(false);
-    compAnchor.copy(companionChar.position);
-    compGoal = null;
-    compWanderTimer = 2.4;
+    playableRoster.forEach((ch) => ch.setMainProtagonist(ch === activeChar));
+    const prevState = companionStates.get(prevMain);
+    if (prevState) {
+      prevState.anchor.copy(prevMain.position);
+      prevState.goal = null;
+      prevState.wanderTimer = 2.4;
+    }
 
     hasMoveTarget = false;
     pendingLockerOpen = false;
     activeChar.playGesture('hello', 1.4);
-    companionChar.faceTowards(
-      activeChar.position.x - companionChar.position.x,
-      activeChar.position.z - companionChar.position.z
+    prevMain.faceTowards(
+      activeChar.position.x - prevMain.position.x,
+      activeChar.position.z - prevMain.position.z
     );
-    companionChar.playGesture('wave', 1.5);
+    prevMain.playGesture('wave', 1.5);
     sfx.swap();
     bagUI.setActiveCharacterIcon(activeChar.id);
+  }
+
+  function handleSwapCharacter() {
+    const nextIdx = (playableRoster.indexOf(activeChar) + 1) % playableRoster.length;
+    switchToCharacter(playableRoster[nextIdx]);
   }
 
   // 右下角手绘贴纸小背包 + 左下角抽卡与导览栏 + 宝物中央闪光展示层
@@ -1063,9 +1091,13 @@ async function boot() {
     setPointerNDC(e.clientX, e.clientY);
     raycaster.setFromCamera(pointerNDC, camera);
 
-    // 1. 点击了另一位伙伴角色 → 直接切换操控该角色！
-    if (companionChar.root.visible && raycaster.intersectObject(companionChar.hitMesh, false).length > 0) {
-      handleSwapCharacter();
+    // 1. 点击了任意伙伴角色 → 直接切换操控该角色！
+    const otherHitMeshes = playableRoster
+      .filter((ch) => ch !== activeChar && ch.root.visible)
+      .map((ch) => ch.hitMesh);
+    const charHits = raycaster.intersectObjects(otherHitMeshes, false);
+    if (charHits.length > 0) {
+      switchToCharacter(charHits[0].object.userData.character);
       return;
     }
 
@@ -1300,10 +1332,10 @@ async function boot() {
     setHubWorldVisible(true);
     gachaScene.forceBuilt();
     world.setStandeesVisible(true);
-    lyu.root.visible = true;
-    lyu.visibleScale = 1;
-    redPlayer.root.visible = true;
-    redPlayer.visibleScale = 1;
+    playableRoster.forEach((ch) => {
+      ch.root.visible = true;
+      ch.visibleScale = 1;
+    });
     camRig.curPitch = camRig.goalPitch = 52;
     camRig.curYaw = camRig.goalYaw = -32;
     camRig.curZoom = camRig.goalZoom = 1.0;
@@ -1316,9 +1348,8 @@ async function boot() {
       if (useRed) {
         activeChar = redPlayer;
         companionChar = lyu;
-        redPlayer.setMainProtagonist(true);
-        lyu.setMainProtagonist(false);
-        bagUI.setActiveCharacterIcon('red_player');
+        playableRoster.forEach((ch) => ch.setMainProtagonist(ch === activeChar));
+        bagUI.setActiveCharacterIcon(activeChar.id);
       }
       const entry = allStageEntries.find(x => x.cfg.id === stageId);
       if (!entry) return;
@@ -1912,22 +1943,19 @@ async function boot() {
         appState = 'tilting';
         stateTimer = 0;
         world.setStandeesVisible(true);
-        lyu.root.visible = true;
-        lyu.setPosition(spawnPos.x, spawnPos.z);
-        lyu.heading = THREE.MathUtils.degToRad(-32);
-        lyu.targetHeading = lyu.heading;
-        lyu.playGesture('hello', 2.4);
-
-        redPlayer.root.visible = true;
-        redPlayer.setPosition(compSpawn.x, compSpawn.z);
-        redPlayer.heading = THREE.MathUtils.degToRad(-38);
-        redPlayer.targetHeading = redPlayer.heading;
-        redPlayer.playGesture('wave', 2.6);
+        playableRoster.forEach((ch, idx) => {
+          const sp = initialSpawns.get(ch);
+          ch.root.visible = true;
+          ch.setPosition(sp.x, sp.z);
+          ch.heading = THREE.MathUtils.degToRad(-32 - idx * 6);
+          ch.targetHeading = ch.heading;
+          ch.playGesture(idx === 0 ? 'hello' : 'wave', 2.4 + idx * 0.15);
+        });
         sfx.boing(1);
       }
     }
 
-    // 2. 1.2s 正俯视 → 2.5D 斜视角（Pitch 52° / Yaw -32°）平滑切入 + 封面淡出揭示中央抽卡广场 + 双角色弹性跳出！
+    // 2. 1.2s 正俯视 → 2.5D 斜视角（Pitch 52° / Yaw -32°）平滑切入 + 封面淡出揭示中央抽卡广场 + 小将阵容弹性跳出！
     if (appState === 'tilting') {
       stateTimer += dt;
       const u = Math.min(1, stateTimer / 1.2);
@@ -1952,23 +1980,19 @@ async function boot() {
       camRig.goalYaw = -32;
       camRig.goalTarget.copy(camRig.curTarget);
 
-      const popU = THREE.MathUtils.clamp((stateTimer - 0.12) / 0.68, 0, 1);
-      const elastic = popU <= 0 ? 0 : (popU >= 1 ? 1 : Math.pow(2, -8 * popU) * Math.sin((popU * 9 - 0.75) * 2.094) + 1);
-      lyu.visibleScale = Math.max(0.001, elastic);
-      lyu.body.position.y = Math.sin(popU * Math.PI) * 0.75;
-
-      const popU2 = THREE.MathUtils.clamp((stateTimer - 0.24) / 0.68, 0, 1);
-      const elastic2 = popU2 <= 0 ? 0 : (popU2 >= 1 ? 1 : Math.pow(2, -8 * popU2) * Math.sin((popU2 * 9 - 0.75) * 2.094) + 1);
-      redPlayer.visibleScale = Math.max(0.001, elastic2);
-      redPlayer.body.position.y = Math.sin(popU2 * Math.PI) * 0.72;
+      playableRoster.forEach((ch, idx) => {
+        const popU = THREE.MathUtils.clamp((stateTimer - 0.10 - idx * 0.06) / 0.68, 0, 1);
+        const elastic = popU <= 0 ? 0 : (popU >= 1 ? 1 : Math.pow(2, -8 * popU) * Math.sin((popU * 9 - 0.75) * 2.094) + 1);
+        ch.visibleScale = Math.max(0.001, elastic);
+        ch.body.position.y = Math.sin(popU * Math.PI) * 0.72;
+      });
 
       syncCameraProjection('roam');
       applyCameraTransform();
 
       if (u >= 1) {
         cover.setFade(0);
-        lyu.visibleScale = 1;
-        redPlayer.visibleScale = 1;
+        playableRoster.forEach((ch) => { ch.visibleScale = 1; });
         if (!tutorialShown) {
           tutorialShown = true;
           appState = 'tutorial';
@@ -2117,74 +2141,76 @@ async function boot() {
       }
     }
 
-    // 4. 非主控伙伴（红衣小将 / 吕孟洋）自然散步与靠近招手互动
-    let compMoving = false;
-    let compSpeedNorm = 0;
-    if (appState === 'roam' && companionChar.root.visible) {
-      compGreetCooldown = Math.max(0, compGreetCooldown - dt);
+    // 4. 非主控伙伴们自然散步与靠近招手互动
+    for (const ch of playableRoster) {
+      const st = companionStates.get(ch);
+      if (!st) continue;
+      st.moving = false;
+      st.speedNorm = 0;
+      if (ch === activeChar || appState !== 'roam' || !ch.root.visible) continue;
+
+      st.greetCooldown = Math.max(0, st.greetCooldown - dt);
       const distBetween = Math.hypot(
-        activeChar.position.x - companionChar.position.x,
-        activeChar.position.z - companionChar.position.z
+        activeChar.position.x - ch.position.x,
+        activeChar.position.z - ch.position.z
       );
-      if (distBetween < 2.8) {
-        // 主角走近时，伙伴停下脚步面向主角开心挥手！
-        compGoal = null;
-        companionChar.faceTowards(
-          activeChar.position.x - companionChar.position.x,
-          activeChar.position.z - companionChar.position.z
+      if (distBetween < 2.6) {
+        st.goal = null;
+        ch.faceTowards(
+          activeChar.position.x - ch.position.x,
+          activeChar.position.z - ch.position.z
         );
-        if (compGreetCooldown <= 0 && !companionChar.gesture) {
-          companionChar.playGesture('hello', 1.8);
-          compGreetCooldown = 5.0;
+        if (st.greetCooldown <= 0 && !ch.gesture) {
+          ch.playGesture('hello', 1.8);
+          st.greetCooldown = 5.0;
         }
-        // 避免两人身体重叠穿模
         if (distBetween < 0.72 && distBetween > 1e-4) {
           const push = (0.72 - distBetween) * 0.5;
-          const nx = (companionChar.position.x - activeChar.position.x) / distBetween;
-          const nz = (companionChar.position.z - activeChar.position.z) / distBetween;
-          companionChar.position.x += nx * push;
-          companionChar.position.z += nz * push;
+          const nx = (ch.position.x - activeChar.position.x) / distBetween;
+          const nz = (ch.position.z - activeChar.position.z) / distBetween;
+          ch.position.x += nx * push;
+          ch.position.z += nz * push;
         }
       } else {
-        compWanderTimer -= dt;
-        if (compWanderTimer <= 0 && !compGoal) {
+        st.wanderTimer -= dt;
+        if (st.wanderTimer <= 0 && !st.goal) {
           const ang = Math.random() * Math.PI * 2;
-          const rad = 0.8 + Math.random() * 1.3;
-          compGoal = new THREE.Vector3(
-            THREE.MathUtils.clamp(compAnchor.x + Math.cos(ang) * rad, -MAP_LIMIT_X + 1, MAP_LIMIT_X - 1),
+          const rad = 0.8 + Math.random() * 1.25;
+          st.goal = new THREE.Vector3(
+            THREE.MathUtils.clamp(st.anchor.x + Math.cos(ang) * rad, -MAP_LIMIT_X + 1, MAP_LIMIT_X - 1),
             0,
-            THREE.MathUtils.clamp(compAnchor.z + Math.sin(ang) * rad, -MAP_LIMIT_Z + 1, MAP_LIMIT_Z - 1)
+            THREE.MathUtils.clamp(st.anchor.z + Math.sin(ang) * rad, -MAP_LIMIT_Z + 1, MAP_LIMIT_Z - 1)
           );
         }
-        if (compGoal) {
-          const cdx = compGoal.x - companionChar.position.x;
-          const cdz = compGoal.z - companionChar.position.z;
+        if (st.goal) {
+          const cdx = st.goal.x - ch.position.x;
+          const cdz = st.goal.z - ch.position.z;
           const cd = Math.hypot(cdx, cdz);
           if (cd > 0.10) {
-            const cSpd = 1.85;
-            const prevCx = companionChar.position.x, prevCz = companionChar.position.z;
-            companionChar.position.x += (cdx / cd) * Math.min(cd, cSpd * dt);
-            companionChar.position.z += (cdz / cd) * Math.min(cd, cSpd * dt);
-            world.resolve(companionChar.position, 0.32);
-            const cMoved = Math.hypot(companionChar.position.x - prevCx, companionChar.position.z - prevCz);
+            const cSpd = 1.75;
+            const prevCx = ch.position.x, prevCz = ch.position.z;
+            ch.position.x += (cdx / cd) * Math.min(cd, cSpd * dt);
+            ch.position.z += (cdz / cd) * Math.min(cd, cSpd * dt);
+            world.resolve(ch.position, 0.32);
+            const cMoved = Math.hypot(ch.position.x - prevCx, ch.position.z - prevCz);
             if (cMoved > 0.0006) {
-              compMoving = true;
-              compSpeedNorm = 0.55;
-              companionChar.faceTowards(cdx, cdz);
-              world.stepFootprints(companionChar.position, companionChar.heading, cMoved, companionChar.footprintKind, 0.36);
+              st.moving = true;
+              st.speedNorm = 0.52;
+              ch.faceTowards(cdx, cdz);
+              world.stepFootprints(ch.position, ch.heading, cMoved, ch.footprintKind, 0.36);
             } else {
-              compGoal = null;
-              compWanderTimer = 2.8 + Math.random() * 2.5;
+              st.goal = null;
+              st.wanderTimer = 2.8 + Math.random() * 2.5;
             }
           } else {
-            compGoal = null;
-            compWanderTimer = 2.8 + Math.random() * 2.5;
+            st.goal = null;
+            st.wanderTimer = 2.8 + Math.random() * 2.5;
           }
         }
       }
     }
 
-    // 5. 更新全部 9 大场景与双角色动画
+    // 5. 更新全部场景与角色动画
     const chronicleCam = chronicleZone.update(dt, appState === 'roam' ? activeChar : null);
     const italyFlipCam = italyFlipScene.update(Math.min(0.12, elapsed), appState === 'roam' ? activeChar : null);
     gachaScene.update(dt, activeChar);
@@ -2211,8 +2237,11 @@ async function boot() {
     if (activeChar.root.visible) {
       activeChar.update(dt, moving, speedNorm, yawRadNow, dribbleSystem.active && pitchScene.state !== 'shooting');
     }
-    if (companionChar.root.visible) {
-      companionChar.update(dt, compMoving, compSpeedNorm, yawRadNow, false);
+    for (const ch of playableRoster) {
+      if (ch !== activeChar && ch.root.visible) {
+        const st = companionStates.get(ch);
+        ch.update(dt, st?.moving ?? false, st?.speedNorm ?? 0, yawRadNow, false);
+      }
     }
     world.update(dt, activeChar.root.visible ? activeChar.position : null);
 

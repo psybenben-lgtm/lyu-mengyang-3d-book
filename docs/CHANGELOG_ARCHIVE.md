@@ -4,6 +4,22 @@
 
 ---
 
+## `v0.5.4` — 2026-12-04（真实带球转向控球区、5 位可操控角色与新 UI 实装）
+
+- **3D 足球与真实带球转向控球空间优化**：
+  - `lr-world/src/textures.js` 新增标准 32 面体圆润软胶 3D 足球几何体（`createSoccerBallGeometry`），彻底消除经纬球极点贴图畸变；
+  - `lr-world/src/dribbleSystem.js` 重构草地双段摩擦滚动与身前控球空间约束（`CONTROL_MIN_FWD` / `CONTROL_MAX_FWD` / `CONTROL_MAX_LAT` / `BODY_CLEARANCE`），在直跑自然趟球基础上修复 90°/180° 急转及弧线变向时的扣球绕脚与身体前侧控球，防止球滞留身后或穿体；
+  - `lr-world/tests/dribble.test.js` 补全 90° 转向、180° 折返与连续弧线控球自动化单测（8/8 通过）。
+- **5 位可操控足球小将全部搭载 & 去个人化文案**：
+  - `lr-world/src/character.js` 与 `lr-world/src/main.js` 接入 5 位统一 11 骨骼角色：`lyu.glb`（雪豹小将，贴图压缩至 1024px 体积 -91%）、`brava-lion.glb`（狮子小将）、`brava-rabbit.glb`（兔子小将）、`miaomiao-mouse.glb`（苗苗鼠，含动态马尾）、`player-v2.glb`（由 `通用小将v1.glb` 减面绑定导出）；
+  - `lr-world/src/cover.js` 与 `lr-world/src/ui/bagAndShowcase.js` 更新开屏唤醒与手账标题为「足球小将」九周年展馆主题。
+- **舞台增量整合与包体精简（静态体积削减超 13 MB）**：
+  - 合入绿茵点球 Brava 杯舞台与 2026 意大利夺冠空翻主秀场，将 Brava 相册三张大图转存为 JPG（`bravaAlbum.js`），并清理废弃的 `red_player.glb` 与 `patch_field.png`。
+- **全新去底透明 UI 实装**：
+  - `lr-world/public/ui/` 新增 `gacha_cards.png`、`gacha_pocket.png`、`gacha_btn_full.png`、`collect_bag_pill.png`、`bag_book_cover.png`、`bag_book_open.png`，在 `bagAndShowcase.js` 中实装抽卡卡袋微光动效、橄榄绿收包胶囊与 3D 翻页皮面手账弹窗。
+
+---
+
 ## `v0.5.3` — 2026-12-03（手绘足球门通用对话框 UI 升级）
 
 - **全新手绘足球门对话框组件**：

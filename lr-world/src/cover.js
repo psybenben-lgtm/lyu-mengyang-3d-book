@@ -150,7 +150,7 @@ function drawCheckRow(ctx, checkProgress = 0, hover = false) {
   for (let p = 0; p < 3; p++) {
     ctx.globalAlpha = 0.55 + p * 0.15;
     ctx.fillStyle = '#2A2623';
-    ctx.fillText('叫醒吕孟洋逛九周年展馆？', bx + bs + 22 + (p - 1) * 0.9, by + bs * 0.52 + (p % 2 - 0.5) * 0.9);
+    ctx.fillText('叫醒足球小将逛九周年展馆？', bx + bs + 22 + (p - 1) * 0.9, by + bs * 0.52 + (p % 2 - 0.5) * 0.9);
   }
   ctx.globalAlpha = 1;
   crayonGrain(ctx, W, H, 0.22, 41);

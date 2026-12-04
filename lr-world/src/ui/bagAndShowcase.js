@@ -613,7 +613,7 @@ function makeDribbleStickerCanvas(active = false) {
   return c;
 }
 
-// 绘制手绘贴纸风「切换伙伴角色」小头像图标（按键 C）
+// 绘制手绘贴纸风「切换伙伴角色」小头像图标（按键 C 依次轮换 5 位角色）
 function makeBuddySwapStickerCanvas(currentId = 'lyu') {
   const c = document.createElement('canvas');
   c.width = c.height = 160;
@@ -624,22 +624,75 @@ function makeBuddySwapStickerCanvas(currentId = 'lyu') {
   ctx.arc(80, 84, 54, 0, Math.PI * 2);
   ctx.fill();
 
-  if (currentId === 'lyu') {
-    // 当前操控吕孟洋时，显示「红衣弯眼小将」贴纸头像提示可切换他！
+  const order = ['lyu', 'lion', 'rabbit', 'mouse', 'player_v2'];
+  const idx = order.indexOf(currentId);
+  const nextId = order[(idx >= 0 ? idx + 1 : 1) % order.length];
+
+  if (nextId === 'lion') {
+    // 下一位：狮子小将（金棕蓬松鬃毛 + 紫橙条纹领）
+    ctx.fillStyle = '#6A5B9A';
+    ctx.beginPath(); ctx.ellipse(80, 118, 27, 15, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#E6A044';
+    for (let k = 0; k < 10; k++) {
+      const a = (k / 10) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.arc(80 + Math.cos(a) * 28, 82 + Math.sin(a) * 25, 14, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#FAD389';
+    ctx.beginPath(); ctx.ellipse(80, 84, 27, 23, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#FFF7E8';
+    ctx.beginPath(); ctx.ellipse(80, 92, 13, 9, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#332C26';
+    ctx.beginPath(); ctx.arc(69, 82, 3.8, 0, Math.PI * 2); ctx.arc(91, 82, 3.8, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#7A4A32';
+    ctx.beginPath(); ctx.ellipse(80, 89, 5, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+  } else if (nextId === 'rabbit') {
+    // 下一位：兔子小将（高竖长耳 + 暖红球衣）
+    ctx.fillStyle = '#D95643';
+    ctx.beginPath(); ctx.ellipse(80, 118, 27, 15, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#EFE0C4';
+    ctx.beginPath(); ctx.ellipse(67, 52, 8.5, 22, -0.10, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(93, 52, 8.5, 22, 0.10, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#D2B592';
+    ctx.beginPath(); ctx.ellipse(67, 53, 4.2, 13, -0.10, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(93, 53, 4.2, 13, 0.10, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#F5E7CE';
+    ctx.beginPath(); ctx.ellipse(80, 88, 30, 25, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(240, 140, 128, 0.55)';
+    ctx.beginPath(); ctx.arc(62, 93, 6.5, 0, Math.PI * 2); ctx.arc(98, 93, 6.5, 0, Math.PI * 2); ctx.fill();
+    roughLine(ctx, [[64, 85], [69, 81], [74, 85]], { color: '#3B3530', width: 3.6, passes: 2, seed: 61 });
+    roughLine(ctx, [[86, 85], [91, 81], [96, 85]], { color: '#3B3530', width: 3.6, passes: 2, seed: 62 });
+  } else if (nextId === 'mouse') {
+    // 下一位：苗苗鼠（圆棕耳 + 刘海 + 红球衣 + 小门牙）
+    ctx.fillStyle = '#D14535';
+    ctx.beginPath(); ctx.ellipse(80, 118, 27, 15, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#7A482A';
+    ctx.beginPath(); ctx.arc(56, 58, 12, 0, Math.PI * 2); ctx.arc(104, 58, 12, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#E8D2BE';
+    ctx.beginPath(); ctx.ellipse(80, 86, 32, 27, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#7A482A';
+    ctx.beginPath(); ctx.arc(80, 75, 29, Math.PI * 1.08, Math.PI * 1.92); ctx.fill();
+    ctx.fillStyle = '#3B2A22';
+    ctx.beginPath(); ctx.arc(67, 86, 4.2, 0, Math.PI * 2); ctx.arc(93, 86, 4.2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#B87C56';
+    ctx.beginPath(); ctx.ellipse(80, 92, 8.5, 5.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(77.5, 95, 5, 4.5);
+  } else if (nextId === 'player_v2') {
+    // 下一位：红衣弯眼小将
     ctx.fillStyle = '#C94938';
     ctx.beginPath(); ctx.ellipse(80, 118, 28, 16, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#F3D2B3';
     ctx.beginPath(); ctx.ellipse(80, 84, 34, 29, 0, 0, Math.PI * 2); ctx.fill();
-    // 炭黑波浪圆帽发
     ctx.fillStyle = '#3B3C3A';
     ctx.beginPath(); ctx.arc(80, 76, 34, Math.PI * 0.96, Math.PI * 2.04); ctx.fill();
-    // 弯弯笑眼 + 橘腮红
     ctx.fillStyle = 'rgba(238, 152, 88, 0.78)';
     ctx.beginPath(); ctx.arc(60, 92, 8.5, 0, Math.PI * 2); ctx.arc(100, 92, 8.5, 0, Math.PI * 2); ctx.fill();
     roughLine(ctx, [[58, 84], [65, 79], [72, 84]], { color: '#33312F', width: 4.2, passes: 2, seed: 51 });
     roughLine(ctx, [[88, 84], [95, 79], [102, 84]], { color: '#33312F', width: 4.2, passes: 2, seed: 52 });
   } else {
-    // 当前操控红衣小将时，显示「小雪豹吕孟洋」贴纸头像提示可切回！
+    // 下一位：雪豹小将
     ctx.fillStyle = '#84B2E2';
     ctx.beginPath(); ctx.ellipse(80, 118, 28, 16, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#EBEEF2';
@@ -788,30 +841,103 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
     }
     .gacha-coral-btn {
       position: relative;
-      width: 68px;
-      height: 78px;
-      border-radius: 16px;
+      width: 78px;
+      height: 86px;
+      border-radius: 18px;
       border: none;
-      background: linear-gradient(165deg, #F48F79 0%, #EA7862 100%);
-      color: #FFFDF8;
-      font-family: ${FONT};
+      padding: 0;
+      background: transparent;
       cursor: pointer;
       display: flex;
-      flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 5px;
-      box-shadow: 0 6px 16px rgba(214, 96, 74, 0.32), inset 0 1.5px 0 rgba(255,255,255,0.45);
-      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
       flex-shrink: 0;
+      filter: drop-shadow(0 5px 10px rgba(72, 56, 32, 0.22));
+      transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.24s ease;
     }
-    .gacha-coral-btn:hover {
-      transform: translateY(-4px) scale(1.05);
+    .gacha-coral-btn .gc-aura {
+      position: absolute;
+      inset: -12px;
+      border-radius: 26px;
+      background: radial-gradient(circle, rgba(252, 214, 114, 0.56) 0%, rgba(252, 214, 114, 0.16) 52%, rgba(252, 214, 114, 0) 76%);
+      opacity: 0.28;
+      transform: scale(0.92);
+      transition: opacity 0.25s ease, transform 0.28s ease;
+      pointer-events: none;
+    }
+    .gacha-coral-btn.has-tickets .gc-aura {
+      opacity: 0.68;
+      animation: gachaAuraBreath 2.4s ease-in-out infinite;
+    }
+    .gacha-coral-btn:hover,
+    .gacha-coral-btn:focus-visible {
+      transform: translateY(-4px) scale(1.06);
+      filter: drop-shadow(0 6px 14px rgba(232, 178, 68, 0.52));
+      outline: none;
+    }
+    .gacha-coral-btn:active {
+      transform: translateY(-1px) scale(0.97);
+    }
+    .gacha-coral-btn:hover .gc-aura,
+    .gacha-coral-btn:focus-visible .gc-aura {
+      opacity: 1;
+      transform: scale(1.1);
+    }
+    .gacha-coral-btn .gc-edge-fx {
+      position: absolute;
+      inset: -16px;
+      width: calc(100% + 32px);
+      height: calc(100% + 32px);
+      pointer-events: none;
+      opacity: 0.22;
+      transform: scale(0.92);
+      transition: opacity 0.24s ease, transform 0.26s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .gacha-coral-btn.has-tickets .gc-edge-fx {
+      opacity: 0.72;
+      animation: gachaRaysTwinkle 2.2s ease-in-out infinite;
+    }
+    .gacha-coral-btn:hover .gc-edge-fx,
+    .gacha-coral-btn:focus-visible .gc-edge-fx {
+      opacity: 1;
+      transform: scale(1.06);
+    }
+    .gacha-coral-btn .gc-cards-img {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      width: 96%;
+      height: auto;
+      transform: translateX(-50%) translateY(2px);
+      transition: transform 0.26s cubic-bezier(0.34, 1.56, 0.64, 1);
+      pointer-events: none;
+      z-index: 1;
+    }
+    .gacha-coral-btn:hover .gc-cards-img,
+    .gacha-coral-btn:focus-visible .gc-cards-img {
+      transform: translateX(-50%) translateY(-6px) rotate(-3deg) scale(1.05);
+    }
+    .gacha-coral-btn .gc-pocket-img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      pointer-events: none;
+      z-index: 2;
+    }
+    @keyframes gachaAuraBreath {
+      0%, 100% { opacity: 0.45; transform: scale(0.95); }
+      50% { opacity: 0.85; transform: scale(1.08); }
+    }
+    @keyframes gachaRaysTwinkle {
+      0%, 100% { opacity: 0.48; transform: scale(0.96); }
+      50% { opacity: 0.92; transform: scale(1.04); }
     }
     .gacha-coral-btn .gc-ticket-dot {
       position: absolute;
-      top: -6px;
-      right: -6px;
+      top: -4px;
+      right: -4px;
       min-width: 22px;
       height: 22px;
       padding: 0 5px;
@@ -820,10 +946,12 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
       color: #3A332E;
       border: 2px solid #FFFDF8;
       font-size: 11.5px;
+      font-weight: 700;
       display: flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.16);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.18);
+      z-index: 4;
     }
     .quick-nav-pills {
       display: flex;
@@ -859,7 +987,7 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
         align-items: flex-start;
         gap: 8px;
       }
-      .gacha-coral-btn { width: 58px; height: 64px; border-radius: 14px; }
+      .gacha-coral-btn { width: 64px; height: 70px; border-radius: 14px; }
       .quick-nav-pills {
         width: 100%;
         max-width: none;
@@ -946,32 +1074,41 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      color: #3E3731;
-      padding: 7px 22px;
+      color: #3A2E20;
+      padding: 0;
+      margin: 0;
       font-size: 15.5px;
       z-index: 1;
     }
-    .item-caption p::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      z-index: -1;
-      background: #FFFDF8;
+    .item-caption p.use-pill-art {
+      background: none;
+    }
+    .item-caption p.use-pill-art img {
+      height: clamp(44px, 6.2vw, 56px);
+      width: auto;
+      display: block;
+      filter: drop-shadow(0 5px 12px rgba(32, 26, 18, 0.34));
+    }
+    .item-caption p.use-text-pill {
+      padding: 8px 24px;
+      background: linear-gradient(180deg, #BCC65C 0%, #A9B54B 100%);
+      border: 2.5px solid #F2E7C6;
       border-radius: 999px;
-      filter: url(#crayon-edge);
-      box-shadow: 0 4px 12px rgba(0,0,0,0.18);
+      box-shadow: 0 4px 0 #707932, 0 6px 14px rgba(0, 0, 0, 0.24);
+      font-weight: 700;
     }
 
-    /* 右下角小背包点击展开的手账便签收集册 */
+    /* 右下角小背包点击展开的立体绿色皮面手账收集册（图9-图12） */
     .bag-notebook-modal {
       position: fixed;
       inset: 0;
       z-index: 52;
-      background: rgba(30, 28, 25, 0.46);
+      background: rgba(30, 28, 25, 0.44);
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 20px;
+      padding: 16px;
+      perspective: 1200px;
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.24s ease;
@@ -980,62 +1117,115 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
       opacity: 1;
       pointer-events: auto;
     }
+    .bag-book-stage {
+      position: relative;
+      width: min(690px, 94vw);
+      aspect-ratio: 920 / 682;
+      max-height: 86vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .bag-cover-flap {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      height: 96%;
+      width: auto;
+      transform: translate(-50%, -50%) rotateY(0deg);
+      transform-origin: left center;
+      pointer-events: none;
+      z-index: 6;
+      opacity: 0;
+      filter: drop-shadow(0 16px 32px rgba(24, 22, 16, 0.38));
+    }
+    .bag-notebook-modal.opening .bag-cover-flap {
+      animation: bagBookFlipOpen 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes bagBookFlipOpen {
+      0%   { opacity: 1; transform: translate(-50%, -50%) scale(0.92) rotateY(0deg); }
+      65%  { opacity: 0.95; transform: translate(-50%, -50%) scale(1.0) rotateY(-88deg); }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(1.02) rotateY(-115deg); }
+    }
     .bag-notebook-sheet {
       position: relative;
-      width: min(378px, 92vw);
-      max-height: 84vh;
-      overflow-y: auto;
-      background-color: #FBFBF8;
-      background-image:
-        linear-gradient(to right, rgba(218, 213, 204, 0.45) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(218, 213, 204, 0.45) 1px, transparent 1px);
-      background-size: 20px 20px;
-      border-radius: 18px;
-      padding: 24px 18px 18px;
-      box-shadow: 0 14px 36px rgba(28, 24, 20, 0.26);
-      border: 2.5px solid #4A433C;
-      transform: translateY(12px) rotate(-1deg);
-      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      width: 100%;
+      height: 100%;
+      background: url('./ui/bag_book_open.png') center / 100% 100% no-repeat;
+      filter: drop-shadow(0 16px 36px rgba(26, 22, 16, 0.34));
+      transform: scale(0.92) translateY(10px);
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
       text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 0;
+      box-sizing: border-box;
     }
     .bag-notebook-modal.open .bag-notebook-sheet {
-      transform: translateY(0) rotate(-0.6deg);
-    }
-    /* 顶部手账和纸胶带装饰 */
-    .bag-tape {
-      position: absolute;
-      top: -13px; left: 50%;
-      transform: translateX(-50%) rotate(2deg);
-      width: 108px; height: 26px;
-      background: rgba(245, 201, 107, 0.82);
-      filter: url(#crayon-edge);
+      transform: scale(1) translateY(0);
     }
     .bag-sheet-title {
-      font-size: 22px;
-      color: #342F2B;
-      margin-bottom: 4px;
+      position: absolute;
+      top: 1.8%;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 50%;
+      height: 9.8%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: ${FONT};
+      font-size: clamp(16px, 3.1vw, 27px);
+      font-weight: 700;
+      color: #3A2E20;
+      letter-spacing: 1px;
+      pointer-events: none;
+      white-space: nowrap;
     }
     .bag-sheet-sub {
-      font-size: 13px;
-      color: #8A8177;
-      margin-bottom: 14px;
+      position: absolute;
+      top: 13.4%;
+      left: 50%;
+      transform: translateX(-50%);
+      font-family: ${FONT};
+      font-size: clamp(12px, 1.9vw, 17px);
+      color: #6B5542;
+      white-space: nowrap;
+      pointer-events: none;
     }
     .bag-grid {
+      position: absolute;
+      top: 21.5%;
+      bottom: 20.5%;
+      left: 8.2%;
+      right: 8.2%;
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin-bottom: 14px;
+      column-gap: 6.4%;
+      row-gap: 12px;
+      align-content: start;
+      overflow-y: auto;
+      padding: 2px 4px 6px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(150, 134, 108, 0.45) transparent;
+    }
+    .bag-grid::-webkit-scrollbar { width: 5px; }
+    .bag-grid::-webkit-scrollbar-thumb {
+      background: rgba(150, 134, 108, 0.42);
+      border-radius: 999px;
     }
     .bag-slot {
-      background: rgba(255, 253, 248, 0.86);
-      border: 2px dashed #C9C1B6;
-      border-radius: 14px;
-      padding: 8px 6px;
-      min-height: 98px;
+      background: rgba(255, 250, 240, 0.45);
+      border: 2px dashed #CDBEA8;
+      border-radius: 16px;
+      padding: 10px 8px;
+      min-height: clamp(82px, 14vh, 118px);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
+      transition: transform 0.18s ease;
     }
     .bag-slot.wide {
       grid-column: 1 / -1;
@@ -1043,48 +1233,60 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
     }
     .bag-slot.collected {
       border-style: solid;
-      border-color: #82B2E3;
-      background: #FFFDF9;
+      border-width: 2.2px;
+      border-color: #5D98CE;
+      background: rgba(212, 232, 249, 0.78);
     }
     .bag-slot img {
-      width: 62px; height: 62px;
+      width: clamp(46px, 7.2vw, 66px);
+      height: clamp(46px, 7.2vw, 66px);
       object-fit: contain;
       margin-bottom: 4px;
     }
     .bag-slot img.wide-sticker {
       width: 100%;
-      max-width: 132px;
-      height: 58px;
+      max-width: 128px;
+      height: clamp(44px, 6.8vw, 58px);
       object-fit: contain;
     }
     .bag-slot .slot-name {
-      font-size: 14px;
-      color: #3B3530;
+      font-family: ${FONT};
+      font-size: clamp(12px, 1.8vw, 16px);
+      color: #4A392B;
+      font-weight: 600;
     }
     .bag-slot .slot-empty {
-      font-size: 26px;
-      color: #C8C0B4;
+      font-size: clamp(22px, 3.6vw, 32px);
+      color: #9C836B;
       margin-bottom: 4px;
+      line-height: 1;
     }
     .bag-close-btn {
-      position: relative;
+      position: absolute;
+      bottom: 6.4%;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 34.5%;
+      height: 11.2%;
       border: none;
       background: transparent;
-      color: #FFFDF8;
+      color: #3A2E20;
       font-family: ${FONT};
-      font-size: 16px;
-      padding: 8px 30px;
+      font-size: clamp(15px, 2.5vw, 22px);
+      font-weight: 700;
+      letter-spacing: 2px;
       cursor: pointer;
-      z-index: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.16s ease, filter 0.16s ease;
     }
-    .bag-close-btn::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      z-index: -1;
-      background: #3B3530;
-      border-radius: 999px;
-      filter: url(#crayon-edge);
+    .bag-close-btn:hover {
+      transform: translateX(-50%) scale(1.04);
+      filter: brightness(1.04);
+    }
+    .bag-close-btn:active {
+      transform: translateX(-50%) scale(0.97);
     }
   `;
   document.head.appendChild(style);
@@ -1125,18 +1327,22 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
   swapBtn.setAttribute('aria-label', '切换操控角色');
   document.body.appendChild(swapBtn);
 
-  // 左下角珊瑚橙「抽卡」卡包按钮 + 快捷展区导览胶囊（复刻参考图1左下角！）
+  // 左下角手绘感「抽卡」卡袋按钮（图2+图3+图4 边缘光晕/射线）+ 快捷展区导览胶囊
   const leftDock = document.createElement('div');
   leftDock.className = 'left-dock-bar';
   leftDock.innerHTML = `
-    <button type="button" class="gacha-coral-btn" id="dock-gacha-btn" title="进入3D球星抽卡孵化台">
-      <span class="gc-ticket-dot" id="dock-ticket-dot">1</span>
-      <svg width="32" height="32" viewBox="0 0 40 40" fill="none">
-        <rect x="13" y="6" width="19" height="26" rx="4" transform="rotate(9 13 6)" fill="rgba(255,253,248,0.55)"/>
-        <rect x="7" y="7" width="20" height="27" rx="4.5" fill="#FFFDF8"/>
-        <circle cx="17" cy="20.5" r="5" fill="#EA7862"/>
+    <button type="button" class="gacha-coral-btn" id="dock-gacha-btn" title="进入3D球星抽卡孵化台" aria-label="抽卡">
+      <span class="gc-aura"></span>
+      <svg class="gc-edge-fx" viewBox="0 0 110 118" fill="none" aria-hidden="true">
+        <path d="M84 12 L88 21" stroke="#C8A252" stroke-width="4.2" stroke-linecap="round"/>
+        <path d="M95 19 L89 27" stroke="#C8A252" stroke-width="4.2" stroke-linecap="round"/>
+        <path d="M101 30 L92 33" stroke="#C8A252" stroke-width="4.2" stroke-linecap="round"/>
+        <circle cx="15" cy="19" r="3.4" fill="#D4AC56"/>
+        <path d="M90 88 L93 95 L100 98 L93 101 L90 108 L87 101 L80 98 L87 95 Z" fill="#FBE187"/>
       </svg>
-      <span style="font-size:14px;letter-spacing:1px;">抽卡</span>
+      <img class="gc-cards-img" src="./ui/gacha_cards.png" alt="" draggable="false" />
+      <img class="gc-pocket-img" src="./ui/gacha_pocket.png" alt="抽卡" draggable="false" />
+      <span class="gc-ticket-dot" id="dock-ticket-dot">1</span>
     </button>
     <div class="quick-nav-pills">
       <button type="button" class="qnav-pill" data-jump="chronicle">九周年大事记</button>
@@ -1147,7 +1353,8 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
   `;
   document.body.appendChild(leftDock);
 
-  leftDock.querySelector('#dock-gacha-btn').addEventListener('click', (e) => {
+  const gachaBtnEl = leftDock.querySelector('#dock-gacha-btn');
+  gachaBtnEl.addEventListener('click', (e) => {
     e.stopPropagation();
     sfx.boing?.(1);
     onOpenGachaCloseup?.();
@@ -1170,6 +1377,7 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
       dotEl.textContent = String(tickets);
       dotEl.style.display = tickets > 0 ? 'flex' : 'none';
     }
+    gachaBtnEl.classList.toggle('has-tickets', tickets > 0);
   }
   playerStore.onChange?.(() => refreshBagIcon());
   function setDribbleState(isOn) {
@@ -1201,16 +1409,18 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
     if (onSwapCharacter) onSwapCharacter();
   });
 
-  // 2. 手账便签背包弹窗
+  // 2. 立体绿色缝线手账背包弹窗（含图11封面翻开动效 + 图10展开内页）
   const modal = document.createElement('div');
   modal.className = 'bag-notebook-modal';
   modal.innerHTML = `
-    <div class="bag-notebook-sheet">
-      <div class="bag-tape"></div>
-      <div class="bag-sheet-title">吕孟洋的手账小背包</div>
-      <div class="bag-sheet-sub">在世界里探索发现的纪念藏品</div>
-      <div class="bag-grid" id="bag-slots"></div>
-      <button type="button" class="bag-close-btn">合上手账</button>
+    <div class="bag-book-stage">
+      <img class="bag-cover-flap" src="./ui/bag_book_cover.png" alt="" draggable="false" />
+      <div class="bag-notebook-sheet">
+        <div class="bag-sheet-title">足球小将的手账小背包</div>
+        <div class="bag-sheet-sub">在世界里探索发现的纪念藏品</div>
+        <div class="bag-grid" id="bag-slots"></div>
+        <button type="button" class="bag-close-btn">合上手账</button>
+      </div>
     </div>
   `;
   document.body.appendChild(modal);
@@ -1248,17 +1458,20 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
     slotsEl.innerHTML = defs.join('');
   }
 
+  let openAnimTimer = null;
   bagBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     sfx.pop(2);
     renderBagSlots();
-    modal.classList.add('open');
+    modal.classList.add('open', 'opening');
+    if (openAnimTimer) clearTimeout(openAnimTimer);
+    openAnimTimer = setTimeout(() => modal.classList.remove('opening'), 440);
   });
   modal.addEventListener('click', (e) => {
     e.stopPropagation();
-    if (e.target === modal || e.target.classList.contains('bag-close-btn')) {
+    if (e.target === modal || e.target.classList.contains('bag-book-stage') || e.target.classList.contains('bag-close-btn')) {
       sfx.pop(1);
-      modal.classList.remove('open');
+      modal.classList.remove('open', 'opening');
     }
   });
 
@@ -1367,7 +1580,13 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
     itemCtx.clearRect(0, 0, 360, 360);
     if (canvas) itemCtx.drawImage(canvas, 0, 0, 360, 360);
     captionTitleEl.textContent = title;
-    captionSubEl.textContent = subtitle;
+    if (subtitle === '点击任意处收入小背包') {
+      captionSubEl.className = 'use-pill-art';
+      captionSubEl.innerHTML = '<img src="./ui/collect_bag_pill.png" alt="点击任意处收入小背包" draggable="false" />';
+    } else {
+      captionSubEl.className = 'use-text-pill';
+      captionSubEl.textContent = subtitle;
+    }
 
     showcaseLayer.classList.add('active');
     backdropEl.style.opacity = '1';

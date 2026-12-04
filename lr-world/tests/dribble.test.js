@@ -143,3 +143,87 @@ test('longer charges shoot farther while the next ball pops up at the moving pla
   assert.ok(system.pos.distanceTo(char.position) < 0.67);
   assert.ok(system.projectiles.every(({ group }) => !group.visible));
 });
+
+function ballInCharFrame(system, char) {
+  const fx = Math.sin(char.targetHeading);
+  const fz = Math.cos(char.targetHeading);
+  const rx = fz;
+  const rz = -fx;
+  const dx = system.pos.x - char.position.x;
+  const dz = system.pos.z - char.position.z;
+  return {
+    fwd: dx * fx + dz * fz,
+    lat: dx * rx + dz * rz,
+    dist: Math.hypot(dx, dz),
+  };
+}
+
+test('90-degree turn keeps the ball smoothly controlled in front of the body', (t) => {
+  const { system, char, step } = dribbleFixture(t);
+  step(0.8, new Vector3(0, 0, 1));
+
+  const right = new Vector3(1, 0, 0);
+  let minFwd = Infinity;
+  let maxStepJump = 0;
+  let recoveredAt = null;
+  const prev = system.pos.clone();
+
+  for (let i = 1; i <= 40; i++) {
+    step(0.01, right);
+    maxStepJump = Math.max(maxStepJump, system.pos.distanceTo(prev));
+    prev.copy(system.pos);
+    const { fwd } = ballInCharFrame(system, char);
+    minFwd = Math.min(minFwd, fwd);
+    if (recoveredAt === null && fwd >= 0.42) recoveredAt = i * 0.01;
+  }
+
+  const endFrame = ballInCharFrame(system, char);
+  assert.ok(minFwd > -0.15, `expected ball not to lag deeply behind during 90 turn, got ${minFwd}`);
+  assert.ok(recoveredAt !== null && recoveredAt <= 0.22, `expected forward recovery <= 0.22s, got ${recoveredAt}`);
+  assert.ok(Math.abs(endFrame.lat) <= 0.35, `expected tight lateral control after turn, got ${endFrame.lat}`);
+  assert.ok(maxStepJump < 0.25, `expected smooth ball motion without teleportation, got ${maxStepJump}`);
+});
+
+test('180-degree reversal wraps around the feet to the front without lagging behind', (t) => {
+  const { system, char, step } = dribbleFixture(t);
+  step(0.8, new Vector3(1, 0, 0));
+  const initialFlip = ballInCharFrame(system, char);
+
+  const reverse = new Vector3(-1, 0, 0);
+  let minDist = Infinity;
+  let maxStepJump = 0;
+  let recoveredAt = null;
+  let prevFwd = -initialFlip.fwd;
+  const prev = system.pos.clone();
+
+  for (let i = 1; i <= 45; i++) {
+    step(0.01, reverse);
+    maxStepJump = Math.max(maxStepJump, system.pos.distanceTo(prev));
+    prev.copy(system.pos);
+    const { fwd, dist } = ballInCharFrame(system, char);
+    minDist = Math.min(minDist, dist);
+    assert.ok(fwd >= prevFwd - 0.02, `ball slipped further backward after reversal: ${prevFwd} -> ${fwd}`);
+    prevFwd = fwd;
+    if (recoveredAt === null && fwd >= 0.42) recoveredAt = i * 0.01;
+  }
+
+  assert.ok(minDist >= 0.39, `expected body clearance around feet, got minDist ${minDist}`);
+  assert.ok(recoveredAt !== null && recoveredAt <= 0.30, `expected front recovery <= 0.30s, got ${recoveredAt}`);
+  assert.ok(maxStepJump < 0.25, `expected smooth wrap without teleportation, got ${maxStepJump}`);
+});
+
+test('continuous curved steering keeps the ball in front of the player', (t) => {
+  const { system, char, step } = dribbleFixture(t);
+  step(0.5, new Vector3(0, 0, 1));
+
+  let minFwd = Infinity;
+  for (let i = 1; i <= 100; i++) {
+    const angle = i * 0.025;
+    const dir = new Vector3(Math.sin(angle), 0, Math.cos(angle));
+    step(0.01, dir);
+    const { fwd } = ballInCharFrame(system, char);
+    minFwd = Math.min(minFwd, fwd);
+  }
+
+  assert.ok(minFwd > 0.30, `expected ball to remain in front along curve, got minFwd ${minFwd}`);
+});
