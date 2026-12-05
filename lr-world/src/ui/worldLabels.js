@@ -3,7 +3,7 @@ import * as THREE from 'three';
 /**
  * Hand-drawn floating proximity & overview district labels projected from 3D world anchors.
  */
-export function createWorldLabelsUI({ camera, zones = [], isVisible, isOverview, onSelectZone }) {
+export function createWorldLabelsUI({ camera, getCamera, zones = [], isVisible, isOverview, onSelectZone }) {
   const styleId = 'world-labels-style';
   if (!document.getElementById(styleId)) {
     const st = document.createElement('style');
@@ -86,7 +86,7 @@ export function createWorldLabelsUI({ camera, zones = [], isVisible, isOverview,
     const el = document.createElement('button');
     el.type = 'button';
     el.className = 'world-label-pill';
-    el.innerHTML = `<span class="dot" style="background:${z.color || '#f59e0b'}"></span><span>${z.label}</span>${z.sub ? `<span class="sub">${z.sub}</span>` : ''}`;
+    el.innerHTML = `<span class="dot" style="background:${z.color || '#f59e0b'}"></span><span>${z.label}</span>`;
     el.addEventListener('click', (e) => {
       e.stopPropagation();
       onSelectZone?.(z);
@@ -96,75 +96,40 @@ export function createWorldLabelsUI({ camera, zones = [], isVisible, isOverview,
   });
 
   function update(playerPos) {
+    const activeCam = getCamera ? getCamera() : camera;
     const show = isVisible ? isVisible() : true;
-    if (!show || !camera) {
+    const overview = isOverview ? isOverview() : false;
+    // 铁律：角色漫游态全程隐藏 HTML 区名胶囊，仅在全景鸟瞰态显示单行短名（杜绝糊黑板挡字！）
+    if (!show || !overview || !activeCam) {
       layer.style.opacity = '0';
       for (const it of items) it.el.style.display = 'none';
       return;
     }
     layer.style.opacity = '1';
 
-    const overview = isOverview ? isOverview() : false;
     const w = window.innerWidth;
     const h = window.innerHeight;
-    const px = playerPos ? playerPos.x : 0;
-    const pz = playerPos ? playerPos.z : 0;
+    void playerPos;
 
-    // Score distances and filter
-    const scored = [];
     for (const it of items) {
-      const { z } = it;
-      if (overview && z.core === false) {
-        it.el.style.display = 'none';
-        continue;
-      }
-      const dx = z.x - px;
-      const dz = z.z - pz;
-      const dist = Math.hypot(dx, dz);
-      if (!overview && dist > 22) {
-        it.el.style.display = 'none';
-        continue;
-      }
-      scored.push({ it, dist });
-    }
-
-    scored.sort((a, b) => a.dist - b.dist);
-    const maxCount = overview ? scored.length : 5;
-
-    for (let i = 0; i < scored.length; i++) {
-      const { it, dist } = scored[i];
-      if (i >= maxCount) {
-        it.el.style.display = 'none';
-        continue;
-      }
       const { z, el, vec } = it;
-      vec.set(z.x, z.y ?? 2.6, z.z).project(camera);
-      if (vec.z > 1 || vec.x < -1.1 || vec.x > 1.1 || vec.y < -1.1 || vec.y > 1.1) {
+      if (z.core === false) {
+        el.style.display = 'none';
+        continue;
+      }
+      vec.set(z.x, z.y ?? 2.6, z.z).project(activeCam);
+      if (vec.z > 1 || vec.x < -1.08 || vec.x > 1.08 || vec.y < -1.08 || vec.y > 1.08) {
         el.style.display = 'none';
         continue;
       }
       const sx = (vec.x * 0.5 + 0.5) * w;
       const sy = (-vec.y * 0.5 + 0.5) * h;
 
-      let alpha = 1.0;
-      let scale = 1.0;
-      el.classList.toggle('is-overview', overview);
-      el.classList.toggle('is-nearest', !overview && dist <= 9);
-
-      if (!overview) {
-        if (dist <= 9) {
-          alpha = 1.0;
-          scale = i === 0 ? 1.04 : 1.0;
-        } else {
-          const t = Math.min(1, Math.max(0, (dist - 9) / (22 - 9)));
-          alpha = 0.78 - t * (0.78 - 0.15);
-          scale = 0.96 - t * 0.1;
-        }
-      }
-
+      el.classList.add('is-overview');
+      el.classList.remove('is-nearest');
       el.style.display = 'inline-flex';
-      el.style.opacity = alpha.toFixed(3);
-      el.style.transform = `translate(-50%, -100%) translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) scale(${scale.toFixed(3)})`;
+      el.style.opacity = '0.96';
+      el.style.transform = `translate(-50%, -100%) translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0)`;
     }
   }
 

@@ -1,7 +1,7 @@
 // 同一张地面承载封面方格纸与漫游草地，切换时保留世界坐标。
 import * as THREE from 'three';
 
-export function createPaperGround(size = 600, cell = 0.42, turfColor, { stripeColor = turfColor, stripeWidth = 2.7 } = {}) {
+export function createPaperGround(size = 600, cell = 0.42, turfColor, { stripeColor = turfColor, stripeWidth = 2.7, discRadius = 48.0 } = {}) {
   const geo = new THREE.PlaneGeometry(size, size, 1, 1);
   geo.rotateX(-Math.PI / 2);
   const mat = new THREE.ShaderMaterial({
@@ -12,6 +12,7 @@ export function createPaperGround(size = 600, cell = 0.42, turfColor, { stripeCo
       uTurf: { value: new THREE.Color(turfColor) },
       uTurfStripe: { value: new THREE.Color(stripeColor) },
       uStripeWidth: { value: Math.max(stripeWidth, 0.1) },
+      uDiscRadius: { value: discRadius },
       uTurfBlend: { value: 0 },
     },
     vertexShader: /* glsl */`
@@ -24,7 +25,7 @@ export function createPaperGround(size = 600, cell = 0.42, turfColor, { stripeCo
     fragmentShader: /* glsl */`
       uniform float uCell;
       uniform vec3 uPaper, uLine, uTurf, uTurfStripe;
-      uniform float uTurfBlend, uStripeWidth;
+      uniform float uTurfBlend, uStripeWidth, uDiscRadius;
       varying vec3 vWorld;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
       float noise(vec2 p){
@@ -66,14 +67,23 @@ export function createPaperGround(size = 600, cell = 0.42, turfColor, { stripeCo
         float clumps = (noise(world * 2.2) - 0.5) * 0.055;
         float blades = (noise(world * vec2(37.0, 15.0)) - 0.5) * 0.14;
         blades *= 1.0 - smoothstep(0.018, 0.085, pixel);
-        return grass * (1.0 + clumps + blades);
+        vec3 col = grass * (1.0 + clumps + blades);
+
+        // 居中仅保留柔和浅奶油中圈与中线，彻底移除最外围硬方框线
+        float lw = max(0.16, pixel * 1.4);
+        float centerLine = (1.0 - smoothstep(0.0, lw, abs(world.x))) * step(abs(world.y), 28.0);
+        float centerRing = 1.0 - smoothstep(0.0, lw, abs(length(world) - 13.0));
+        float chalkMask = clamp(max(centerLine * 0.55, centerRing * 0.85), 0.0, 1.0);
+        vec3 chalkCol = vec3(0.965, 0.945, 0.875);
+        return mix(col, chalkCol, chalkMask * 0.26);
       }
       void main(){
         vec2 world = vWorld.xz;
         float pixel = max(fwidth(world.x), fwidth(world.y));
-        vec3 col = uTurfBlend < 1.0 ? paperColor(world) : uTurf;
-        if (uTurfBlend > 0.0) {
-          col = mix(col, turfColor(world, pixel), uTurfBlend);
+        float blend = clamp(uTurfBlend, 0.0, 1.0);
+        vec3 col = blend < 1.0 ? paperColor(world) : turfColor(world, pixel);
+        if (blend > 0.0 && blend < 1.0) {
+          col = mix(col, turfColor(world, pixel), blend);
         }
         gl_FragColor = vec4(col,1.0);
         #include <colorspace_fragment>

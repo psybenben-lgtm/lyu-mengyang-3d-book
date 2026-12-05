@@ -131,10 +131,11 @@ export class GachaScene {
     [[5.2, 5.45], [3.6, 3.82]].forEach(([a, b]) => {
       const ring = new THREE.Mesh(
         new THREE.RingGeometry(a, b, 48),
-        new THREE.MeshBasicMaterial({ color: 0xE7D6B8, side: THREE.DoubleSide })
+        new THREE.MeshStandardMaterial({ color: 0xE7D6B8, roughness: 0.92, side: THREE.DoubleSide })
       );
       ring.rotation.x = -Math.PI / 2;
       ring.position.y = 0.065;
+      ring.receiveShadow = true;
       plazaGroup.add(ring);
     });
 
@@ -149,10 +150,11 @@ export class GachaScene {
     starShape.closePath();
     const starMesh = new THREE.Mesh(
       new THREE.ShapeGeometry(starShape),
-      new THREE.MeshBasicMaterial({ color: 0xF5D47A, side: THREE.DoubleSide })
+      new THREE.MeshStandardMaterial({ color: 0xF5D47A, roughness: 0.88, side: THREE.DoubleSide })
     );
     starMesh.rotation.x = -Math.PI / 2;
     starMesh.position.y = 0.068;
+    starMesh.receiveShadow = true;
     plazaGroup.add(starMesh);
     this.house.add(this.regPart(plazaGroup, 0.0, 0.36, 'pop'));
 
@@ -295,16 +297,16 @@ export class GachaScene {
     const backAngle = Math.atan2(-0.85, 0.53);
     STANDEE_CHARACTERS.forEach((ch, i) => {
       const a = backAngle + THREE.MathUtils.degToRad(-66 + i * 33);
-      const sx = Math.cos(a) * 4.75;
-      const sz = Math.sin(a) * 4.75;
+      const sx = Math.cos(a) * 3.85;
+      const sz = Math.sin(a) * 3.85;
       const standGrp = new THREE.Group();
       standGrp.position.set(sx, 0, sz);
       standGrp.rotation.y = this.towerFaceYaw + (a - backAngle) * 0.35;
 
-      const base = new THREE.Mesh(roundedBoxGeo(1.05, 0.18, 0.52, 0.06), clayMat(0xFAF3E6, 0.85));
-      base.position.y = 0.09;
-      const badge = new THREE.Mesh(roundedBoxGeo(0.95, 0.14, 0.08, 0.03), clayMat(ch.color, 0.82));
-      badge.position.set(0, 0.14, 0.25);
+      const base = new THREE.Mesh(roundedBoxGeo(0.76, 0.14, 0.40, 0.05), clayMat(0xFAF3E6, 0.85));
+      base.position.y = 0.07;
+      const badge = new THREE.Mesh(roundedBoxGeo(0.68, 0.11, 0.06, 0.025), clayMat(ch.color, 0.82));
+      badge.position.set(0, 0.10, 0.19);
       standGrp.add(base, badge);
 
       const t = texLoader.load(ch.img);
@@ -317,14 +319,14 @@ export class GachaScene {
         side: THREE.DoubleSide,
         toneMapped: false,
       });
-      const cardMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.52, 1.72), cardMat);
-      cardMesh.position.set(0, 1.06, 0);
-      cardMesh.rotation.x = -0.14;
+      const cardMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 1.10), cardMat);
+      cardMesh.position.set(0, 0.72, 0);
+      cardMesh.rotation.x = -0.12;
       cardMesh.userData.standeeChar = ch;
       standGrp.add(cardMesh);
 
       const sh = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.35, 0.72),
+        new THREE.PlaneGeometry(0.92, 0.48),
         new THREE.MeshBasicMaterial({ map: blobShadowTexture(), transparent: true, depthWrite: false, opacity: 0.42 })
       );
       sh.rotation.x = -Math.PI / 2;
@@ -335,6 +337,51 @@ export class GachaScene {
       this.standees.push(standGrp);
       this.clickables.push(cardMesh);
       this.house.add(this.regPart(standGrp, 0.26 + i * 0.07, 0.42, 'pop'));
+    });
+
+    // 3.5 星光广场庆典礼品盒簇与漂浮彩色气球花坛（让中心广场热闹丰富、拒绝空旷）
+    const giftSpecs = [
+      { x: 2.8, z: 2.2, s: 1.0, col: 0xE0675A, rib: 0xF2C866 },
+      { x: 3.5, z: 1.5, s: 0.75, col: 0x9DC3E0, rib: 0xFAF3E6 },
+      { x: -3.4, z: -2.4, s: 0.92, col: 0xF2C866, rib: 0xE0675A },
+    ];
+    giftSpecs.forEach((gf, gi) => {
+      const gg = new THREE.Group();
+      gg.position.set(gf.x, 0, gf.z);
+      gg.rotation.y = gi * 0.65;
+      const box = new THREE.Mesh(roundedBoxGeo(0.68 * gf.s, 0.56 * gf.s, 0.68 * gf.s, 0.07), clayMat(gf.col, 0.82));
+      box.position.y = 0.28 * gf.s;
+      const lid = new THREE.Mesh(roundedBoxGeo(0.74 * gf.s, 0.14 * gf.s, 0.74 * gf.s, 0.05), clayMat(gf.col, 0.80));
+      lid.position.y = 0.58 * gf.s;
+      const r1 = new THREE.Mesh(roundedBoxGeo(0.76 * gf.s, 0.64 * gf.s, 0.12 * gf.s, 0.02), clayMat(gf.rib, 0.76));
+      r1.position.y = 0.34 * gf.s;
+      const r2 = new THREE.Mesh(roundedBoxGeo(0.12 * gf.s, 0.64 * gf.s, 0.76 * gf.s, 0.02), clayMat(gf.rib, 0.76));
+      r2.position.y = 0.34 * gf.s;
+      gg.add(box, lid, r1, r2);
+      this.house.add(this.regPart(gg, 0.34 + gi * 0.06, 0.36, 'pop'));
+    });
+
+    const balloonSpots = [[4.4, -2.2], [-4.5, 1.4], [2.4, 4.4]];
+    const bCols = [0xF2B6C6, 0xF2C866, 0x9DC3E0, 0x7FB7A8];
+    balloonSpots.forEach(([bx, bz], bi) => {
+      const bg = new THREE.Group();
+      bg.position.set(bx, 0, bz);
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.24, 12), clayMat(0xFAF3E6, 0.86));
+      pot.position.y = 0.12;
+      bg.add(pot);
+      for (let k = 0; k < 3; k++) {
+        const ang = (k / 3) * Math.PI * 2 + bi;
+        const h = 1.45 + k * 0.26;
+        const ox = Math.cos(ang) * 0.22;
+        const oz = Math.sin(ang) * 0.22;
+        const str = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, h, 6), clayMat(0xD8CFC2, 0.9));
+        str.position.set(ox * 0.5, h * 0.5, oz * 0.5);
+        const bal = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), clayMat(bCols[(bi + k) % bCols.length], 0.72));
+        bal.scale.set(0.92, 1.15, 0.92);
+        bal.position.set(ox, h + 0.12, oz);
+        bg.add(str, bal);
+      }
+      this.house.add(this.regPart(bg, 0.38 + bi * 0.05, 0.40, 'rise'));
     });
 
     // 4. 西南角票根亭（领取 NO.00xxxx 专属编号 + 抽卡券）

@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { blobShadowTexture, redMarkerTexture } from './textures.js';
+import { ENTRY_STOMP_TIMING, OUTFIT_SHOW_TIMING } from './config/bookManifest.js';
 
 const DEFORM_GLSL = /* glsl */`
 uniform float uLegL, uLegR, uLift;
@@ -71,7 +72,7 @@ class BaseCharacter {
     this.idleTime = 0;
     this.gesture = null;       // { type, t, dur }
     this.nextGesture = 2.5;
-    this.forced = null;        // { type: 'cheer' | 'kick', t }
+    this.forced = null;        // { type: 'cheer' | 'kick' | 'outfit' | 'entryStomp', t }
     this.dribbleFlick = null;  // { side: 1 | -1, t, dur }
     this.visibleScale = 1;
     this.isMain = true;
@@ -209,7 +210,7 @@ class BaseCharacter {
 
     if (this.forced) {
       const f = this.forced;
-      f.t += dt;
+      if (f.type !== 'outfit' && f.type !== 'entryStomp') f.t += dt;
       if (f.type === 'cheer') {
         const k = Math.min(1, f.t / 0.2);
         armRaiseL = armRaiseR = k * (1.3 + Math.sin(f.t * 16) * 0.22);
@@ -224,6 +225,44 @@ class BaseCharacter {
         jumpY = Math.sin(Math.min(1, Math.max(0, (t - 0.2) / 0.4)) * Math.PI) * 0.28;
         armRaiseL = fwd * 0.9;
         armRaiseR = back * 0.6;
+      } else if (f.type === 'entryStomp') {
+        const { impact, release } = ENTRY_STOMP_TIMING;
+        const ease = THREE.MathUtils.smoothstep;
+        const crouch = ease(f.t, 0, 0.12) * (1 - ease(f.t, 0.12, 0.23));
+        const lift = ease(f.t, 0.10, 0.24) * (1 - ease(f.t, 0.24, impact));
+        const landing = ease(f.t, impact - 0.04, impact) * (1 - ease(f.t, impact, 0.46));
+        const lookUp = ease(f.t, 0.40, 0.52) * (1 - ease(f.t, 0.52, release));
+        jumpY = lift * 0.14;
+        legKick = lift * 0.86;
+        flickL = -lift * 0.16;
+        bodyLean = 0.21 * (crouch + landing) - 0.07 * lookUp;
+        squash = -0.12 * crouch - 0.15 * landing;
+        headNod = 0.25 * (crouch + lift) - 0.19 * lookUp;
+        armRaiseL = 0.54 * lift + 0.49 * lookUp;
+        armRaiseR = 0.34 * lift + 0.68 * lookUp;
+      } else if (f.type === 'outfit') {
+        const t = f.t;
+        const { takeoff, burst, land, duration } = OUTFIT_SHOW_TIMING;
+        const ease = THREE.MathUtils.smoothstep;
+        const prep = ease(t, 0.02, 0.13) * (1 - ease(t, 0.13, takeoff + 0.06));
+        const flight = THREE.MathUtils.clamp((t - takeoff) / (land - takeoff), 0, 1);
+        const hop = Math.sin(flight * Math.PI);
+        const impact = ease(t, land - 0.025, land + 0.065) * (1 - ease(t, land + 0.065, land + 0.18));
+        const salute = ease(t, land + 0.07, land + 0.20) * (1 - ease(t, duration - 0.28, duration - 0.03));
+        const open = ease(t, burst - 0.055, burst + 0.07) * (1 - ease(t, burst + 0.08, land));
+        const swing = Math.sin(t * 18);
+        jumpY = hop * (f.reduced ? 0.17 : 0.49);
+        squash = -0.16 * prep - 0.13 * impact + 0.045 * hop;
+        bodyLean = 0.29 * prep - 0.15 * hop + 0.17 * impact;
+        armRaiseL = 0.62 * prep + 0.60 * hop + 0.64 * open + (0.91 + 0.08 * swing) * salute;
+        armRaiseR = 0.69 * prep + 0.68 * hop + 0.55 * open + (1.56 + 0.17 * swing) * salute;
+        armSwingL = 0.33 * prep - 0.38 * hop + 0.26 * salute;
+        armSwingR = -0.44 * prep + 0.21 * hop + 0.30 * salute;
+        flickL -= 0.13 * hop;
+        flickR += 0.32 * hop;
+        headNod = 0.20 * prep - 0.14 * salute;
+        headRoll = -0.06 * hop + 0.15 * salute;
+        this.body.rotation.y = f.reduced ? 0.24 * hop : Math.PI * 2 * ease(t, takeoff, burst + 0.07);
       }
     }
 

@@ -110,20 +110,46 @@ export class EntranceScene {
 
     this.house.add(this.anim.reg(archGrp, 0.02, 0.48, 'pop'));
 
-    // 2. 路边四盏足球灯罩小路灯
-    const lampSpots = [[-2.4, -2.2], [2.4, -2.2], [-2.5, 2.4], [2.5, 2.4]];
+    // 2. 路边四盏对称星光足球路灯 + 迎宾仪仗刀旗与花坛（远离高架桥与拱门柱脚，干净对称）
+    const lampSpots = [[-2.8, -3.4], [2.8, -3.4], [-3.2, -0.6], [3.2, -0.6]];
     lampSpots.forEach(([lx, lz], i) => {
       const lGrp = new THREE.Group();
       lGrp.position.set(lx, 0, lz);
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 1.55, 10), clayMat(0x4A433D, 0.85));
-      pole.position.y = 0.77;
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 1.65, 10), clayMat(0x4A433D, 0.85));
+      pole.position.y = 0.82;
       const shade = new THREE.Mesh(
         new THREE.SphereGeometry(0.22, 14, 12),
-        new THREE.MeshStandardMaterial({ color: 0xFFF2C8, emissive: 0xF5D27A, emissiveIntensity: 0.42, roughness: 0.6 })
+        new THREE.MeshStandardMaterial({ color: 0xFFF2C8, emissive: 0xF5D27A, emissiveIntensity: 0.45, roughness: 0.55 })
       );
-      shade.position.y = 1.62;
-      lGrp.add(pole, shade);
-      this.house.add(this.anim.reg(lGrp, 0.14 + i * 0.08, 0.38, 'rise'));
+      shade.position.y = 1.72;
+      const planter = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.36, 0.22, 12), clayMat(0xFAF3E6, 0.86));
+      planter.position.y = 0.11;
+      const bush = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), clayMat(i % 2 ? 0x85A572 : 0xE8B8C2, 0.84));
+      bush.scale.set(1.1, 0.65, 1.1);
+      bush.position.y = 0.28;
+      lGrp.add(pole, shade, planter, bush);
+      this.house.add(this.anim.reg(lGrp, 0.10 + i * 0.05, 0.36, 'rise'));
+    });
+
+    // 两侧远处退让位迎宾刀旗 + 气球簇（完全避开正面视角与右侧展板，导览时从地面伸长展开）
+    const flagCols = [0xE0675A, 0xF2C866];
+    [[-4.4, -0.8], [4.6, -1.2]].forEach(([fx, fz], i) => {
+      const fg = new THREE.Group();
+      fg.position.set(fx, 0, fz);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.14, 12), clayMat(0xFAF3E6, 0.86));
+      base.position.y = 0.07;
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, 2.25, 8), clayMat(0x7A7068, 0.82));
+      pole.position.y = 1.12;
+      const cloth = new THREE.Mesh(roundedBoxGeo(0.46, 1.18, 0.03, 0.02), clayMat(flagCols[i % flagCols.length], 0.84));
+      cloth.position.set(fx < 0 ? 0.26 : -0.26, 1.56, 0);
+      fg.add(base, pole, cloth);
+      [[-0.10, 2.42, 0.08, 0xF2B6C6], [0.12, 2.55, -0.06, 0xF2C866]].forEach(([bx, by, bz, bc]) => {
+        const bal = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), clayMat(bc, 0.72));
+        bal.scale.set(0.95, 1.15, 0.95);
+        bal.position.set(bx, by, bz);
+        fg.add(bal);
+      });
+      this.house.add(this.anim.reg(fg, 0.42 + i * 0.14, 0.42, 'rise'));
     });
 
     // 3. 游园导览预告牌（点击弹出游玩指南）

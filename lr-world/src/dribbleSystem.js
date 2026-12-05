@@ -1,6 +1,32 @@
 // 漫游足球：交替轻触、蓄力起脚与脚边弹出下一颗球。
 import * as THREE from 'three';
-import { blobShadowTexture, createSoccerBallGeometry } from './textures.js';
+import { blobShadowTexture, createSoccerBallGeometry, canvasTexture } from './textures.js';
+
+export function makeDribbleBallTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#FAF6EE';
+  ctx.fillRect(0, 0, 512, 256);
+  ctx.fillStyle = '#2F2C2A';
+  for (let row = 0; row < 3; row++) {
+    for (let col = 0; col < 6; col++) {
+      const cx = (col + (row % 2) * 0.5) * 86;
+      const cy = 44 + row * 84;
+      ctx.beginPath();
+      for (let i = 0; i < 5; i++) {
+        const a = -Math.PI / 2 + (i * Math.PI * 2) / 5;
+        const px = cx + Math.cos(a) * 20;
+        const py = cy + Math.sin(a) * 20;
+        i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+  return canvasTexture(c);
+}
 import { sfx } from './audio.js';
 
 const MIN_CHARGE = 0.22;
@@ -391,7 +417,7 @@ export class DribbleSystem {
     sfx.kick();
   }
 
-  advanceFreeBall(shot, dt, world, limitX, limitZ) {
+  advanceFreeBall(shot, dt, world, limitX, limitZ, limitRadius = Infinity) {
     const { group, mesh, shadow, pos, vel } = shot;
     shot.age += dt;
     if (shot.age >= SHOT_END) {
@@ -428,7 +454,7 @@ export class DribbleSystem {
     const lastX = pos.x, lastZ = pos.z;
     pos.x += vel.x * dt;
     pos.z += vel.z * dt;
-    if (Math.abs(pos.x) > limitX || Math.abs(pos.z) > limitZ) {
+    if (Math.abs(pos.x) > limitX || Math.abs(pos.z) > limitZ || Math.hypot(pos.x, pos.z) > limitRadius) {
       group.visible = false;
       return;
     }
@@ -455,7 +481,7 @@ export class DribbleSystem {
     this.renderBall(group, mesh, shadow, pos, opacity);
   }
 
-  step({ dt, char, world, wantDir, hasInput, distToFinalTarget = 99, mapLimitX, mapLimitZ }) {
+  step({ dt, char, world, wantDir, hasInput, distToFinalTarget = 99, mapLimitX, mapLimitZ, mapRadius = Infinity }) {
     if (!this.active) return { handled: false, moving: false, speedNorm: 0 };
     this.updatePuffs(dt);
     this.actionTime += dt;
@@ -477,6 +503,12 @@ export class DribbleSystem {
       char.position.x = THREE.MathUtils.clamp(x + wantDir.x * step, -mapLimitX, mapLimitX);
       char.position.z = THREE.MathUtils.clamp(z + wantDir.z * step, -mapLimitZ, mapLimitZ);
       world.resolve(char.position, 0.32);
+      const charRadius = Math.hypot(char.position.x, char.position.z);
+      if (charRadius > mapRadius) {
+        const scale = mapRadius / charRadius;
+        char.position.x *= scale;
+        char.position.z *= scale;
+      }
       const moved = Math.hypot(char.position.x - x, char.position.z - z);
       if (dt > 1e-5) {
         charVelX = (char.position.x - x) / dt;
@@ -500,8 +532,9 @@ export class DribbleSystem {
     const lastZ = this.pos.z;
     const limitX = mapLimitX - this.ballRadius;
     const limitZ = mapLimitZ - this.ballRadius;
+    const limitRadius = mapRadius - this.ballRadius;
     for (const shot of this.projectiles) {
-      if (shot.group.visible) this.advanceFreeBall(shot, dt, world, limitX, limitZ);
+      if (shot.group.visible) this.advanceFreeBall(shot, dt, world, limitX, limitZ, limitRadius);
     }
 
     if (this.action === 'respawn') {
@@ -530,6 +563,12 @@ export class DribbleSystem {
 
     this.pos.x = THREE.MathUtils.clamp(this.pos.x, -limitX, limitX);
     this.pos.z = THREE.MathUtils.clamp(this.pos.z, -limitZ, limitZ);
+    const ballDistance = Math.hypot(this.pos.x, this.pos.z);
+    if (ballDistance > limitRadius) {
+      const scale = limitRadius / ballDistance;
+      this.pos.x *= scale;
+      this.pos.z *= scale;
+    }
     this.rollBall(this.ballMesh, this.pos.x - lastX, this.pos.z - lastZ);
     this.renderBall();
     return { handled: true, moving: speedNorm > 0, speedNorm };

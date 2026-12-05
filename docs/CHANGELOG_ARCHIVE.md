@@ -4,6 +4,16 @@
 
 ---
 
+## `v0.5.6` — 2026-12-05（2034 主题区、杭州试训/星动等新展区与抽卡卡池扩展）
+
+- **新增展区与互动演出**：
+  - 新增 `cup2034*`、`hangzhou*`、`portaFesta*`、`recruitScene.js`、`starMovementScene.js`、`tsinghuaSignScene.js`、`outfitShow.js`、`outfits.js` 与 `exhibitRegistry.js` 等新展区模块，以及 `portalBootIntro.js` 传送门引导；
+  - 扩展 `gacha` 卡池与卡背/卡面资源（`card_*_v2.png`、`card_*_back.png`、`pack_front.webp`、`pack_back.webp`）。
+- **移动端适配与构建校验**：
+  - `index.html` 已配置 `viewport-fit=cover` 与移动端禁缩放视口，`npm run build`（2.72s）与 `tests/dribble.test.js`（8/8）全部通过。
+
+---
+
 ## `v0.5.5` — 2026-12-04（新园区场景群、抽卡系统重构与导览升级）
 
 - **全新园区 3D 场景群接入**：

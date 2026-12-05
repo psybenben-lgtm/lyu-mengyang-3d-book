@@ -131,6 +131,12 @@ function noise(dur, vol = 0.1, freq = 1200, q = 0.8, delay = 0, type = 'bandpass
 }
 
 export const sfx = {
+  tryoutWhistle() {
+    noise(0.12, 0.023, 2840, 0.9);
+    tone('sine', 1920, 2280, 0.12, 0.069);
+    tone('sine', 2260, 2110, 0.30, 0.067, 0.085);
+    tone('sine', 2310, 2160, 0.24, 0.025, 0.095);
+  },
   pencil() { noise(0.18, 0.08, 3200, 1.5); noise(0.12, 0.05, 4200, 2, 0.12); },
   pop(p = 0) { tone('sine', 330 + p * 40, 760 + p * 60, 0.12, 0.12); },
   boing(p = 0) { tone('triangle', 220 + p * 20, 520 + p * 30, 0.18, 0.1); tone('sine', 520 + p * 30, 300, 0.2, 0.05, 0.08); },

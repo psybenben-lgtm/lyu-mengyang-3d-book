@@ -8,6 +8,8 @@ import { makePenaltyPitchDecal } from './turfArt.js';
 import { sfx } from './audio.js';
 import { BravaCelebration, GOAL_TIME, PHOTO_TIME } from './scenes/bravaCelebration.js';
 import { bravaAlbum } from './ui/bravaAlbum.js';
+import { makeSignBoard } from './scenes/clayHelpers.js';
+import { getStoryDialogueUI } from './ui/dialogueBox.js';
 
 const PITCH_READY_TIME = 1.77;
 const KICK_CONTACT_TIME = .78;
@@ -77,6 +79,16 @@ export class PitchScene {
     this.album.open();
   }
 
+  openStoryDialogue() {
+    sfx.pop?.(2);
+    getStoryDialogueUI().showDialogue({
+      speaker: '2026·04 · 西班牙 Brava 国际杯点球舞台',
+      speakerColor: '#4B8258',
+      html: '<b>中国足球小将 2014 级</b>在西班牙 Brava 国际杯决赛点球大战一锤定音夺冠！<br/>👉 点击球门前方的<b>⚽ 射门图标</b>可亲身主罚点球、触发球网震颤与场边吉祥物欢呼，结束后还能翻阅冠军相册！',
+      hint: '点击任意空白处关闭 ▼',
+    });
+  }
+
   async init() {
     // 1. 与中央广场使用相同蜡笔笔触的禁区线，保留触发前的草地底垫。
     const fieldDecal = makePenaltyPitchDecal(this.groundArt);
@@ -128,6 +140,18 @@ export class PitchScene {
     await this.show.init();
     this.album = bravaAlbum(() => this.finishShot());
     this.buildBall();
+
+    // Brava 点球舞台解说提示立牌（引导玩家点击足球射门或相册留念）
+    this.storyBoard = makeSignBoard(['2026 Brava 点球决胜', '点足球主罚 · 点立牌看故事'], {
+      w: 2.05, h: 0.78, postH: 0.56, bg: '#FFF8EA', border: '#4B8258', fg: '#2C5C3E', fs: 28, fs2: 20,
+    });
+    this.storyBoard.position.set(2.45, 0, 1.35);
+    this.storyBoard.rotation.y = -0.52;
+    this.storyHit = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.8, 1.2), new THREE.MeshBasicMaterial({ visible: false }));
+    this.storyHit.position.set(2.45, 0.9, 1.35);
+    this.storyHit.userData.pitchStory = true;
+    this.root.add(this.storyBoard, this.storyHit);
+    this.show.clickables.push(this.storyHit);
 
     // 初始全部隐藏 3D 舞台元素
     this.applyBuildProgress(0, false);

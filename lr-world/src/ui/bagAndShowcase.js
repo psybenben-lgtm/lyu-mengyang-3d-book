@@ -830,12 +830,69 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
       transition: opacity 0.35s ease, transform 0.30s cubic-bezier(0.34, 1.56, 0.64, 1);
       font-family: ${FONT};
     }
+    .left-dock-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+      pointer-events: none;
+    }
+    .star-quest-pill {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 2px solid #3A322C;
+      background: linear-gradient(135deg, #FFF7D6 0%, #FCE89C 100%);
+      color: #4A3516;
+      font-family: ${FONT};
+      font-size: 12.5px;
+      font-weight: 800;
+      box-shadow: 0 3px 0 #3A322C, 0 5px 12px rgba(45, 38, 30, 0.14);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.16s ease;
+    }
+    .star-quest-pill:hover { transform: translateY(-2px); }
+    .star-quest-popover {
+      position: fixed;
+      left: max(18px, env(safe-area-inset-left, 18px));
+      bottom: max(116px, env(safe-area-inset-bottom, 116px));
+      z-index: 44;
+      width: min(312px, calc(100vw - 36px));
+      background: #FCF8EE;
+      border: 2.5px solid #3A322C;
+      border-radius: 20px;
+      padding: 12px 14px;
+      box-shadow: 0 5px 0 #3A322C, 0 16px 32px rgba(34, 28, 22, 0.24);
+      font-family: ${FONT};
+      color: #3A322C;
+      display: none;
+    }
+    .star-quest-popover.open { display: block; }
+    .sq-head {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 14.5px; font-weight: 800; margin-bottom: 6px;
+    }
+    .sq-sub { font-size: 11.5px; color: #746454; margin-bottom: 8px; }
+    .sq-list { display: flex; flex-direction: column; gap: 5px; max-height: 240px; overflow-y: auto; }
+    .sq-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 6px 10px; border-radius: 12px;
+      background: #F4EAD6; border: 1.5px solid #DFD2B8;
+      font-size: 12px; cursor: pointer; transition: transform 0.14s ease, background 0.14s ease;
+    }
+    .sq-row:hover { background: #FCEEC8; transform: translateX(2px); }
+    .sq-row.done { background: #E4F2DD; border-color: #7DB875; color: #2D5C2B; }
     .left-dock-bar.visible {
       opacity: 1;
       pointer-events: none;
       transform: none;
     }
     .left-dock-bar.visible .gacha-coral-btn,
+    .left-dock-bar.visible .star-quest-pill,
     .left-dock-bar.visible .qnav-pill {
       pointer-events: auto;
     }
@@ -1329,7 +1386,7 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
   swapBtn.setAttribute('aria-label', '切换操控角色');
   document.body.appendChild(swapBtn);
 
-  // 左下角手绘感「抽卡」卡袋按钮（图2+图3+图4 边缘光晕/射线）+ 快捷展区导览胶囊
+  // 左下角手绘感「抽卡」卡袋按钮 + 星章集换任务气泡 + 5大核心板块快捷导览胶囊
   const leftDock = document.createElement('div');
   leftDock.className = 'left-dock-bar';
   leftDock.innerHTML = `
@@ -1346,32 +1403,85 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
       <img class="gc-pocket-img" src="./ui/gacha_pocket.png" alt="抽卡" draggable="false" />
       <span class="gc-ticket-dot" id="dock-ticket-dot">1</span>
     </button>
-    <div class="quick-nav-pills">
-      <button type="button" class="qnav-pill" data-jump="entrance">入园站</button>
-      <button type="button" class="qnav-pill" data-jump="gacha">抽卡广场</button>
-      <button type="button" class="qnav-pill" data-jump="expedition">远征列车</button>
-      <button type="button" class="qnav-pill" data-jump="italy_flip">意大利夺冠</button>
-      <button type="button" class="qnav-pill" data-jump="pitch">Brava球场</button>
-      <button type="button" class="qnav-pill" data-jump="stadium_2034">2034杯</button>
-      <button type="button" class="qnav-pill" data-jump="locker">更衣室</button>
-      <button type="button" class="qnav-pill" data-jump="dream_space">造梦空间</button>
-      <button type="button" class="qnav-pill" data-jump="brand_reserved">品牌预留区</button>
+    <div class="left-dock-stack">
+      <button type="button" class="star-quest-pill" id="dock-star-quest-pill" title="查看星章收集任务并直达对应站台">⭐ 星章任务 <b id="dock-star-count">0</b>/8 · 领抽卡券</button>
+      <div class="quick-nav-pills" id="quick-nav-pills">
+        <button type="button" class="qnav-pill" data-jump="entrance">🚪 入园口</button>
+        <button type="button" class="qnav-pill" data-jump="expedition">🚂 九周年列车</button>
+        <button type="button" class="qnav-pill" data-jump="gacha">🎰 星光抽卡台</button>
+        <button type="button" class="qnav-pill" data-jump="stadium_2034">🏟 2034赛场</button>
+        <button type="button" class="qnav-pill" data-jump="brand_reserved">🤝 同行者大道</button>
+        <button type="button" class="qnav-pill" data-jump="dream_space">✨ 造梦空间</button>
+      </div>
     </div>
   `;
+  leftDock.addEventListener('pointerdown', (e) => e.stopPropagation());
   document.body.appendChild(leftDock);
+
+  const starQuestPop = document.createElement('div');
+  starQuestPop.className = 'star-quest-popover';
+  starQuestPop.id = 'star-quest-popover';
+  starQuestPop.innerHTML = `
+    <div class="sq-head"><span>⭐ 九周年星章收集任务</span><button type="button" id="sq-close" style="border:none;background:none;font-size:16px;cursor:pointer;color:#3A322C;">✕</button></div>
+    <div class="sq-sub">每在远征站台点亮收集 <b>2 颗星章</b>，立即获赠 <b>+1 张抽卡券 🎟</b>！（点击条目直达）</div>
+    <div class="sq-list" id="sq-list"></div>
+  `;
+  starQuestPop.addEventListener('pointerdown', (e) => e.stopPropagation());
+  document.body.appendChild(starQuestPop);
+
+  const STAR_MILESTONES = [
+    { year: '2017·08', title: '一纸招募始发站', dest: 'recruit_origin' },
+    { year: '2018·12', title: '清华附中马约翰班', dest: 'tsinghua' },
+    { year: '2018·08', title: '德国广域星空杯', dest: 'star_movement' },
+    { year: '2023·04', title: '达姆 U14 留洋站', dest: 'expedition' },
+    { year: '2024',    title: '荷兰风车 Marveld 杯', dest: 'expedition' },
+    { year: '2025',    title: '黄潜西甲启航站', dest: 'expedition' },
+    { year: '2026',    title: '小将的今年荣耀站', dest: 'italy_flip' },
+    { year: '2034',    title: '苏州 2034 成长看台', dest: 'stadium_2034' },
+  ];
+
+  function renderStarQuestList() {
+    const inv = playerStore.profile?.inventory || [];
+    const listEl = starQuestPop.querySelector('#sq-list');
+    listEl.innerHTML = '';
+    STAR_MILESTONES.forEach((m) => {
+      const done = inv.some((x) => x.id === `chronicle_${m.year}`);
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'sq-row' + (done ? ' done' : '');
+      row.innerHTML = `<span><b>${m.year}</b> · ${m.title}</span><span>${done ? '✓ 已得星' : '前往 →'}</span>`;
+      row.onclick = (e) => {
+        e.stopPropagation();
+        sfx.pop?.(1);
+        starQuestPop.classList.remove('open');
+        onQuickJump?.(m.dest);
+      };
+      listEl.appendChild(row);
+    });
+  }
+
+  starQuestPop.querySelector('#sq-close').onclick = () => starQuestPop.classList.remove('open');
+  leftDock.querySelector('#dock-star-quest-pill').addEventListener('click', (e) => {
+    e.stopPropagation();
+    sfx.pop?.(1);
+    renderStarQuestList();
+    starQuestPop.classList.toggle('open');
+  });
+  leftDock.querySelectorAll('.qnav-pill[data-jump]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      sfx.pop?.(1);
+      starQuestPop.classList.remove('open');
+      onQuickJump?.(btn.dataset.jump);
+    });
+  });
 
   const gachaBtnEl = leftDock.querySelector('#dock-gacha-btn');
   gachaBtnEl.addEventListener('click', (e) => {
     e.stopPropagation();
     sfx.boing?.(1);
+    starQuestPop.classList.remove('open');
     onOpenGachaCloseup?.();
-  });
-  leftDock.querySelectorAll('.qnav-pill').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      sfx.pop?.(1);
-      onQuickJump?.(btn.dataset.jump);
-    });
   });
 
   function refreshBagIcon() {
@@ -1384,6 +1494,10 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
       dotEl.textContent = String(tickets);
       dotEl.style.display = tickets > 0 ? 'flex' : 'none';
     }
+    const starCount = playerStore.getChronicleStampsCount?.() ?? 0;
+    const scEl = leftDock.querySelector('#dock-star-count');
+    if (scEl) scEl.textContent = String(starCount);
+    if (starQuestPop.classList.contains('open')) renderStarQuestList();
     gachaBtnEl.classList.toggle('has-tickets', tickets > 0);
   }
   playerStore.onChange?.(() => refreshBagIcon());

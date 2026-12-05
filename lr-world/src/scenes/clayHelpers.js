@@ -98,7 +98,7 @@ export function makeSignBoard(lines, opts = {}) {
   return g;
 }
 
-export function makeCrayonPadSprite(radius, colorHex, seed = 42, label = '') {
+export function makeCrayonPadSprite(radius, colorHex = '#EFE6D2', seed = 42) {
   const c = document.createElement('canvas');
   c.width = 512; c.height = 512;
   const ctx = c.getContext('2d');
@@ -117,10 +117,11 @@ export function makeCrayonPadSprite(radius, colorHex, seed = 42, label = '') {
   ctx.closePath();
   ctx.clip();
 
+  // 统一使用温和浅暖沙米色软垫，彻底废除地面五彩补丁与地面大字
   ctx.lineCap = 'round';
   for (let i = -20; i < 48; i++) {
-    ctx.strokeStyle = colorHex;
-    ctx.globalAlpha = 0.24 + rand() * 0.16;
+    ctx.strokeStyle = '#EFE6D2';
+    ctx.globalAlpha = 0.20 + rand() * 0.14;
     ctx.lineWidth = 14 + rand() * 10;
     const y0 = i * 11;
     ctx.beginPath();
@@ -130,22 +131,14 @@ export function makeCrayonPadSprite(radius, colorHex, seed = 42, label = '') {
   }
   ctx.restore();
 
-  if (label) {
-    ctx.save();
-    ctx.font = `700 32px ${FONT}`;
-    ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(72, 60, 48, 0.68)';
-    ctx.fillText(label, 256, 466);
-    ctx.restore();
-  }
-
-  crayonGrain(ctx, 512, 512, 0.18, seed + 5);
+  crayonGrain(ctx, 512, 512, 0.10, seed + 5);
   const m = new THREE.Mesh(
     new THREE.PlaneGeometry(radius * 2, radius * 2),
     new THREE.MeshBasicMaterial({
       map: canvasTexture(c),
       transparent: true,
       depthWrite: false,
+      opacity: 0.58,
       toneMapped: false,
       polygonOffset: true,
       polygonOffsetFactor: -2,
@@ -155,7 +148,51 @@ export function makeCrayonPadSprite(radius, colorHex, seed = 42, label = '') {
   m.rotation.x = -Math.PI / 2;
   m.position.y = 0.008;
   m.renderOrder = 3;
+  m.userData.isCrayonPad = true;
   return m;
+}
+
+const WHITE_CLAY_COLOR = new THREE.Color(0xF3EFE6);
+
+/**
+ * 未探索白模常驻 → 走近色彩晕染点亮 (factor: 0 = 奶油白模 #F3EFE6, 1 = 完整原色)
+ */
+export function applyDormantClayState(rootGroup, factor = 1) {
+  if (!rootGroup) return;
+  const t = THREE.MathUtils.clamp(factor, 0, 1);
+  rootGroup.traverse((obj) => {
+    if (!obj.isMesh) return;
+    if (obj.userData.isCrayonPad || obj.userData.skipWhiteClay) return;
+    const mat = obj.material;
+    if (!mat || Array.isArray(mat) || mat.visible === false) return;
+    if (!obj.userData._origMatState) {
+      // Clone shared material once per mesh so individual scenes tint cleanly without mutating siblings
+      const cloned = mat.clone();
+      obj.material = cloned;
+      obj.userData._origMatState = {
+        color: cloned.color ? cloned.color.clone() : null,
+        emissive: cloned.emissive ? cloned.emissive.clone() : null,
+        emissiveIntensity: cloned.emissiveIntensity ?? 0,
+        map: cloned.map || null,
+      };
+    }
+    const curMat = obj.material;
+    const orig = obj.userData._origMatState;
+    if (curMat.color && orig.color) {
+      curMat.color.copy(WHITE_CLAY_COLOR).lerp(orig.color, t);
+    }
+    if (curMat.emissive && orig.emissive) {
+      curMat.emissive.copy(orig.emissive);
+      curMat.emissiveIntensity = orig.emissiveIntensity * t;
+    }
+    if (orig.map && curMat.isMeshStandardMaterial) {
+      const nextMap = t > 0.35 ? orig.map : null;
+      if (curMat.map !== nextMap) {
+        curMat.map = nextMap;
+        curMat.needsUpdate = true;
+      }
+    }
+  });
 }
 
 export function makePortalArrow(y = 1.15) {
@@ -242,8 +279,8 @@ export function makeFlagMesh(type = 'cn', w = 0.48, h = 0.32) {
   if (type === 'cn') {
     ctx.fillStyle = '#D9473A';
     ctx.fillRect(0, 0, 160, 104);
-    ctx.fillStyle = '#F6D365';
-    ctx.beginPath(); ctx.arc(32, 30, 12, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+    ctx.fillRect(0, 0, 160, 24);
   } else if (type === 'es') {
     ctx.fillStyle = '#D9473A'; ctx.fillRect(0, 0, 160, 26);
     ctx.fillStyle = '#F2C866'; ctx.fillRect(0, 26, 160, 52);
@@ -261,19 +298,27 @@ export function makeFlagMesh(type = 'cn', w = 0.48, h = 0.32) {
   return new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
 }
 
-// 统一 Scene Cartridge 动画推进器（0→1 生长 + 1→0 收起）
+// 统一 Scene Cartridge 动画推进器（L1/L2 白模常驻 → 走近色彩晕染点亮 + L3 小道具弹跳生长）
 export class CartridgeAnimator {
   constructor(sceneObj) {
     this.host = sceneObj;
     this.parts = [];
   }
 
-  reg(obj, delay = 0, dur = 0.44, mode = 'pop') {
+  reg(obj, delay = 0, dur = 0.44, mode = 'pop', layer = null) {
     const restPos = obj.position.clone();
     const restScale = obj.scale.clone();
-    obj.scale.set(0.001, 0.001, 0.001);
-    obj.visible = false;
-    this.parts.push({ obj, delay, dur, mode, restPos, restScale, played: false });
+    // 默认前两批（delay <= 0.18）视为主体地标白模常驻，其余为 L3 小道具弹跳生长
+    const isLandmark = layer ? layer === 'landmark' : delay <= 0.18;
+    if (isLandmark) {
+      obj.visible = true;
+      obj.scale.copy(restScale);
+      applyDormantClayState(obj, 0);
+    } else {
+      obj.scale.set(0.001, 0.001, 0.001);
+      obj.visible = false;
+    }
+    this.parts.push({ obj, delay, dur, mode, isLandmark, restPos, restScale, played: false });
     return obj;
   }
 
@@ -284,7 +329,12 @@ export class CartridgeAnimator {
     if (this.host.portalArrow) this.host.portalArrow.visible = false;
     this.parts.forEach((p) => {
       p.obj.visible = true;
-      p.obj.scale.set(0.001, 0.001, 0.001);
+      if (p.isLandmark) {
+        p.obj.scale.copy(p.restScale);
+        applyDormantClayState(p.obj, 0);
+      } else {
+        p.obj.scale.set(0.001, 0.001, 0.001);
+      }
       p.played = false;
     });
     sfxFn?.();
@@ -297,6 +347,7 @@ export class CartridgeAnimator {
       p.obj.visible = true;
       p.obj.scale.copy(p.restScale);
       p.obj.position.copy(p.restPos);
+      if (p.isLandmark) applyDormantClayState(p.obj, 1);
       p.played = true;
     });
   }
@@ -311,6 +362,15 @@ export class CartridgeAnimator {
     h.buildTime += dt * (h.buildSpeed || 1);
     let done = true;
     this.parts.forEach((p, i) => {
+      if (p.isLandmark) {
+        const colorP = THREE.MathUtils.clamp((h.buildTime - p.delay * 0.5) / 0.65, 0, 1);
+        applyDormantClayState(p.obj, colorP);
+        p.obj.scale.copy(p.restScale);
+        p.obj.position.copy(p.restPos);
+        if (colorP < 1) done = false;
+        else if (!p.played) { p.played = true; sfxStepFn?.(i); }
+        return;
+      }
       const local = (h.buildTime - p.delay) / p.dur;
       if (local <= 0) {
         done = false;

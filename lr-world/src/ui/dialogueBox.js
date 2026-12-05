@@ -333,8 +333,16 @@ export function getStoryDialogueUI() {
 
   let onCardClick = null;
   let onHideCallback = null;
+  let openedAt = 0;
 
   wrap.addEventListener('pointerdown', (e) => e.stopPropagation());
+  window.addEventListener('pointerdown', (e) => {
+    if (!isOpen() || performance.now() - openedAt < 120) return;
+    if (!cardEl.contains(e.target)) {
+      sfx.pop?.(1);
+      hideDialogue();
+    }
+  });
   cardEl.addEventListener('click', (e) => {
     e.stopPropagation();
     if (onCardClick) {
@@ -407,6 +415,7 @@ export function getStoryDialogueUI() {
       hintEl.appendChild(sp);
     }
 
+    openedAt = performance.now();
     wrap.classList.add('visible');
   }
 

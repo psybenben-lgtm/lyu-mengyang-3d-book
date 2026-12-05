@@ -33,7 +33,8 @@ export const MIXED_GACHA_CARDS = [
     num: '30',
     rarity: 'MVP',
     futurePool: 'stars_14_18',
-    cardImg: './assets/gacha/cards/card_hanchengjun.png',
+    cardImg: './assets/gacha/cards/card_hanchengjun_v2.png',
+    backImg: './assets/gacha/cards/card_hanchengjun_back.png',
     charImg: null,
     bgMain: '#84B4E8',
     rayA: '#B8D8FA',
@@ -45,12 +46,13 @@ export const MIXED_GACHA_CARDS = [
   {
     id: 'lyumengyang',
     name: '吕孟洋',
-    en: 'LIMENGYANG',
+    en: 'LYUMENGYANG',
     grade: '2009级',
     num: '7',
     rarity: '1/400',
     futurePool: 'stars_09_12',
-    cardImg: './assets/gacha/cards/card_lyumengyang.png',
+    cardImg: './assets/gacha/cards/card_lyumengyang_v2.png',
+    backImg: './assets/gacha/cards/card_lyumengyang_back.png',
     charImg: './assets/gacha/characters/char_lyumengyang.png',
     bgMain: '#1E469A',
     rayA: '#FACC15',
@@ -68,6 +70,7 @@ export const MIXED_GACHA_CARDS = [
     rarity: 'SSR',
     futurePool: 'stars_09_12',
     cardImg: './assets/gacha/cards/card_kuangzhaolei.png',
+    backImg: './assets/gacha/cards/card_lyumengyang_back.png',
     charImg: './assets/gacha/characters/char_kuangzhaolei.png',
     bgMain: '#234B96',
     rayA: '#E879F9',
@@ -84,7 +87,8 @@ export const MIXED_GACHA_CARDS = [
     num: '8',
     rarity: 'SSR',
     futurePool: 'stars_09_12',
-    cardImg: './assets/gacha/cards/card_lihaoyan.png',
+    cardImg: './assets/gacha/cards/card_lihaoyan_v2.png',
+    backImg: './assets/gacha/cards/card_lihaoyan_back.png',
     charImg: './assets/gacha/characters/char_lihaoyan.png',
     bgMain: '#CC8E24',
     rayA: '#FEF08A',
@@ -92,6 +96,60 @@ export const MIXED_GACHA_CARDS = [
     accent: '#F59E0B',
     nameColor: '#7C5310',
     yearColor: '#A16E16',
+  },
+  {
+    id: 'zhangmiaoqian',
+    name: '张苗倩',
+    en: 'ZHANGMIAOQIAN',
+    grade: '2015级',
+    num: '6',
+    rarity: 'SSR',
+    futurePool: 'stars_14_18',
+    cardImg: './assets/gacha/cards/card_zhangmiaoqian_v2.png',
+    backImg: './assets/gacha/cards/card_zhangmiaoqian_back.png',
+    charImg: null,
+    bgMain: '#C98BB8',
+    rayA: '#F5D0EC',
+    rayB: '#E2F2B0',
+    accent: '#B55B9A',
+    nameColor: '#6D3460',
+    yearColor: '#8B4D7A',
+  },
+  {
+    id: 'liukaiyuan',
+    name: '刘凯源',
+    en: 'LIUKAIYUAN',
+    grade: '2010级',
+    num: '9',
+    rarity: 'SSR',
+    futurePool: 'stars_09_12',
+    cardImg: './assets/gacha/cards/card_liukaiyuan_v2.png',
+    backImg: './assets/gacha/cards/card_liukaiyuan_back.png',
+    charImg: null,
+    bgMain: '#D49E32',
+    rayA: '#FBE89E',
+    rayB: '#89B8E8',
+    accent: '#D97706',
+    nameColor: '#7D4E0E',
+    yearColor: '#9E6B1E',
+  },
+  {
+    id: 'lixibin',
+    name: '李锡滨',
+    en: 'LIXIBIN',
+    grade: '2017级',
+    num: '7',
+    rarity: 'SSR',
+    futurePool: 'stars_14_18',
+    cardImg: './assets/gacha/cards/card_lixibin_v2.png',
+    backImg: './assets/gacha/cards/card_lixibin_back.png',
+    charImg: null,
+    bgMain: '#5C9878',
+    rayA: '#BCEAD0',
+    rayB: '#F6E098',
+    accent: '#3B7A62',
+    nameColor: '#245240',
+    yearColor: '#3C6E58',
   },
   {
     id: 'mengxinyi',
@@ -126,6 +184,60 @@ export const MIXED_GACHA_CARDS = [
     accent: '#3B82F6',
     nameColor: '#6B4E14',
     yearColor: '#8A6722',
+  },
+  {
+    id: 'donglu',
+    name: '董路',
+    en: 'DONGLU',
+    grade: '教练 · 1969级',
+    num: 'COACH',
+    rarity: '传奇主帅',
+    futurePool: 'coaches',
+    cardImg: './assets/gacha/cards/card_donglu_v2.png',
+    backImg: './assets/gacha/cards/card_donglu_back.png',
+    charImg: null,
+    bgMain: '#64748B',
+    rayA: '#CBD5E1',
+    rayB: '#93C5FD',
+    accent: '#3B82F6',
+    nameColor: '#334155',
+    yearColor: '#475569',
+  },
+  {
+    id: 'huangzijie',
+    name: '黄子杰',
+    en: 'HUANGZIJIE',
+    grade: '2014级',
+    num: '15',
+    rarity: 'SSR',
+    futurePool: 'stars_14_18',
+    cardImg: './assets/gacha/cards/card_huangzijie_v2.png',
+    backImg: './assets/gacha/cards/card_huangzijie_back.png',
+    charImg: null,
+    bgMain: '#84A955',
+    rayA: '#D9F99D',
+    rayB: '#FBCFE8',
+    accent: '#65A30D',
+    nameColor: '#3F6212',
+    yearColor: '#4D7C0F',
+  },
+  {
+    id: 'wangxiuhao',
+    name: '汪修昊',
+    en: 'WANGXIUHAO',
+    grade: '2009级',
+    num: '16',
+    rarity: 'SSR',
+    futurePool: 'stars_09_12',
+    cardImg: './assets/gacha/cards/card_wangxiuhao_v2.png',
+    backImg: './assets/gacha/cards/card_wangxiuhao_back.png',
+    charImg: null,
+    bgMain: '#D96B52',
+    rayA: '#FECACA',
+    rayB: '#D9F99D',
+    accent: '#DC2626',
+    nameColor: '#7F1D1D',
+    yearColor: '#991B1B',
   },
 ];
 
@@ -393,6 +505,7 @@ export function createGachaSystemUI({
     #gc-parallax-stage {
       position: absolute; inset: 0; z-index: 8;
       display: flex; align-items: center; justify-content: center;
+      padding-bottom: 64px; box-sizing: border-box;
       perspective: 700px;
       pointer-events: none; opacity: 0; transform: scale(0.92);
       transition: opacity 0.5s cubic-bezier(0.22, 1, 0.36, 1), transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
@@ -401,8 +514,8 @@ export function createGachaSystemUI({
 
     .gc-card-23d {
       position: relative;
-      width: min(300px, 72vw);
-      aspect-ratio: 480 / 678;
+      width: min(356px, 78vw);
+      aspect-ratio: 68 / 92;
       transform-style: preserve-3d;
       will-change: transform;
       cursor: grab;
@@ -411,18 +524,33 @@ export function createGachaSystemUI({
     .gc-p-layer {
       position: absolute; inset: 0; border-radius: 18px;
       transform-style: preserve-3d; pointer-events: none;
+      backface-visibility: hidden; -webkit-backface-visibility: hidden;
     }
-    /* 实体厚度层，侧倾时展现卡片立面厚度 */
-    .gc-p-rim1 { transform: translateZ(-24px); background: #0f172a; box-shadow: 0 32px 72px rgba(0,0,0,0.58); }
-    .gc-p-rim2 { transform: translateZ(-16px); background: #e2e8f0; }
-    .gc-p-rim3 { transform: translateZ(-8px);  background: #cbd5e1; }
+    /* 实体厚度层，侧倾时展现卡片立面厚度与鎏金卡边 */
+    .gc-p-rim1, .gc-p-rim2, .gc-p-rim3 { backface-visibility: visible; -webkit-backface-visibility: visible; }
+    .gc-p-rim1 { transform: translateZ(-22px); background: #0f172a; box-shadow: 0 36px 84px rgba(0,0,0,0.62), 0 0 28px rgba(246,211,101,0.22); }
+    .gc-p-rim2 { transform: translateZ(-14px); background: linear-gradient(135deg, #f6d365, #fff7d6, #d4a017); }
+    .gc-p-rim3 { transform: translateZ(-7px);  background: #e2e8f0; }
     .gc-p-bg {
       transform: translateZ(-2px); overflow: hidden;
-      border: 2px solid rgba(255,255,255,0.28); background: #1e293b;
+      border: 2.5px solid rgba(255, 240, 190, 0.55); background: #1e293b;
     }
     .gc-p-bg canvas { width: 100%; height: 100%; display: block; border-radius: 16px; }
-    .gc-p-flat { transform: translateZ(4px); overflow: hidden; transition: opacity 0.5s ease; }
+    .gc-p-flat {
+      transform: translateZ(4px); overflow: hidden; transition: opacity 0.4s ease;
+      backface-visibility: hidden; -webkit-backface-visibility: hidden;
+      border: 2px solid rgba(255,255,255,0.65);
+      box-shadow: inset 0 0 22px rgba(255,255,255,0.24);
+    }
     .gc-p-flat img { width: 100%; height: 100%; object-fit: cover; border-radius: 16px; display: block; }
+    .gc-p-backface {
+      transform: translateZ(-24px) rotateY(180deg);
+      backface-visibility: hidden; -webkit-backface-visibility: hidden;
+      overflow: hidden; display: flex; align-items: center; justify-content: center;
+      border: 2px solid rgba(255,240,190,0.65);
+      box-shadow: inset 0 0 22px rgba(255,255,255,0.20);
+    }
+    .gc-p-backface img { width: 100%; height: 100%; object-fit: cover; border-radius: 16px; display: block; }
     .gc-p-frame {
       transform: translateZ(20px); border: 2.5px solid rgba(255,255,255,0.45);
       border-radius: 14px; inset: 10px; opacity: 0; transition: opacity 0.45s ease;
@@ -476,8 +604,10 @@ export function createGachaSystemUI({
     }
     .gc-p-foil {
       transform: translateZ(168px); border-radius: 16px;
-      background: linear-gradient(125deg, rgba(255,255,255,0) 20%, rgba(255,255,255,0.28) 44%, rgba(125,211,252,0.30) 52%, rgba(255,255,255,0) 74%);
-      mix-blend-mode: screen; opacity: 0; transition: opacity 0.35s ease;
+      background:
+        linear-gradient(120deg, rgba(255,255,255,0) 14%, rgba(255,248,200,0.42) 34%, rgba(125,211,252,0.44) 48%, rgba(244,114,182,0.34) 60%, rgba(255,255,255,0) 80%),
+        radial-gradient(circle at 28% 22%, rgba(255,255,255,0.36), rgba(255,255,255,0) 56%);
+      mix-blend-mode: screen; opacity: 0.72; transition: opacity 0.35s ease;
     }
 
     /* ================= 底部滑块与按钮栏 ================= */
@@ -564,46 +694,81 @@ export function createGachaSystemUI({
     }
 
     .ped-stage-box {
-      position: relative; width: 100%; max-width: 440px; min-height: 310px;
+      position: relative; width: 100%; max-width: 480px; min-height: 332px;
       display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
-      padding-top: 16px; margin-bottom: 14px; perspective: 650px;
+      padding-top: 18px; margin-bottom: 14px; perspective: 900px;
+      border-radius: 20px;
+      background: radial-gradient(ellipse at 50% 42%, rgba(30, 52, 82, 0.92) 0%, rgba(16, 26, 44, 0.96) 72%, rgba(12, 18, 30, 0.98) 100%);
+      border: 2.5px solid #3A322C;
+      box-shadow: inset 0 0 38px rgba(86, 204, 242, 0.18);
+      overflow: hidden;
     }
     .ped-spotlight {
       position: absolute; top: 0; left: 50%; transform: translateX(-50%);
-      width: 240px; height: 270px; pointer-events: none;
-      background: radial-gradient(ellipse at 50% 0%, rgba(254, 240, 138, 0.45) 0%, rgba(254, 240, 138, 0.14) 52%, transparent 78%);
+      width: 280px; height: 290px; pointer-events: none;
+      background: radial-gradient(ellipse at 50% 10%, rgba(125, 226, 255, 0.34) 0%, rgba(254, 232, 148, 0.16) 46%, transparent 78%);
+    }
+    .ped-holo-beam {
+      position: absolute; left: 16%; right: 16%; height: 3px; top: 18%; z-index: 5; pointer-events: none;
+      background: linear-gradient(90deg, transparent 0%, #67E8F9 25%, #FFF9C4 50%, #67E8F9 75%, transparent 100%);
+      box-shadow: 0 0 14px #38BDF8, 0 0 28px rgba(103, 232, 249, 0.65);
+      animation: pedScanSweep 3.6s ease-in-out infinite;
+    }
+    @keyframes pedScanSweep {
+      0%, 100% { top: 14%; opacity: 0.25; }
+      50% { top: 72%; opacity: 0.92; }
     }
     .ped-card-hero {
-      position: relative; width: 168px; aspect-ratio: 480 / 678; border-radius: 14px;
-      transform-style: preserve-3d; z-index: 3; margin-bottom: -10px;
-      box-shadow: 0 14px 28px rgba(45, 36, 24, 0.25), 0 0 0 3px #FFFDF8;
-      animation: pedFloat 3.4s ease-in-out infinite;
+      position: relative; width: 176px; height: 226px;
+      transform-style: preserve-3d; z-index: 4; margin-bottom: 6px;
+      animation: pedSpin360 11s linear infinite;
       cursor: grab;
     }
-    @keyframes pedFloat {
-      0%, 100% { transform: translateY(0px) rotateY(-6deg); }
-      50% { transform: translateY(-7px) rotateY(6deg); }
+    @keyframes pedSpin360 {
+      0% { transform: translateY(0px) rotateY(0deg); }
+      25% { transform: translateY(-6px) rotateY(90deg); }
+      50% { transform: translateY(0px) rotateY(180deg); }
+      75% { transform: translateY(-6px) rotateY(270deg); }
+      100% { transform: translateY(0px) rotateY(360deg); }
     }
-    .ped-card-hero img { width: 100%; height: 100%; object-fit: cover; border-radius: 13px; display: block; }
+    .ped-card-face {
+      position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .ped-card-face.ped-face-back {
+      transform: rotateY(180deg);
+    }
+    .ped-card-face img {
+      max-width: 100%; max-height: 100%; object-fit: contain; display: block;
+      filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.42));
+    }
     .ped-plinth-wrap {
-      position: relative; width: 256px; display: flex; flex-direction: column; align-items: center; z-index: 2;
+      position: relative; width: 280px; display: flex; flex-direction: column; align-items: center; z-index: 2; padding-bottom: 12px;
     }
     .ped-plinth-top {
-      width: 196px; height: 22px; border-radius: 999px;
-      background: linear-gradient(180deg, #FFF7DF 0%, #F2C866 100%);
-      border: 2.5px solid #3A322C; box-shadow: inset 0 -3px 0 rgba(168, 118, 32, 0.24);
+      width: 222px; height: 22px; border-radius: 999px;
+      background: radial-gradient(ellipse at 50% 45%, #7DD3FC 0%, #38BDF8 45%, #1E3A5F 100%);
+      border: 2px solid #93C5FD;
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.65), inset 0 0 8px rgba(255, 255, 255, 0.55);
     }
     .ped-plinth-body {
-      width: 228px; height: 34px; margin-top: -8px; border-radius: 12px 12px 18px 18px;
-      background: linear-gradient(180deg, #FAF3E6 0%, #E8D9C0 100%);
-      border: 2.5px solid #3A322C; box-shadow: 0 5px 0 #3A322C;
-      display: flex; align-items: center; justify-content: center; font-size: 13px; color: #5C4E42;
+      width: 318px; height: 34px; margin-top: -7px; border-radius: 10px 10px 18px 18px;
+      background: linear-gradient(180deg, #27374D 0%, #152030 100%);
+      border: 2px solid #526D82; box-shadow: 0 5px 14px rgba(0,0,0,0.45);
+      display: flex; align-items: center; justify-content: center; font-size: 11.5px; color: #E0F2FE;
+      letter-spacing: 0.3px; padding: 0 18px; box-sizing: border-box; white-space: nowrap;
     }
-    .ped-prop-left { position: absolute; left: 8px; bottom: 10px; font-size: 24px; filter: drop-shadow(0 3px 2px rgba(0,0,0,0.18)); }
-    .ped-prop-right { position: absolute; right: 8px; bottom: 12px; font-size: 22px; filter: drop-shadow(0 3px 2px rgba(0,0,0,0.18)); }
+    .ped-flip-btn {
+      position: absolute; right: 12px; top: 12px; z-index: 6;
+      padding: 4px 11px; border-radius: 999px; border: 1.5px solid rgba(147, 197, 253, 0.65);
+      background: rgba(15, 23, 42, 0.72); color: #E0F2FE; font-family: ${FONT}; font-size: 11.5px; cursor: pointer;
+    }
+    .ped-flip-btn:hover { background: rgba(30, 58, 138, 0.85); }
+    .ped-prop-left { position: absolute; left: -28px; bottom: 14px; font-size: 20px; filter: drop-shadow(0 0 6px rgba(56,189,248,0.65)); }
+    .ped-prop-right { position: absolute; right: -28px; bottom: 14px; font-size: 20px; filter: drop-shadow(0 0 6px rgba(250,204,21,0.65)); }
 
     .ped-shelf {
-      width: 100%; display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px;
+      width: 100%; display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px;
       background: #F4EAD6; padding: 10px; border-radius: 18px; border: 2px solid #DFD2B8;
     }
     .ped-slot {
@@ -637,8 +802,9 @@ export function createGachaSystemUI({
       </div>
       <div class="gacha-closeup-bottom">
         <div class="gacha-closeup-row">
-          <button class="gc-draw-cta" id="gc-open-packs" type="button">🎁 拆开九周年星光盲盒</button>
-          <button class="gc-pill" id="gc-btn-pedestal" type="button">🏛 卡面展示台 (<b id="gc-col-count">0</b>/7)</button>
+          <button class="gc-draw-cta" id="gc-open-packs" type="button">✨ 拆开九周年星光卡包</button>
+          <button class="gc-pill" id="gc-btn-pedestal" type="button">🏛 卡面展示台 (<b id="gc-col-count">0</b>/${MIXED_GACHA_CARDS.length})</button>
+          <button class="gc-pill" id="gc-btn-exit-bottom" type="button" style="background:#FFF3F0;border-color:#D95448;color:#C94435;">✕ 退出抽卡台</button>
         </div>
       </div>
     </div>
@@ -646,7 +812,7 @@ export function createGachaSystemUI({
     <div class="gacha-overlay" id="gacha-overlay">
       <div id="gc-three-canvas"></div>
       <div class="gc-ov-top">
-        <span class="gc-glass-pill" style="cursor:default">🎟 抽卡券 <b id="gc-ov-tickets">2</b> · 已集 <b id="gc-ov-col">0</b>/7</span>
+        <span class="gc-glass-pill" style="cursor:default">🎟 抽卡券 <b id="gc-ov-tickets">2</b> · 已集 <b id="gc-ov-col">0</b>/${MIXED_GACHA_CARDS.length}</span>
         <div style="display:flex;gap:8px;">
           <button class="gc-glass-pill" id="gc-ov-pedestal" type="button">🏛 展示台</button>
           <button class="gc-glass-pill" id="gc-close-ov" type="button">✕ 收起</button>
@@ -659,6 +825,7 @@ export function createGachaSystemUI({
           <div class="gc-p-layer gc-p-rim2"></div>
           <div class="gc-p-layer gc-p-rim3"></div>
           <div class="gc-p-layer gc-p-bg"><canvas id="gc-empty-bg" width="480" height="678"></canvas></div>
+          <div class="gc-p-layer gc-p-backface" id="gc-p-backface"><img id="gc-p-back-img" alt="卡面背面" /></div>
           <div class="gc-p-layer gc-p-flat" id="gc-p-flat"><img id="gc-p-flat-img" alt="卡面" /></div>
           <div class="gc-p-layer gc-p-frame" id="gc-p-frame"></div>
           <div class="gc-p-layer gc-p-shadow" id="gc-p-shadow"><img id="gc-p-shadow-img" alt="" /></div>
@@ -681,7 +848,7 @@ export function createGachaSystemUI({
 
       <div class="gc-bottom-dock">
         <div class="gc-slider-shell" id="gc-slider-shell">
-          <div class="gc-slider-label" id="gc-slider-label">向右拖动或点击，撕开塑封 →</div>
+          <div class="gc-slider-label" id="gc-slider-label">向右拖动撕开球星卡包锯齿封口 →</div>
           <div class="gc-slider-track" id="gc-slider-track">
             <div class="gc-slider-fill" id="gc-slider-fill"></div>
             <div class="gc-slider-hint">› › ›</div>
@@ -691,9 +858,10 @@ export function createGachaSystemUI({
         </div>
 
         <div class="gc-action-bar" id="gc-action-bar">
+          <button class="gc-act-btn" id="gc-flip-side" type="button">🔄 翻看正/背面</button>
           <button class="gc-act-btn" id="gc-toggle-flat" type="button">🃏 平面/立体</button>
           <button class="gc-act-btn" id="gc-to-pedestal" type="button">🏛 放入展示台</button>
-          <button class="gc-act-btn primary" id="gc-draw-again" type="button">🎁 再拆一盒</button>
+          <button class="gc-act-btn primary" id="gc-draw-again" type="button">🎁 再拆一包</button>
           <button class="gc-act-btn" id="gc-collect-bag" type="button">✨ 收入背包</button>
         </div>
       </div>
@@ -702,13 +870,20 @@ export function createGachaSystemUI({
     <div id="gc-pedestal-modal">
       <div class="pedestal-sheet">
         <div class="ped-head">
-          <div class="ped-title">🏛 小将球星卡展示台 <span class="ped-meta" id="ped-progress">已收集 0/7</span></div>
+          <div class="ped-title">🏛 小将球星卡展示台 <span class="ped-meta" id="ped-progress">已收集 0/${MIXED_GACHA_CARDS.length}</span></div>
           <button class="ped-close" id="ped-close-btn" type="button">✕</button>
         </div>
         <div class="ped-stage-box">
           <div class="ped-spotlight"></div>
+          <div class="ped-holo-beam"></div>
+          <button type="button" class="ped-flip-btn" id="ped-flip-btn">🔄 切换正/背面</button>
           <div class="ped-card-hero" id="ped-card-hero">
-            <img id="ped-hero-img" src="./assets/gacha/cards/card_lyumengyang.png" alt="展示卡面" />
+            <div class="ped-card-face ped-face-front">
+              <img id="ped-hero-img" src="./assets/gacha/cards/card_lyumengyang_v2.png" alt="展示卡面正面" />
+            </div>
+            <div class="ped-card-face ped-face-back">
+              <img id="ped-hero-back-img" src="./assets/gacha/cards/card_lyumengyang_back.png" alt="展示卡面背面" />
+            </div>
           </div>
           <div class="ped-plinth-wrap">
             <span class="ped-prop-left">⚽</span>
@@ -734,6 +909,7 @@ export function createGachaSystemUI({
   const emptyBgCanvas = root.querySelector('#gc-empty-bg');
   const pFlatLayer = root.querySelector('#gc-p-flat');
   const pFlatImg = root.querySelector('#gc-p-flat-img');
+  const pBackImg = root.querySelector('#gc-p-back-img');
   const pFrameLayer = root.querySelector('#gc-p-frame');
   const pShadowLayer = root.querySelector('#gc-p-shadow');
   const pShadowImg = root.querySelector('#gc-p-shadow-img');
@@ -745,6 +921,7 @@ export function createGachaSystemUI({
   const pBadgeSub = root.querySelector('#gc-badge-sub');
   const pBadgeRarity = root.querySelector('#gc-badge-rarity');
   const pFoilLayer = root.querySelector('#gc-p-foil');
+  const flipSideBtn = root.querySelector('#gc-flip-side');
 
   const sliderShell = root.querySelector('#gc-slider-shell');
   const sliderLabel = root.querySelector('#gc-slider-label');
@@ -757,6 +934,8 @@ export function createGachaSystemUI({
   let closeupVisible = false;
   let overlayOpen = false;
   let currentCard = MIXED_GACHA_CARDS[2];
+  let hasValidCutout = Boolean(currentCard.charImg);
+  let revealFlipped = false;
   let stage = 'idle'; // 'box' | 'box_opening' | 'flip' | 'flip_hold' | 'reveal'
   let stageTime = 0;
   let revealTime = 0;
@@ -834,155 +1013,438 @@ export function createGachaSystemUI({
   const dustPoints = new THREE.Points(dustGeo, dustMat);
   scene.add(dustPoints);
 
-  // 盲盒模型与 360° 卷边撕拉条
+  // Stage 1: 1:1 复刻 3d.html 挺括铝箔锯齿卡包 + 棚拍三点亮白照明 + 彩虹/金色全息镭射高光
+  const texLoader = new THREE.TextureLoader();
+  const packFrontTex = texLoader.load('./assets/gacha/pack_front.webp');
+  packFrontTex.wrapS = THREE.ClampToEdgeWrapping;
+  packFrontTex.wrapT = THREE.ClampToEdgeWrapping;
+  packFrontTex.anisotropy = 8;
+  const packBackTex = texLoader.load('./assets/gacha/pack_back.webp');
+  packBackTex.wrapS = THREE.ClampToEdgeWrapping;
+  packBackTex.wrapT = THREE.ClampToEdgeWrapping;
+  packBackTex.anisotropy = 8;
+
+  const PACK_W = 2.02;
+  const PACK_H = 3.24;
+  const NUM_TEETH = 16;
+  const SEG_PER_TOOTH = 6;
+  const PACK_NX = NUM_TEETH * SEG_PER_TOOTH; // 96
+  const PACK_NY = 84;
+  const PACK_JSPLIT = 72; // 顶部锯齿封口上方约 86% 撕拉线
+
+  const pSmooth = (e0, e1, x) => {
+    const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+    return t * t * (3 - 2 * t);
+  };
+  const hash1 = (n) => {
+    const s = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
+    return s - Math.floor(s);
+  };
+  function buildToothProfile(seedOffset) {
+    const peaks = [];
+    for (let i = 0; i <= NUM_TEETH; i++) {
+      peaks.push({
+        heightMul: 0.92 + hash1(seedOffset + i * 3.1) * 0.16,
+        skew: (hash1(seedOffset + i * 7.3) - 0.5) * 0.12,
+        curlZ: (hash1(seedOffset + i * 11.7) - 0.5) * 0.016,
+        valleyShift: (hash1(seedOffset + i * 17.9) - 0.5) * 0.008,
+      });
+    }
+    peaks[0].curlZ += 0.014;
+    peaks[NUM_TEETH].curlZ -= 0.014;
+    return peaks;
+  }
+  const topTeeth = buildToothProfile(13.0);
+  const bottomTeeth = buildToothProfile(71.0);
+
+  function evalTooth(u, profile) {
+    const toothFloat = u * NUM_TEETH;
+    const idx = Math.min(NUM_TEETH - 1, Math.floor(toothFloat));
+    const local = toothFloat - idx;
+    const p = profile[idx];
+    const peakPos = 0.5 + p.skew;
+    const tri = local <= peakPos ? local / Math.max(0.05, peakPos) : (1 - local) / Math.max(0.05, 1 - peakPos);
+    const shapedTri = Math.pow(Math.max(0, tri), 0.92);
+    const dy = shapedTri * 0.068 * p.heightMul + p.valleyShift;
+    const dz = p.curlZ * shapedTri + p.curlZ * 0.35;
+    return { dy, dz };
+  }
+
+  function evalPackPoint(u, v, side) {
+    const xn = u * 2.0 - 1.0;
+    const yn = v * 2.0 - 1.0;
+    const ax = Math.abs(xn);
+    const ay = Math.abs(yn);
+
+    let x = xn * (PACK_W * 0.5);
+    let y = yn * (PACK_H * 0.5);
+    const topTooth = evalTooth(u, topTeeth);
+    const botTooth = evalTooth(u, bottomTeeth);
+    const topBlend = pSmooth(0.935, 1.0, v);
+    const botBlend = pSmooth(0.065, 0.0, v);
+    const waistPinch = Math.exp(-Math.pow((ay - 0.85) / 0.065, 2)) * 0.010;
+    x *= (1.0 - waistPinch);
+    y += topBlend * topTooth.dy - botBlend * botTooth.dy;
+
+    // 挺括卡片堆叠平顶体积（画面中央完全平整，绝不扭曲文字！）
+    const xPillow = Math.pow(Math.max(0.0, 1.0 - Math.pow(ax, 3.2)), 0.58);
+    const yPillow = pSmooth(0.905, 0.70, ay);
+    const cardPlateau = pSmooth(0.92, 0.74, ax) * pSmooth(0.83, 0.68, ay);
+    const baseBulge = (0.095 * xPillow * yPillow + 0.028 * cardPlateau);
+
+    // 上下热压细密竖向压纹
+    const crimpZone = pSmooth(0.875, 0.918, ay) * (1.0 - pSmooth(0.985, 1.0, ay) * 0.35);
+    const crimpWave = Math.sin(u * Math.PI * 2.0 * 44.0) * 0.0042 * crimpZone;
+
+    // 柔和铝箔张力微皱
+    const transitionZone = Math.exp(-Math.pow((ay - 0.805) / 0.11, 2)) * (1.0 - ax * 0.12);
+    const cornerPull =
+      Math.sin((xn * 5.2 + (yn > 0 ? 1 : -1) * yn * 3.8) * Math.PI * 0.85) * 0.0065 +
+      Math.sin((xn * 9.5 - yn * 4.4) * Math.PI * 0.72 + side * 1.3) * 0.0036;
+    const bellyZone = pSmooth(0.92, 0.75, ay) * (1.0 - Math.pow(ax, 2.6));
+    const softRipple =
+      (Math.sin(xn * 3.4 + yn * 2.7 + side * 0.9) * 0.004 +
+       Math.cos(xn * 5.8 - yn * 5.1 + side * 2.1) * 0.0022) * bellyZone;
+    const wrinkleDisp = (cornerPull * transitionZone + softRipple) * 0.75;
+
+    const sharedToothCurl = topBlend * topTooth.dz + botBlend * botTooth.dz;
+    const cornerWarp = (xn * yn) * 0.007 * pSmooth(0.55, 1.0, ay);
+    const minFoilHalf = 0.0045 * (1.0 - pSmooth(0.96, 1.0, ax) * 0.85);
+    const zThickness = Math.max(minFoilHalf, baseBulge + crimpWave + wrinkleDisp);
+    const edgeWeld = 1.0 - pSmooth(0.985, 1.0, ax);
+    const z = sharedToothCurl + cornerWarp + side * zThickness * edgeWeld;
+    return { x, y, z };
+  }
+
+  function createFoilPackSliceGeo(jStart, jEnd) {
+    const cols = PACK_NX + 1;
+    const rows = (jEnd - jStart) + 1;
+    const sheetVerts = cols * rows;
+    const totalVerts = sheetVerts * 2;
+    const positions = new Float32Array(totalVerts * 3);
+    const basePos = new Float32Array(totalVerts * 3);
+    const uvs = new Float32Array(totalVerts * 2);
+    const meta = new Float32Array(totalVerts * 3); // x: side, y: crimpMask, z: rawV
+    const indices = [];
+
+    for (let s = 0; s < 2; s++) {
+      const side = s === 0 ? 1 : -1;
+      const vOffset = s * sheetVerts;
+      for (let jj = 0; jj < rows; jj++) {
+        const j = jStart + jj;
+        const v = j / PACK_NY;
+        const ay = Math.abs(v * 2.0 - 1.0);
+        const crimpMask = pSmooth(0.875, 0.925, ay);
+        // 画面精确落在上下热压封边之间，字体零拉伸变形！
+        const texV = Math.max(0.002, Math.min(0.998, (v - 0.056) / 0.888));
+        for (let i = 0; i <= PACK_NX; i++) {
+          const u = i / PACK_NX;
+          const pt = evalPackPoint(u, v, side);
+          const idx = vOffset + jj * cols + i;
+          positions[idx * 3] = basePos[idx * 3] = pt.x;
+          positions[idx * 3 + 1] = basePos[idx * 3 + 1] = pt.y;
+          positions[idx * 3 + 2] = basePos[idx * 3 + 2] = pt.z;
+          const texU = side > 0 ? u : (1.0 - u);
+          uvs[idx * 2] = Math.max(0.002, Math.min(0.998, texU));
+          uvs[idx * 2 + 1] = texV;
+          meta[idx * 3] = side;
+          meta[idx * 3 + 1] = crimpMask;
+          meta[idx * 3 + 2] = v;
+        }
+      }
+      for (let jj = 0; jj < rows - 1; jj++) {
+        for (let i = 0; i < PACK_NX; i++) {
+          const a = vOffset + jj * cols + i;
+          const b = a + 1;
+          const c = a + cols;
+          const d = c + 1;
+          if (side > 0) indices.push(a, b, d, a, d, c);
+          else indices.push(a, d, b, a, c, d);
+        }
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    geo.setAttribute('aMeta', new THREE.BufferAttribute(meta, 3));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    geo.userData = { basePos, cols, rows, sheetVerts };
+    return geo;
+  }
+
+  function makeHoloFoilMat() {
+    return new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: true,
+      side: THREE.DoubleSide,
+      uniforms: {
+        uFrontMap: { value: packFrontTex },
+        uBackMap: { value: packBackTex },
+        uHolo: { value: 1.05 },
+        uWrinkle: { value: 0.78 },
+        uOpacity: { value: 1.0 },
+      },
+      vertexShader: `
+        attribute vec3 aMeta;
+        varying vec2 vUv;
+        varying vec3 vNormalW;
+        varying vec3 vPosW;
+        varying vec3 vLocalPos;
+        varying float vSide;
+        varying float vCrimp;
+        varying float vRawV;
+        void main() {
+          vUv = uv;
+          vSide = aMeta.x;
+          vCrimp = aMeta.y;
+          vRawV = aMeta.z;
+          vLocalPos = position;
+          vec4 worldPos = modelMatrix * vec4(position, 1.0);
+          vPosW = worldPos.xyz;
+          vec3 wn = mat3(modelMatrix) * normal;
+          vNormalW = length(wn) > 0.0001 ? normalize(wn) : vec3(0.0, 0.0, aMeta.x);
+          gl_Position = projectionMatrix * viewMatrix * worldPos;
+        }
+      `,
+      fragmentShader: `
+        precision highp float;
+        uniform sampler2D uFrontMap;
+        uniform sampler2D uBackMap;
+        uniform float uHolo;
+        uniform float uWrinkle;
+        uniform float uOpacity;
+        varying vec2 vUv;
+        varying vec3 vNormalW;
+        varying vec3 vPosW;
+        varying vec3 vLocalPos;
+        varying float vSide;
+        varying float vCrimp;
+        varying float vRawV;
+        float hash21(vec2 p) {
+          p = fract(p * vec2(234.34, 435.345));
+          p += dot(p, p + 34.23);
+          return fract(p.x * p.y);
+        }
+        float noise2(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          float a = hash21(i);
+          float b = hash21(i + vec2(1.0, 0.0));
+          float c = hash21(i + vec2(0.0, 1.0));
+          float d = hash21(i + vec2(1.0, 1.0));
+          return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+        }
+        vec3 holoSpectrum(float t) {
+          vec3 c = 0.55 + 0.45 * cos(6.28318 * (t + vec3(0.0, 0.33, 0.67)));
+          return mix(vec3(1.0), c, 0.88);
+        }
+        void main() {
+          vec3 baseCol = vSide > 0.0
+            ? texture2D(uFrontMap, vUv).rgb
+            : texture2D(uBackMap, vUv).rgb;
+          vec3 N = length(vNormalW) > 0.0001 ? normalize(vNormalW) : vec3(0.0, 0.0, 1.0);
+          if (!gl_FrontFacing) N = -N;
+          vec3 V = normalize(cameraPosition - vPosW);
+
+          vec2 p = vLocalPos.xy * 2.8 + vec2(vSide * 3.7, 0.0);
+          float eps = 0.025;
+          float n0 = noise2(p) * 0.65 + noise2(p * 2.3 + 4.1) * 0.35;
+          float nx = noise2(p + vec2(eps, 0.0)) * 0.65 + noise2((p + vec2(eps, 0.0)) * 2.3 + 4.1) * 0.35;
+          float ny = noise2(p + vec2(0.0, eps)) * 0.65 + noise2((p + vec2(0.0, eps)) * 2.3 + 4.1) * 0.35;
+          vec3 microPerturb = vec3((n0 - nx), (n0 - ny), 0.0) * (1.15 * uWrinkle);
+          float crimpSlope = cos(vLocalPos.x * 136.0) * 0.14 * vCrimp;
+          microPerturb.x += crimpSlope;
+          float sealLine = exp(-pow((abs(vRawV * 2.0 - 1.0) - 0.885) / 0.012, 2.0));
+          microPerturb.y += (vRawV > 0.5 ? -1.0 : 1.0) * sealLine * 0.16;
+          N = normalize(N + microPerturb * 0.42);
+
+          // 棚拍三点亮白柔光
+          vec3 L1 = normalize(vec3(1.8, 2.6, 3.2));
+          vec3 L2 = normalize(vec3(-2.4, 1.1, 2.0));
+          vec3 L3 = normalize(vec3(0.4, -2.0, -2.5));
+          float diff1 = max(dot(N, L1), 0.0);
+          float diff2 = max(dot(N, L2), 0.0);
+          float diff3 = max(dot(N, L3), 0.0);
+          float wrapDiff = (diff1 * 0.52 + 0.48) * 0.78 + (diff2 * 0.5 + 0.5) * 0.28 + diff3 * 0.10;
+          float ao = 1.0 - sealLine * 0.075 - (1.0 - abs(N.z)) * 0.05;
+          vec3 col = baseCol * wrapDiff * ao;
+          col = mix(col, col * vec3(0.96, 0.98, 1.04) + vec3(0.04), vCrimp * 0.50);
+
+          vec3 H1 = normalize(L1 + V);
+          vec3 H2 = normalize(L2 + V);
+          float specBroad = pow(max(dot(N, H1), 0.0001), 22.0) * 0.24;
+          float specSharp = pow(max(dot(N, H1), 0.0001), 96.0) * 0.42;
+          float specFill  = pow(max(dot(N, H2), 0.0001), 36.0) * 0.14;
+
+          vec3 R = reflect(-V, N);
+          float band1 = smoothstep(0.58, 0.94, dot(R, normalize(vec3(0.45, 0.55, 0.70))));
+          float band2 = smoothstep(0.68, 0.96, dot(R, normalize(vec3(-0.62, 0.25, 0.74))));
+          float envSheen = (band1 * 0.22 + band2 * 0.14) * (1.0 + vCrimp * 0.45);
+          float fresnel = pow(max(1.0 - max(dot(N, V), 0.0), 0.0001), 3.0);
+
+          // 金光 + 彩虹全息镭射高光反射
+          float holoPhase = dot(R, vec3(1.15, 0.85, 0.45)) * 1.45 + vLocalPos.x * 0.35 + vLocalPos.y * 0.28 + n0 * 0.22;
+          vec3 holoCol = mix(holoSpectrum(holoPhase), vec3(1.0, 0.90, 0.55), 0.28);
+          float holoMask = (fresnel * 0.62 + specBroad * 1.55 + envSheen * 1.45 + vCrimp * 0.22);
+          float sparkle = pow(max(hash21(floor((vUv * 190.0) + floor(V.xy * 10.0))), 0.0001), 24.0) * (0.34 + specBroad * 1.9);
+
+          vec3 finalCol = col
+            + vec3(1.0, 0.995, 0.985) * (specBroad + specSharp + specFill + envSheen)
+            + vec3(0.95, 0.97, 1.0) * (fresnel * 0.18)
+            + holoCol * (holoMask * 0.42 * uHolo)
+            + holoCol * (sparkle * 0.45 * uHolo);
+          finalCol = finalCol / (1.0 + max(vec3(0.0), finalCol - 0.94) * 0.34);
+          gl_FragColor = vec4(finalCol, uOpacity);
+        }
+      `,
+    });
+  }
+
   const boxGroup = new THREE.Group();
   scene.add(boxGroup);
-  const boxMats = [];
-  const mkBoxMat = (opts) => {
-    const m = new THREE.MeshStandardMaterial({ transparent: true, opacity: 1, ...opts });
-    boxMats.push(m);
-    return m;
-  };
-  const boxFrontTex = makeBoxFaceTex('足球小将', 'STAR CARDS', '九周年混池 · 1/7');
-  const boxSideTex = makeBoxFaceTex('小星球', 'COLLECTOR', '3D PARALLAX');
+  const packFoilMat = makeHoloFoilMat();
+  const packBodyGroup = new THREE.Group();
+  const packBodyMesh = new THREE.Mesh(createFoilPackSliceGeo(0, PACK_JSPLIT), packFoilMat);
+  packBodyMesh.frustumCulled = false;
+  packBodyGroup.add(packBodyMesh);
 
-  const boxBody = new THREE.Mesh(makeRoundedBoxGeo(2.08, 1.92, 1.52, 0.07), mkBoxMat({ color: 0x214A9E, roughness: 0.52, metalness: 0.06 }));
-  boxBody.position.y = -0.22;
-  boxGroup.add(boxBody);
+  const packStripGroup = new THREE.Group();
+  const stripGeo = createFoilPackSliceGeo(PACK_JSPLIT, PACK_NY);
+  const packStripMesh = new THREE.Mesh(stripGeo, packFoilMat);
+  packStripMesh.frustumCulled = false;
+  packStripGroup.add(packStripMesh);
 
-  const frontPlate = new THREE.Mesh(new THREE.PlaneGeometry(1.90, 1.74), mkBoxMat({ map: boxFrontTex, roughness: 0.48 }));
-  frontPlate.position.set(0, -0.22, 0.775);
-  const backPlate = frontPlate.clone();
-  backPlate.position.z = -0.775;
-  backPlate.rotation.y = Math.PI;
-  const rightPlate = new THREE.Mesh(new THREE.PlaneGeometry(1.36, 1.74), mkBoxMat({ map: boxSideTex, roughness: 0.48 }));
-  rightPlate.position.set(1.055, -0.22, 0);
-  rightPlate.rotation.y = Math.PI / 2;
-  const leftPlate = rightPlate.clone();
-  leftPlate.position.x = -1.055;
-  leftPlate.rotation.y = -Math.PI / 2;
-  boxGroup.add(frontPlate, backPlate, rightPlate, leftPlate);
-
-  const boxCollar = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.16, 1.44), mkBoxMat({ color: 0x0B1730, roughness: 0.7 }));
-  boxCollar.position.y = 0.76;
-  const seamGlowMat = new THREE.MeshBasicMaterial({ color: 0xFDE047, transparent: true, opacity: 0 });
-  const seamGlow = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.22, 1.48), seamGlowMat);
-  seamGlow.position.y = 0.77;
-  const boxLid = new THREE.Mesh(makeRoundedBoxGeo(2.14, 0.54, 1.58, 0.07), mkBoxMat({ color: 0x2D5EC2, roughness: 0.48, metalness: 0.06 }));
-  boxLid.position.y = 1.05;
-  boxGroup.add(boxCollar, seamGlow, boxLid);
-
-  const TEAR_SEGS = 112;
-  const TEAR_Y = 0.765;
-  const TEAR_HALF_H = 0.068;
-  const TEAR_HX = 1.15;
-  const TEAR_HZ = 0.81;
-  const TEAR_R = 0.13;
-  const tearMat = mkBoxMat({
-    color: 0xFFF7E6, roughness: 0.20, metalness: 0.60,
-    emissive: 0xF59E0B, emissiveIntensity: 0.18, side: THREE.DoubleSide,
-  });
-
-  const tearPerimeterPts = (() => {
-    const pts = [];
-    const wS = (TEAR_HX - TEAR_R) * 2;
-    const dS = (TEAR_HZ - TEAR_R) * 2;
-    const arcL = Math.PI * 0.5 * TEAR_R;
-    const totalL = 2 * wS + 2 * dS + 4 * arcL;
-    const sample = (dist) => {
-      let d = ((dist % totalL) + totalL) % totalL;
-      if (d < wS) return { x: -(TEAR_HX - TEAR_R) + d, z: TEAR_HZ, nx: 0, nz: 1 };
-      d -= wS;
-      if (d < arcL) {
-        const a = Math.PI * 0.5 - (d / arcL) * (Math.PI * 0.5);
-        return { x: (TEAR_HX - TEAR_R) + Math.cos(a) * TEAR_R, z: (TEAR_HZ - TEAR_R) + Math.sin(a) * TEAR_R, nx: Math.cos(a), nz: Math.sin(a) };
-      }
-      d -= arcL;
-      if (d < dS) return { x: TEAR_HX, z: (TEAR_HZ - TEAR_R) - d, nx: 1, nz: 0 };
-      d -= dS;
-      if (d < arcL) {
-        const a = -(d / arcL) * (Math.PI * 0.5);
-        return { x: (TEAR_HX - TEAR_R) + Math.cos(a) * TEAR_R, z: -(TEAR_HZ - TEAR_R) + Math.sin(a) * TEAR_R, nx: Math.cos(a), nz: Math.sin(a) };
-      }
-      d -= arcL;
-      if (d < wS) return { x: (TEAR_HX - TEAR_R) - d, z: -TEAR_HZ, nx: 0, nz: -1 };
-      d -= wS;
-      if (d < arcL) {
-        const a = -Math.PI * 0.5 - (d / arcL) * (Math.PI * 0.5);
-        return { x: -(TEAR_HX - TEAR_R) + Math.cos(a) * TEAR_R, z: -(TEAR_HZ - TEAR_R) + Math.sin(a) * TEAR_R, nx: Math.cos(a), nz: Math.sin(a) };
-      }
-      d -= arcL;
-      if (d < dS) return { x: -TEAR_HX, z: -(TEAR_HZ - TEAR_R) + d, nx: -1, nz: 0 };
-      d -= dS;
-      const a = Math.PI - (d / arcL) * (Math.PI * 0.5);
-      return { x: -(TEAR_HX - TEAR_R) + Math.cos(a) * TEAR_R, z: (TEAR_HZ - TEAR_R) + Math.sin(a) * TEAR_R, nx: Math.cos(a), nz: Math.sin(a) };
-    };
-    for (let i = 0; i <= TEAR_SEGS; i++) {
-      const u = i / TEAR_SEGS;
-      pts.push({ u, s: u * totalL, ...sample(u * totalL) });
-    }
-    return { pts, totalL };
-  })();
-
-  const tearPos = new Float32Array((TEAR_SEGS + 1) * 2 * 3);
-  const tearIdx = [];
-  for (let i = 0; i < TEAR_SEGS; i++) {
-    const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
-    tearIdx.push(a, b, c, b, d, c);
-  }
-  const tearGeo = new THREE.BufferGeometry();
-  tearGeo.setAttribute('position', new THREE.BufferAttribute(tearPos, 3));
-  tearGeo.setIndex(tearIdx);
-  const tearMesh = new THREE.Mesh(tearGeo, tearMat);
-  const tearTab = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.21, 0.05), tearMat);
-  boxGroup.add(tearMesh, tearTab);
-
-  function updateCurlingTearStrip(progress) {
-    const p = clamp01(progress);
-    const { pts, totalL } = tearPerimeterPts;
-    const peelS = p * totalL;
-    const pos = tearGeo.attributes.position.array;
-    const hinge = pts[Math.min(TEAR_SEGS, Math.floor(p * TEAR_SEGS))];
-    const tx = hinge.nz, tz = -hinge.nx;
-    const curlR = 0.17;
-    let tipX = pts[0].x, tipY = TEAR_Y, tipZ = pts[0].z, tipAng = 0;
-
-    for (let i = 0; i <= TEAR_SEGS; i++) {
-      const pt = pts[i];
-      let x = pt.x, y = TEAR_Y, z = pt.z;
-      if (pt.s < peelS) {
-        const s = Math.min(1.6, peelS - pt.s);
-        const theta = Math.min(s / curlR, Math.PI * 2.1);
-        const r = curlR * (1 - theta * 0.04);
-        const backAlong = -Math.sin(theta) * r;
-        const outNormal = (r - Math.cos(theta) * r) + s * 0.075;
-        x = hinge.x + tx * backAlong + hinge.nx * outNormal;
-        z = hinge.z + tz * backAlong + hinge.nz * outNormal;
-        y = TEAR_Y - s * 0.05;
-        if (i === 0) {
-          tipX = x; tipY = y; tipZ = z;
-          tipAng = Math.atan2(hinge.nx, hinge.nz) + theta * 0.75;
+  function updatePackStripCurl(tearProg) {
+    const p = clamp01(tearProg);
+    const peelU = p * 1.12;
+    const r = 0.21;
+    const hingeX = (peelU - 0.5) * PACK_W;
+    const { basePos, cols, rows, sheetVerts } = stripGeo.userData;
+    const arr = stripGeo.attributes.position.array;
+    for (let s = 0; s < 2; s++) {
+      const side = s === 0 ? 1 : -1;
+      const vOffset = s * sheetVerts;
+      for (let jj = 0; jj < rows; jj++) {
+        for (let i = 0; i <= PACK_NX; i++) {
+          const u = i / PACK_NX;
+          const idx = (vOffset + jj * cols + i) * 3;
+          let x = basePos[idx];
+          let y = basePos[idx + 1];
+          let z = basePos[idx + 2];
+          if (p > 0.002 && u < peelU) {
+            const dist = (peelU - u) * PACK_W;
+            const theta = Math.min(dist / r, 3.85);
+            x = hingeX - Math.sin(theta) * r;
+            z += (r - Math.cos(theta) * r) * (0.85 + 0.15 * side) + dist * 0.28;
+            y += dist * (0.28 + 0.22 * p) + Math.sin(theta) * 0.05;
+          }
+          arr[idx] = x;
+          arr[idx + 1] = y;
+          arr[idx + 2] = z;
         }
-      } else if (i === 0) {
-        tipX = pt.x - 0.04; tipY = TEAR_Y; tipZ = pt.z + 0.02; tipAng = 0;
       }
-      const vi = i * 6;
-      pos[vi] = x; pos[vi + 1] = y + TEAR_HALF_H; pos[vi + 2] = z;
-      pos[vi + 3] = x; pos[vi + 4] = y - TEAR_HALF_H; pos[vi + 5] = z;
     }
-    tearGeo.attributes.position.needsUpdate = true;
-    tearGeo.computeVertexNormals();
-    tearMesh.visible = p < 0.995;
-    tearTab.visible = p < 0.985;
-    tearTab.position.set(tipX, tipY, tipZ);
-    tearTab.rotation.y = tipAng;
+    stripGeo.attributes.position.needsUpdate = true;
+    stripGeo.computeVertexNormals();
   }
+
+  const slitGlowMat = new THREE.MeshBasicMaterial({
+    color: 0xFEF08A, transparent: true, opacity: 0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false,
+  });
+  const slitGlowPlane = new THREE.Mesh(new THREE.PlaneGeometry(PACK_W * 0.92, 0.18), slitGlowMat);
+  slitGlowPlane.position.set(0, ((PACK_JSPLIT / PACK_NY) - 0.5) * PACK_H, 0.14);
+  boxGroup.add(packBodyGroup, packStripGroup, slitGlowPlane);
+
+  let packYawTarget = -0.22;
+  let packPitchTarget = 0.04;
+  let packYaw = -0.22;
+  let packPitch = 0.04;
+  let packDragging = false;
+  let packLastX = 0;
+  let packLastY = 0;
+
+  renderer.domElement.addEventListener('pointerdown', (e) => {
+    if (!overlayOpen || stage !== 'box') return;
+    packDragging = true;
+    packLastX = e.clientX;
+    packLastY = e.clientY;
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!packDragging || !overlayOpen || stage !== 'box') return;
+    packYawTarget += (e.clientX - packLastX) * 0.011;
+    packPitchTarget = Math.max(-0.55, Math.min(0.55, packPitchTarget + (e.clientY - packLastY) * 0.008));
+    packLastX = e.clientX;
+    packLastY = e.clientY;
+  });
+  window.addEventListener('pointerup', () => { packDragging = false; });
+
+  // 为真人球星卡 / 冠军纪念卡设计专属典藏背面（动物卡保持各自对应动物卡背）
+  const realPlayerCardBack = (() => {
+    const c = document.createElement('canvas');
+    c.width = 480; c.height = 678;
+    const ctx = c.getContext('2d');
+    const g = ctx.createLinearGradient(0, 0, 480, 678);
+    g.addColorStop(0, '#16284C');
+    g.addColorStop(0.52, '#213B70');
+    g.addColorStop(1, '#0F1B36');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 480, 678);
+    // 细密斜向镭射菱纹
+    ctx.strokeStyle = 'rgba(246, 200, 86, 0.12)';
+    ctx.lineWidth = 2;
+    for (let i = -600; i < 1100; i += 34) {
+      ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + 480, 678); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(i + 480, 0); ctx.lineTo(i, 678); ctx.stroke();
+    }
+    // 金色双线典藏外框
+    ctx.strokeStyle = '#F2C866';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(26, 26, 428, 626);
+    ctx.strokeStyle = 'rgba(255, 248, 224, 0.45)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(38, 38, 404, 602);
+    // 中央九周年金色徽章圆环
+    ctx.save();
+    ctx.translate(240, 315);
+    const rg = ctx.createRadialGradient(0, 0, 18, 0, 0, 128);
+    rg.addColorStop(0, 'rgba(254, 224, 108, 0.36)');
+    rg.addColorStop(1, 'rgba(254, 224, 108, 0)');
+    ctx.fillStyle = rg;
+    ctx.beginPath(); ctx.arc(0, 0, 128, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#F6D365';
+    ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.arc(0, 0, 96, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#FFF7DF';
+    ctx.font = `bold 52px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('⚽', 0, -24);
+    ctx.fillStyle = '#F6D365';
+    ctx.font = `bold 32px ${FONT}`;
+    ctx.fillText('9TH', 0, 34);
+    ctx.restore();
+    ctx.fillStyle = '#FFFDF8';
+    ctx.font = `bold 34px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillText('中国足球小将', 240, 488);
+    ctx.fillStyle = '#F2C866';
+    ctx.font = `bold 20px ${FONT}`;
+    ctx.fillText('STAR COLLECTOR EDITION', 240, 528);
+    ctx.fillStyle = 'rgba(224, 242, 254, 0.72)';
+    ctx.font = `16px ${FONT}`;
+    ctx.fillText('九周年真人球星典藏卡背', 240, 574);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    return { tex, dataUrl: c.toDataURL('image/png') };
+  })();
 
   // Stage 2: 3D 翻卡模型
   const flipGroup = new THREE.Group();
   flipGroup.visible = false;
   scene.add(flipGroup);
-  const texLoader = new THREE.TextureLoader();
   const cardTexCache = new Map();
   const getCardTex = (url) => {
     if (!cardTexCache.has(url)) {
@@ -993,17 +1455,26 @@ export function createGachaSystemUI({
     }
     return cardTexCache.get(url);
   };
-  const cardEdgeMat = new THREE.MeshStandardMaterial({ color: 0xE2E8F0, roughness: 0.3, metalness: 0.3, transparent: true, opacity: 1 });
-  const cardBackMat = new THREE.MeshStandardMaterial({ map: makeCardBackTex(), roughness: 0.4, transparent: true, opacity: 1 });
-  const cardFrontMat = new THREE.MeshStandardMaterial({ map: getCardTex(currentCard.cardImg), roughness: 0.35, transparent: true, opacity: 1 });
+  const defaultCardBackTex = realPlayerCardBack.tex;
+  const cardEdgeMat = new THREE.MeshStandardMaterial({ color: 0xF2C866, roughness: 0.24, metalness: 0.68, transparent: true, opacity: 1 });
+  const initBackTex = currentCard.backImg ? getCardTex(currentCard.backImg) : defaultCardBackTex;
+  const initFrontTex = getCardTex(currentCard.cardImg);
+  const cardBackMat = new THREE.MeshStandardMaterial({
+    map: initBackTex, emissive: 0xFFFFFF, emissiveMap: initBackTex, emissiveIntensity: 0.48,
+    roughness: 0.32, metalness: 0.04, transparent: true, opacity: 1,
+  });
+  const cardFrontMat = new THREE.MeshStandardMaterial({
+    map: initFrontTex, emissive: 0xFFFFFF, emissiveMap: initFrontTex, emissiveIntensity: 0.48,
+    roughness: 0.28, metalness: 0.04, transparent: true, opacity: 1,
+  });
   const flipCardMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(2.3, 3.25, 0.05),
+    new THREE.BoxGeometry(2.68, 3.64, 0.06),
     [cardEdgeMat, cardEdgeMat, cardEdgeMat, cardEdgeMat, cardBackMat, cardFrontMat]
   );
   flipGroup.add(flipCardMesh);
 
   function setBoxOpacity(a) {
-    boxMats.forEach((m) => { m.opacity = a; });
+    packFoilMat.uniforms.uOpacity.value = a;
   }
   function setFlipOpacity(a) {
     cardEdgeMat.opacity = a;
@@ -1012,36 +1483,60 @@ export function createGachaSystemUI({
   }
 
   // ============================================================================
-  // 2. 抽卡数据逻辑（7 张新卡混池 + 智能去重与星尘保底）
+  // 2. 抽卡数据逻辑（13 张卡混池 + 智能去重与星尘保底）
   // ============================================================================
   function pickMixedCard() {
     const owned = playerStore.getCollectedCardIds();
+    // 优先抽取小动物卡组（具备专属正反面的独立动物卡）
+    const animalCards = MIXED_GACHA_CARDS.filter((c) => Boolean(c.backImg));
+    const unownedAnimals = animalCards.filter((c) => !owned.has(c.id));
+    if (unownedAnimals.length > 0) {
+      return unownedAnimals[Math.floor(Math.random() * unownedAnimals.length)];
+    }
+    if (animalCards.length > 0 && Math.random() < 0.78) {
+      return animalCards[Math.floor(Math.random() * animalCards.length)];
+    }
     const unowned = MIXED_GACHA_CARDS.filter((c) => !owned.has(c.id));
-    const draws = playerStore.profile?.stats?.gachaDraws || 0;
-    if (unowned.length > 0 && draws % 3 === 2) {
+    if (unowned.length > 0) {
       return unowned[Math.floor(Math.random() * unowned.length)];
     }
-    const pool = [];
-    MIXED_GACHA_CARDS.forEach((c) => {
-      const w = owned.has(c.id) ? 1 : 3;
-      for (let i = 0; i < w; i++) pool.push(c);
-    });
-    return pool[Math.floor(Math.random() * pool.length)];
+    return MIXED_GACHA_CARDS[Math.floor(Math.random() * MIXED_GACHA_CARDS.length)];
   }
 
   function syncCardVisuals(card) {
     currentCard = card;
+    revealFlipped = false;
+    const isAnimalCard = Boolean(card.backImg);
     renderEmptyCardBackground(emptyBgCanvas, card);
     pFlatImg.src = card.cardImg;
-    if (card.charImg) {
+    if (pBackImg) pBackImg.src = card.backImg || realPlayerCardBack.dataUrl;
+
+    // 动物卡保持独立完整正反面卡面，不套外框、不转为 3D 抠图透视卡、不叠底部铭牌
+    const bgLayerEl = root.querySelector('.gc-p-bg');
+    if (bgLayerEl) bgLayerEl.style.display = isAnimalCard ? 'none' : '';
+    if (pFrameLayer) pFrameLayer.style.display = isAnimalCard ? 'none' : '';
+    if (pBadgeLayer) pBadgeLayer.style.display = isAnimalCard ? 'none' : '';
+
+    hasValidCutout = !isAnimalCard && Boolean(card.charImg);
+    pCharImg.onerror = () => {
+      hasValidCutout = false;
+      pCharLayer.style.display = 'none';
+      pShadowLayer.style.display = 'none';
+      pScanBeam.style.display = 'none';
+    };
+    if (hasValidCutout) {
       pCharLayer.classList.remove('full-card-pop');
+      pCharLayer.style.display = '';
+      pShadowLayer.style.display = '';
+      pScanBeam.style.display = '';
       pCharImg.src = card.charImg;
       pShadowImg.src = card.charImg;
     } else {
-      // 对冠军卡/MVP卡使用整卡前景浮雕弹出层 + 视差位移，确保同样具备强烈伪3D层次
-      pCharLayer.classList.add('full-card-pop');
-      pCharImg.src = card.cardImg;
-      pShadowImg.src = card.cardImg;
+      pCharLayer.style.display = 'none';
+      pShadowLayer.style.display = 'none';
+      pScanBeam.style.display = 'none';
+      pCharImg.removeAttribute('src');
+      pShadowImg.removeAttribute('src');
     }
     pBadgeName.textContent = card.name;
     pBadgeName.style.color = card.nameColor;
@@ -1049,8 +1544,14 @@ export function createGachaSystemUI({
     pBadgeSub.style.color = card.yearColor;
     pBadgeRarity.textContent = card.rarity;
 
-    cardFrontMat.map = getCardTex(card.cardImg);
+    const fTex = getCardTex(card.cardImg);
+    const bTex = card.backImg ? getCardTex(card.backImg) : defaultCardBackTex;
+    cardFrontMat.map = fTex;
+    cardFrontMat.emissiveMap = fTex;
     cardFrontMat.needsUpdate = true;
+    cardBackMat.map = bTex;
+    cardBackMat.emissiveMap = bTex;
+    cardBackMat.needsUpdate = true;
   }
 
   function syncStatsUI() {
@@ -1116,13 +1617,18 @@ export function createGachaSystemUI({
       setBoxOpacity(1);
       boxGroup.position.set(0, 0, 0);
       boxGroup.scale.setScalar(1);
-      boxLid.position.set(0, 1.05, 0);
-      boxLid.rotation.set(0, 0, 0);
-      seamGlowMat.opacity = 0;
-      updateCurlingTearStrip(0);
+      packYawTarget = -0.22;
+      packPitchTarget = 0.04;
+      packYaw = -0.22;
+      packPitch = 0.04;
+      packBodyGroup.position.set(0, 0, 0);
+      packStripGroup.position.set(0, 0, 0);
+      packStripGroup.rotation.set(0, 0, 0);
+      updatePackStripCurl(0);
+      slitGlowMat.opacity = 0;
       actionBar.classList.remove('show');
       sliderShell.classList.remove('hidden', 'fading');
-      sliderLabel.textContent = '向右拖动或点击，撕开盲盒塑封 →';
+      sliderLabel.textContent = '向右拖动撕开球星卡包锯齿封口 →';
     } else if (next === 'box_opening') {
       sliderShell.classList.add('fading');
       sfx.boxPop?.();
@@ -1149,6 +1655,7 @@ export function createGachaSystemUI({
       }, 640));
     } else if (next === 'reveal') {
       revealTime = 0;
+      revealFlipped = false;
       pTargetX = 0; pTargetY = 0;
       sliderShell.classList.add('hidden');
       stageTimers.push(setTimeout(() => {
@@ -1242,16 +1749,31 @@ export function createGachaSystemUI({
   // ============================================================================
   const pedHero = root.querySelector('#ped-card-hero');
   const pedHeroImg = root.querySelector('#ped-hero-img');
+  const pedHeroBackImg = root.querySelector('#ped-hero-back-img');
+  const pedFlipBtn = root.querySelector('#ped-flip-btn');
   const pedPlinthLabel = root.querySelector('#ped-plinth-label');
   const pedShelf = root.querySelector('#ped-shelf');
   const pedProgress = root.querySelector('#ped-progress');
+  let pedManualFlipped = false;
 
   function selectPedestalCard(card) {
     pedHeroImg.src = card.cardImg;
-    pedPlinthLabel.textContent = `${card.name} · ${card.grade} (${card.rarity})`;
+    if (pedHeroBackImg) pedHeroBackImg.src = card.backImg || realPlayerCardBack.dataUrl;
+    pedPlinthLabel.textContent = `3D 全息扫描 · ${card.name} · ${card.grade} (${card.rarity})`;
     pedShelf.querySelectorAll('.ped-slot').forEach((el) => {
       el.classList.toggle('active', el.dataset.cid === card.id);
     });
+  }
+
+  if (pedFlipBtn) {
+    pedFlipBtn.onclick = (e) => {
+      e.stopPropagation();
+      pedManualFlipped = !pedManualFlipped;
+      pedHero.style.animation = 'none';
+      pedHero.style.transition = 'transform 0.55s cubic-bezier(0.34, 1.4, 0.64, 1)';
+      pedHero.style.transform = pedManualFlipped ? 'rotateY(180deg)' : 'rotateY(0deg)';
+      sfx.cardFlip?.();
+    };
   }
 
   function openPedestal(focusCard = null, { forceUnlockId = null } = {}) {
@@ -1294,7 +1816,8 @@ export function createGachaSystemUI({
     pedHero.style.transform = `rotateX(${(-ny * 16).toFixed(1)}deg) rotateY(${(nx * 20).toFixed(1)}deg) translateY(-6px)`;
   });
   pedHero.addEventListener('pointerleave', () => {
-    pedHero.style.animation = 'pedFloat 3.4s ease-in-out infinite';
+    pedHero.style.transition = '';
+    if (!pedManualFlipped) pedHero.style.animation = 'pedSpin360 11s linear infinite';
   });
 
   // ============================================================================
@@ -1306,13 +1829,16 @@ export function createGachaSystemUI({
   overlayEl.addEventListener('pointerdown', (e) => e.stopPropagation());
   pedestalModal.addEventListener('pointerdown', (e) => e.stopPropagation());
 
-  root.querySelector('#gc-btn-back-roam').onclick = (e) => {
+  const exitGachaHandler = (e) => {
     e.stopPropagation();
     sfx.pop?.(1);
     closePackOverlay();
     setCloseupVisible(false);
     onExitCloseup?.();
   };
+  root.querySelector('#gc-btn-back-roam').onclick = exitGachaHandler;
+  const exitBottomBtn = root.querySelector('#gc-btn-exit-bottom');
+  if (exitBottomBtn) exitBottomBtn.onclick = exitGachaHandler;
   root.querySelector('#gc-open-packs').onclick = (e) => {
     e.stopPropagation();
     openPackOverlay();
@@ -1335,6 +1861,12 @@ export function createGachaSystemUI({
     initAudio();
     enterStage('reveal');
   };
+  if (flipSideBtn) {
+    flipSideBtn.onclick = () => {
+      revealFlipped = !revealFlipped;
+      sfx.cardFlip?.();
+    };
+  }
   root.querySelector('#gc-toggle-flat').onclick = () => {
     showingFlatOnly = !showingFlatOnly;
     sfx.cardFlip?.();
@@ -1376,7 +1908,7 @@ export function createGachaSystemUI({
       prevNow = now;
       return;
     }
-    const dt = Math.min(0.05, (now - prevNow) / 1000);
+    const dt = Math.max(0.001, Math.min(0.05, (now - prevNow) / 1000));
     prevNow = now;
     elapsed += dt;
     stageTime += dt;
@@ -1385,33 +1917,33 @@ export function createGachaSystemUI({
     dustPoints.rotation.y = elapsed * 0.03;
 
     if (stage === 'box') {
-      const fadeIn = easeOutCubic(clamp01(stageTime / 0.4));
+      const fadeIn = 0.25 + 0.75 * easeOutCubic(clamp01(stageTime / 0.36));
       setBoxOpacity(fadeIn);
-      const segTotal = clamp01(sliderVal) * 4.0;
-      let faceTurnY = 0;
-      for (let f = 0; f < 3; f++) {
-        const fp = clamp01(segTotal - f);
-        const turnEase = clamp01((fp - 0.68) / 0.32);
-        faceTurnY -= (turnEase * turnEase * (3 - 2 * turnEase)) * (Math.PI * 0.5);
-      }
-      boxGroup.position.y = -0.3 * (1 - fadeIn) + Math.sin(elapsed * 2.1) * 0.06;
-      boxGroup.rotation.y += (-0.28 + faceTurnY + Math.sin(elapsed * 0.9) * 0.04 - boxGroup.rotation.y) * Math.min(1, dt * 8);
-      updateCurlingTearStrip(sliderVal);
-      seamGlowMat.opacity = Math.pow(sliderVal, 1.15) * 0.95;
-      boxLid.position.y = 1.05 + sliderVal * 0.08;
+      updatePackStripCurl(sliderVal);
+      const swayY = packDragging ? 0 : Math.sin(elapsed * 1.15) * 0.08;
+      packYaw += (packYawTarget + swayY - packYaw) * Math.min(1, dt * 8);
+      packPitch += (packPitchTarget - packPitch) * Math.min(1, dt * 8);
+      // 完整悬浮在底部滑块上方（y = +0.52, scale = 0.80），底部「中国足球小将收藏卡牌」零遮挡
+      boxGroup.scale.setScalar(0.80);
+      boxGroup.position.y = 0.52 - 0.28 * (1 - fadeIn) + Math.sin(elapsed * 2.1) * 0.045;
+      boxGroup.rotation.y = packYaw;
+      boxGroup.rotation.x = packPitch;
+      slitGlowMat.opacity = Math.pow(sliderVal, 1.15) * 0.85;
     } else if (stage === 'box_opening') {
       const t = stageTime;
-      updateCurlingTearStrip(1);
-      if (t < 0.14) {
-        const sq = Math.sin((t / 0.14) * Math.PI);
-        boxGroup.scale.set(1 + sq * 0.04, 1 - sq * 0.06, 1 + sq * 0.04);
+      updatePackStripCurl(1);
+      if (t < 0.16) {
+        const sq = Math.sin((t / 0.16) * Math.PI);
+        boxGroup.scale.set(1 + sq * 0.05, 1 - sq * 0.07, 1 + sq * 0.05);
+        slitGlowMat.opacity = 0.85 + sq * 0.15;
       } else {
-        const popP = clamp01((t - 0.14) / 0.42);
+        const popP = clamp01((t - 0.16) / 0.44);
         boxGroup.scale.setScalar(1);
-        boxLid.position.y = 1.05 + easeOutBack(popP) * 1.15;
-        boxLid.rotation.z = -0.22 * easeOutCubic(popP);
+        packStripGroup.position.y = easeOutBack(popP) * 1.15;
+        packStripGroup.rotation.z = -0.26 * easeOutCubic(popP);
+        slitGlowMat.opacity = (1 - popP) * 0.95;
         const fadeP = clamp01((t - 0.42) / 0.45);
-        boxGroup.position.y = -easeInOutQuad(fadeP) * 1.1;
+        boxGroup.position.y = -easeInOutQuad(fadeP) * 1.25;
         setBoxOpacity(1 - fadeP);
       }
     } else if (stage === 'flip') {
@@ -1426,45 +1958,52 @@ export function createGachaSystemUI({
       revealTime += dt;
       const t = revealTime;
       toggleMorph += ((showingFlatOnly ? 1 : 0) - toggleMorph) * Math.min(1, dt * 7);
-      const vis = 1 - toggleMorph;
+      const vis = hasValidCutout ? (1 - toggleMorph) : 0;
 
       const idleY = pDragging ? 0 : Math.sin(elapsed * 1.25) * 6.5;
       const idleX = pDragging ? 0 : Math.cos(elapsed * 0.95) * 4.0;
       pRotX += ((pTargetX + idleX) - pRotX) * Math.min(1, dt * 7);
       pRotY += ((pTargetY + idleY) - pRotY) * Math.min(1, dt * 7);
-      card23d.style.transform = `rotateX(${pRotX.toFixed(2)}deg) rotateY(${pRotY.toFixed(2)}deg)`;
+      const flipDeg = revealFlipped ? 180 : 0;
+      card23d.style.transform = `rotateX(${pRotX.toFixed(2)}deg) rotateY(${(pRotY + flipDeg).toFixed(2)}deg)`;
 
       const emptyProg = clamp01(t / 0.52);
-      const flatOpacity = Math.max(toggleMorph, 1 - emptyProg);
+      const flatOpacity = hasValidCutout ? Math.max(toggleMorph, 1 - emptyProg) : 1;
       pFlatLayer.style.opacity = flatOpacity.toFixed(3);
-      pFrameLayer.style.opacity = ((1 - flatOpacity) * 0.92).toFixed(3);
+      pFrameLayer.style.opacity = hasValidCutout ? ((1 - flatOpacity) * 0.92).toFixed(3) : '0';
 
-      const charScan = clamp01((t - 0.72) / 0.85);
-      const charEase = easeOutCubic(charScan);
-      const popEase = t > 0.72 ? easeOutBack(clamp01((t - 0.72) / 0.82)) : 0;
+      if (hasValidCutout) {
+        const charScan = clamp01((t - 0.72) / 0.85);
+        const charEase = easeOutCubic(charScan);
+        const popEase = t > 0.72 ? easeOutBack(clamp01((t - 0.72) / 0.82)) : 0;
 
-      if (charScan > 0 && vis > 0.02) {
-        pCharLayer.style.opacity = (Math.min(1, charScan * 2.2) * vis).toFixed(3);
-        pCharLayer.style.clipPath = `inset(${Math.max(0, (1 - charEase) * 100).toFixed(1)}% 0% 0% 0%)`;
-        const zPop = (108 * popEase * vis).toFixed(1);
-        const scPop = (0.96 + 0.08 * popEase * vis).toFixed(3);
-        pCharLayer.style.transform = `translateZ(${zPop}px) scale(${scPop}) translateY(${(6 * popEase * vis).toFixed(1)}px)`;
+        if (charScan > 0 && vis > 0.02) {
+          pCharLayer.style.opacity = (Math.min(1, charScan * 2.2) * vis).toFixed(3);
+          pCharLayer.style.clipPath = `inset(${Math.max(0, (1 - charEase) * 100).toFixed(1)}% 0% 0% 0%)`;
+          const zPop = (108 * popEase * vis).toFixed(1);
+          const scPop = (0.96 + 0.08 * popEase * vis).toFixed(3);
+          pCharLayer.style.transform = `translateZ(${zPop}px) scale(${scPop}) translateY(${(6 * popEase * vis).toFixed(1)}px)`;
 
-        const beamVis = charScan > 0.02 && charScan < 0.96 ? Math.sin(charScan * Math.PI) * vis : 0;
-        pScanBeam.style.opacity = beamVis.toFixed(3);
-        pScanBeam.style.bottom = `${(charEase * 94).toFixed(1)}%`;
+          const beamVis = charScan > 0.02 && charScan < 0.96 ? Math.sin(charScan * Math.PI) * vis : 0;
+          pScanBeam.style.opacity = beamVis.toFixed(3);
+          pScanBeam.style.bottom = `${(charEase * 94).toFixed(1)}%`;
 
-        pShadowLayer.style.opacity = (charEase * 0.95 * vis).toFixed(3);
-        pShadowLayer.style.transform = `translateZ(${(34 * vis).toFixed(1)}px) translate(${(-pRotY * 1.9).toFixed(1)}px, ${(pRotX * 1.6 + 10).toFixed(1)}px)`;
+          pShadowLayer.style.opacity = (charEase * 0.95 * vis).toFixed(3);
+          pShadowLayer.style.transform = `translateZ(${(34 * vis).toFixed(1)}px) translate(${(-pRotY * 1.9).toFixed(1)}px, ${(pRotX * 1.6 + 10).toFixed(1)}px)`;
+        } else {
+          pCharLayer.style.opacity = '0';
+          pShadowLayer.style.opacity = '0';
+          pScanBeam.style.opacity = '0';
+        }
       } else {
         pCharLayer.style.opacity = '0';
         pShadowLayer.style.opacity = '0';
         pScanBeam.style.opacity = '0';
       }
 
-      const badgeVis = t > 1.4 ? clamp01((t - 1.4) / 0.36) * vis : 0;
+      const badgeVis = t > 1.0 ? clamp01((t - 1.0) / 0.36) * (hasValidCutout ? vis : (1 - toggleMorph)) : 0;
       pBadgeLayer.style.opacity = badgeVis.toFixed(3);
-      pBadgeLayer.style.transform = `translateZ(${(148 * badgeVis * vis).toFixed(1)}px)`;
+      pBadgeLayer.style.transform = `translateZ(${(148 * badgeVis).toFixed(1)}px)`;
 
       pFoilLayer.style.opacity = (0.32 + Math.abs(pRotY) * 0.014).toFixed(3);
       pFoilLayer.style.backgroundPosition = `${50 + pRotY * 2}% ${50 + pRotX * 2}%`;
@@ -1494,8 +2033,8 @@ export function createGachaSystemUI({
     overlayEl.classList.add('visible');
     const card = pickMixedCard();
     syncCardVisuals(card);
-    await recordCardObtained(card);
     enterStage('box');
+    await recordCardObtained(card);
   }
 
   function closePackOverlay() {

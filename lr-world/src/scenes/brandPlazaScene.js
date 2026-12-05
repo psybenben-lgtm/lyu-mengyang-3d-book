@@ -86,28 +86,65 @@ export class BrandPlazaScene {
     this.portalHit.position.y = 1.0;
     this.root.add(this.portalHit);
 
-    // 1. 11 块可踩亮年份钢琴地砖（沿本地 X 轴展开）
+    // 1. 11 块单排年份钢琴大道地砖（一砖一年：2017–2027 依次展开，复刻图5暖色长廊质感）
     const tilesGroup = new THREE.Group();
+    const runwayStrip = new THREE.Mesh(roundedBoxGeo(11.8, 0.06, 1.56, 0.04), clayMat(0xEDE1C8, 0.90));
+    runwayStrip.position.set(-1.35, 0.03, 0);
+    tilesGroup.add(runwayStrip);
+
+    const tileBgHex = (i) => {
+      if (i === 0) return '#F7B7AC';
+      if (i <= 6) return '#FDF2BE';
+      if (i === 7) return '#F5C4A8';
+      if (i <= 9) return '#F9DB7E';
+      return '#BFE0F7';
+    };
     YEARS_META.forEach((meta, i) => {
-      const x = -5.6 + i * 0.92;
-      const z = Math.sin(i * 0.55) * 0.55;
+      const x = -6.35 + i * 1.00;
+      const z = 0;
       const mat = new THREE.MeshStandardMaterial({
-        color: 0xEFE6D2,
+        color: meta.col,
         emissive: 0x000000,
-        roughness: 0.82,
+        roughness: 0.80,
         metalness: 0.0,
       });
-      const tile = new THREE.Mesh(roundedBoxGeo(0.76, 0.14, 0.88, 0.05), mat);
-      tile.position.set(x, 0.07, z);
+      const tileGeo = roundedBoxGeo(0.90, 0.12, 1.18, 0.05);
+      tileGeo.computeBoundingBox();
+      const tile = new THREE.Mesh(tileGeo, mat);
+      tile.position.set(x, 0.08, z);
       const tex = makeSignTex([meta.y, meta.sub], {
-        w: 192, h: 128, bg: '#FCF8EE', fg: '#4A3D31', fg2: '#8B7358', border: '#DFD2B8', fs: 42, fs2: 20, radius: 14,
+        w: 224, h: 192, bg: tileBgHex(i), fg: '#2E251D', fg2: '#635141', border: '#D4BE98', fs: 58, fs2: 24, radius: 14,
       });
-      const face = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.44), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+      const face = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.84, 1.06),
+        new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3 })
+      );
       face.rotation.x = -Math.PI / 2;
-      face.position.y = 0.075;
+      face.position.y = (tileGeo.boundingBox?.max.y ?? 0.11) + 0.008;
+      face.renderOrder = 12;
       tile.add(face);
       tilesGroup.add(tile);
       this.tiles.push({ mesh: tile, mat, lit: false, litCol: meta.col, lx: x, lz: z, idx: i, note: meta.note });
+    });
+
+    // 沿 2024–2027 侧翼布置精致微缩品牌展台与暖色迎宾小灯柱（复刻图5丰富层次感）
+    const boothColors = [0x4B7BB8, 0xE0675A, 0x6AA38C, 0xF2C866];
+    [
+      { x: 0.6, z: -1.65, col: boothColors[0], label: 'BYD 巡回小巴' },
+      { x: 2.2, z: -1.65, col: boothColors[1], label: '品牌同行站' },
+      { x: 0.8, z: 1.65,  col: boothColors[2], label: '装备共创台' },
+      { x: 2.4, z: 1.65,  col: boothColors[3], label: '十周年徽章' },
+    ].forEach((b) => {
+      const ped = new THREE.Group();
+      ped.position.set(b.x, 0, b.z);
+      const base = new THREE.Mesh(roundedBoxGeo(0.86, 0.56, 0.72, 0.08), clayMat(0xFAF3E6, 0.85));
+      base.position.y = 0.28;
+      const top = new THREE.Mesh(roundedBoxGeo(0.94, 0.12, 0.80, 0.04), clayMat(b.col, 0.80));
+      top.position.y = 0.60;
+      const badge = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), clayMat(b.col, 0.72));
+      badge.position.y = 0.84;
+      ped.add(base, top, badge);
+      tilesGroup.add(ped);
     });
     this.house.add(this.anim.reg(tilesGroup, 0.02, 0.45, 'pop'));
 

@@ -10,52 +10,56 @@ import * as THREE from 'three';
 import { FONT } from '../textures.js';
 import { sfx } from '../audio.js';
 
-const STORAGE_KEY = 'lyu_lighting_settings_v1';
+const STORAGE_KEY = 'lyu_lighting_settings_v2';
 
 export const LIGHTING_PRESETS = {
   bright: {
     id: 'bright',
     label: '☀️ 明朗晨光',
-    exposure: 1.14,
-    hemi: 1.82,
-    key: 1.28,
-    fill: 0.64,
-    rim: 0.40,
+    exposure: 1.12,
+    hemi: 1.24,
+    key: 1.66,
+    fill: 0.42,
+    rim: 0.34,
     warmth: 0.12,
+    sunAngle: 126,
   },
   soft: {
     id: 'soft',
     label: '☁️ 柔光绘本',
     exposure: 1.10,
-    hemi: 2.10,
-    key: 0.92,
-    fill: 0.78,
-    rim: 0.34,
+    hemi: 1.68,
+    key: 1.18,
+    fill: 0.62,
+    rim: 0.30,
     warmth: 0.0,
+    sunAngle: 126,
   },
   sunset: {
     id: 'sunset',
     label: '🌅 暖橘黄昏',
     exposure: 1.12,
-    hemi: 1.56,
-    key: 1.48,
-    fill: 0.50,
-    rim: 0.56,
+    hemi: 1.18,
+    key: 1.72,
+    fill: 0.38,
+    rim: 0.52,
     warmth: 0.78,
+    sunAngle: 210,
   },
   vivid: {
     id: 'vivid',
     label: '✨ 通透高光',
-    exposure: 1.26,
-    hemi: 2.02,
-    key: 1.45,
-    fill: 0.76,
-    rim: 0.48,
+    exposure: 1.22,
+    hemi: 1.54,
+    key: 1.68,
+    fill: 0.56,
+    rim: 0.44,
     warmth: -0.15,
+    sunAngle: 72,
   },
 };
 
-export function createTopToolsAndLightingUI({ renderer, lights, onToggleOverview, onToggleExpandAll }) {
+export function createTopToolsAndLightingUI({ renderer, lights, onToggleOverview, onToggleExpandAll, onSelectCameraMode, onReplayBootIntro }) {
   const { hemi, keyLight, fillLight, rimLight } = lights;
 
   let settings = { ...LIGHTING_PRESETS.bright };
@@ -75,6 +79,10 @@ export function createTopToolsAndLightingUI({ renderer, lights, onToggleOverview
     keyLight.intensity = settings.key;
     fillLight.intensity = settings.fill;
     if (rimLight) rimLight.intensity = settings.rim;
+
+    // 实时调节主光源与阴影投影角度（0°–360°）
+    const sunRad = THREE.MathUtils.degToRad(settings.sunAngle ?? 126);
+    keyLight.position.set(Math.cos(sunRad) * 28, 32, Math.sin(sunRad) * 28);
 
     // 按色温 (-1 冷白 ~ +1 暖金橘) 平滑插值各光源颜色，保证 3D 黏土既明亮又有层次
     const w = THREE.MathUtils.clamp(settings.warmth || 0, -1, 1);
@@ -247,13 +255,13 @@ export function createTopToolsAndLightingUI({ renderer, lights, onToggleOverview
       cursor: pointer;
     }
 
-    /* 全景大俯瞰模式顶部手账控制条 */
+    /* 自由探索 / 全景大俯瞰顶部操作条（紧接视角栏下方排布，零重叠！） */
     .overview-hud-bar {
       position: fixed;
-      top: max(16px, env(safe-area-inset-top, 16px));
+      top: calc(max(16px, env(safe-area-inset-top, 16px)) + 44px);
       left: 50%;
-      transform: translateX(-50%) translateY(-14px);
-      z-index: 42;
+      transform: translateX(-50%) translateY(-10px);
+      z-index: 33;
       display: flex;
       align-items: center;
       gap: 8px;
@@ -379,9 +387,13 @@ export function createTopToolsAndLightingUI({ renderer, lights, onToggleOverview
       <label><span>主太阳光强度</span><b id="lp-v-key">1.28</b></label>
       <input type="range" id="lp-s-key" min="0.50" max="2.10" step="0.04" />
     </div>
-    <div class="lp-slider-row" style="margin-bottom:0">
+    <div class="lp-slider-row">
       <label><span>色温（冷白 ↔ 暖阳）</span><b id="lp-v-warm">+0.12</b></label>
       <input type="range" id="lp-s-warm" min="-0.8" max="1.0" step="0.04" />
+    </div>
+    <div class="lp-slider-row" style="margin-bottom:0">
+      <label><span>阴影角度（0°–360°）</span><b id="lp-v-ang">126°</b></label>
+      <input type="range" id="lp-s-ang" min="0" max="360" step="2" />
     </div>
   `;
   popover.addEventListener('pointerdown', e => e.stopPropagation());
@@ -395,7 +407,7 @@ export function createTopToolsAndLightingUI({ renderer, lights, onToggleOverview
   overviewBar.innerHTML = `
     <button type="button" class="ov-pill primary" id="ov-exit-btn">← 返回角色漫游</button>
     <button type="button" class="ov-pill" id="ov-expand-all">展开全馆 3D 沙盘</button>
-    <span class="ov-pill ov-tip">按住拖拽平移 · 滚轮缩放 · 轻点任意处飞降探索</span>
+    <span class="ov-pill ov-tip">WASD/左拖平移 · 右拖/Q/E转视角 · 滚轮缩放 · 轻点飞降</span>
   `;
   overviewBar.addEventListener('pointerdown', e => e.stopPropagation());
   document.body.appendChild(overviewBar);
@@ -404,20 +416,24 @@ export function createTopToolsAndLightingUI({ renderer, lights, onToggleOverview
   const sHemi = popover.querySelector('#lp-s-hemi');
   const sKey = popover.querySelector('#lp-s-key');
   const sWarm = popover.querySelector('#lp-s-warm');
+  const sAng = popover.querySelector('#lp-s-ang');
   const vExp = popover.querySelector('#lp-v-exp');
   const vHemi = popover.querySelector('#lp-v-hemi');
   const vKey = popover.querySelector('#lp-v-key');
   const vWarm = popover.querySelector('#lp-v-warm');
+  const vAng = popover.querySelector('#lp-v-ang');
 
   function syncUI() {
     sExp.value = String(settings.exposure);
     sHemi.value = String(settings.hemi);
     sKey.value = String(settings.key);
     sWarm.value = String(settings.warmth);
+    if (sAng) sAng.value = String(settings.sunAngle ?? 126);
     vExp.textContent = settings.exposure.toFixed(2);
     vHemi.textContent = settings.hemi.toFixed(2);
     vKey.textContent = settings.key.toFixed(2);
     vWarm.textContent = (settings.warmth >= 0 ? '+' : '') + settings.warmth.toFixed(2);
+    if (vAng) vAng.textContent = `${Math.round(settings.sunAngle ?? 126)}°`;
     popover.querySelectorAll('.lp-preset-btn').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.preset === settings.id);
     });
@@ -449,6 +465,7 @@ export function createTopToolsAndLightingUI({ renderer, lights, onToggleOverview
   bindSlider(sHemi, 'hemi');
   bindSlider(sKey, 'key');
   bindSlider(sWarm, 'warmth');
+  if (sAng) bindSlider(sAng, 'sunAngle');
 
   popover.querySelector('#lp-reset-btn').addEventListener('click', (e) => {
     e.stopPropagation();
@@ -498,6 +515,110 @@ export function createTopToolsAndLightingUI({ renderer, lights, onToggleOverview
     onToggleExpandAll?.(expandedAll);
   });
 
+  // 4视角模式快捷条（跟拍 / 第一视角 / 自由探索 / 乘车观景 + 重播开机）
+  const camStyle = document.createElement('style');
+  camStyle.textContent = `
+    .cam-mode-bar {
+      position: fixed;
+      top: max(18px, env(safe-area-inset-top, 18px));
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      z-index: 34;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 6px;
+      border-radius: 999px;
+      background: rgba(253, 250, 243, 0.92);
+      border: 2px solid #D9CCB3;
+      box-shadow: 0 5px 14px rgba(56, 45, 34, 0.12);
+      font-family: ${FONT};
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.25s ease, visibility 0.25s ease, transform 0.25s ease;
+    }
+    .cam-mode-bar.visible {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      transform: translateX(-50%) translateY(0);
+    }
+    .cam-mode-btn {
+      border: 1.5px solid transparent;
+      background: transparent;
+      color: #5C4F43;
+      font-family: ${FONT};
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .cam-mode-btn:hover { background: rgba(235, 223, 198, 0.65); }
+    .cam-mode-btn.active {
+      background: #E0675A;
+      color: #FFFDF8;
+      border-color: #B84A3E;
+      box-shadow: 0 2px 6px rgba(224, 103, 90, 0.30);
+    }
+    .cam-mode-btn.replay-btn {
+      border-left: 1.5px solid #E2D5BE;
+      border-radius: 0 999px 999px 0;
+      padding-left: 10px;
+      color: #3554A8;
+    }
+    @media (max-width: 780px) {
+      .cam-mode-bar { top: auto; bottom: max(76px, env(safe-area-inset-bottom, 76px)); gap: 2px; padding: 3px 5px; }
+      .cam-mode-btn { font-size: 11px; padding: 3px 7px; }
+    }
+  `;
+  document.head.appendChild(camStyle);
+
+  const camBar = document.createElement('div');
+  camBar.className = 'cam-mode-bar';
+  camBar.innerHTML = `
+    <button type="button" class="cam-mode-btn active" data-cam="roam">跟拍</button>
+    <button type="button" class="cam-mode-btn" data-cam="first_person">第一视角</button>
+    <button type="button" class="cam-mode-btn" data-cam="free_explore">自由探索</button>
+    <button type="button" class="cam-mode-btn" data-cam="train_ride">乘车观景</button>
+    <button type="button" class="cam-mode-btn replay-btn" id="cam-replay-boot" title="重播开机穿越动画">↻ 重播开机</button>
+    <button type="button" class="cam-mode-btn replay-btn" id="cam-reset-save" title="清除历史缓存并重新开始" style="color:#C94D40;">🗑 重置存档</button>
+  `;
+  camBar.addEventListener('pointerdown', (e) => e.stopPropagation());
+  document.body.appendChild(camBar);
+
+  function setCameraModeActive(mode) {
+    camBar.querySelectorAll('.cam-mode-btn[data-cam]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.cam === mode);
+    });
+  }
+
+  camBar.querySelectorAll('.cam-mode-btn[data-cam]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const mode = btn.dataset.cam;
+      sfx.pop?.(1);
+      setCameraModeActive(mode);
+      onSelectCameraMode?.(mode);
+    });
+  });
+
+  camBar.querySelector('#cam-replay-boot').addEventListener('click', (e) => {
+    e.stopPropagation();
+    sfx.boing?.(1);
+    onReplayBootIntro?.();
+  });
+  camBar.querySelector('#cam-reset-save')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (window.confirm('确认清除全部历史进度、抽卡券与本地缓存，以全新状态重新进入展馆？')) {
+      try { localStorage.clear(); } catch (_) {}
+      window.location.reload();
+    }
+  });
+
   // 立即应用默认明朗晨光
   applyLighting();
   syncUI();
@@ -506,11 +627,14 @@ export function createTopToolsAndLightingUI({ renderer, lights, onToggleOverview
     setVisible(v) {
       overviewBtn.classList.toggle('visible', !!v);
       lightBtn.classList.toggle('visible', !!v);
+      camBar.classList.toggle('visible', !!v);
       if (!v) setPanelOpen(false);
     },
+    setCameraModeActive,
     setOverviewActive(active) {
       overviewBtn.classList.toggle('active', !!active);
       overviewBar.classList.toggle('visible', !!active);
+      if (overviewBtn.classList.contains('visible')) camBar.classList.add('visible');
       if (!active) {
         expandedAll = false;
         expandBtn.classList.remove('active');

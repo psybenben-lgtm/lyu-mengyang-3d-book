@@ -1,15 +1,20 @@
 // ============================================================================
-// 左上角手账绘本风「探索小地图」（miniMap.js）
-// 对齐参考图左上角手绘米白纸卡样式：
-//   1. 用柔和粉彩粗略色块直观展示全馆各主题板块位置与范围（自动对齐 -32° 屏幕视角，上即屏幕上方！）
-//   2. 实时显示主角当前位置与朝向小箭头
-//   3. 未完成 / 可交互热点区带柔和淡红色呼吸闪动光圈，引导探索不迷路
-//   4. 轻点小地图上任意色块即可显示板块名称或一键前往！
+// 左上角手账绘本风「探索小地图」（miniMap.js · 208×178 五大板块 + 实时列车版）
+// 严格对齐用户手绘草图与最新园区结构：
+//   - 仅展示 5 大核心可点击板块：
+//       1. 9周年列车及事件（顶部至东北弧形新月区）
+//       2. 中心抽卡台（正中圆形）
+//       3. 2034赛场（西侧圆形）
+//       4. 品牌（东南圆形）
+//       5. 造梦（正南圆形）
+//     （绝不显示隐藏彩蛋更衣室，也无罗马餐厅）
+//   - 西南口保留简洁入园三角形标记
+//   - 沿环园轨道绘制实时奔跑的小火车图标 + 3 道动感小光丝
 // ============================================================================
 import { FONT } from '../textures.js';
 import { sfx } from '../audio.js';
 
-export function createMiniMapUI({ getZones, getPlayerPos, onSelectZone }) {
+export function createMiniMapUI({ getZones, getPlayerPos, getTrainPose, onSelectZone }) {
   const style = document.createElement('style');
   style.textContent = `
     .minimap-wrap {
@@ -39,12 +44,12 @@ export function createMiniMapUI({ getZones, getPlayerPos, onSelectZone }) {
     }
     .minimap-card {
       position: relative;
-      width: 158px;
-      height: 116px;
+      width: 208px;
+      height: 178px;
       background: #FAF5E8;
-      border: 2.5px solid #DDD1BA;
-      border-radius: 18px 20px 17px 21px / 19px 17px 20px 18px;
-      box-shadow: 0 7px 18px rgba(56, 45, 34, 0.14), inset 0 0 0 2px rgba(255, 253, 248, 0.72);
+      border: 2.5px solid #D9CCB3;
+      border-radius: 20px 22px 19px 22px / 21px 19px 22px 20px;
+      box-shadow: 0 8px 22px rgba(56, 45, 34, 0.15), inset 0 0 0 2px rgba(255, 253, 248, 0.76);
       overflow: hidden;
       cursor: pointer;
     }
@@ -56,23 +61,23 @@ export function createMiniMapUI({ getZones, getPlayerPos, onSelectZone }) {
     .minimap-zone-tag {
       font-size: 12px;
       color: #5C5045;
-      background: rgba(252, 250, 244, 0.92);
+      background: rgba(252, 250, 244, 0.94);
       border: 1.5px solid #DFD4C0;
       border-radius: 999px;
-      padding: 2px 10px;
+      padding: 3px 11px;
       box-shadow: 0 3px 8px rgba(45, 38, 30, 0.08);
       white-space: nowrap;
       pointer-events: none;
     }
     @media (max-width: 680px) {
       .minimap-card {
-        width: 122px;
-        height: 92px;
-        border-radius: 15px;
+        width: 158px;
+        height: 136px;
+        border-radius: 16px;
       }
       .minimap-zone-tag {
         font-size: 11px;
-        padding: 2px 8px;
+        padding: 2px 9px;
       }
     }
   `;
@@ -81,10 +86,10 @@ export function createMiniMapUI({ getZones, getPlayerPos, onSelectZone }) {
   const wrap = document.createElement('div');
   wrap.className = 'minimap-wrap';
   wrap.innerHTML = `
-    <div class="minimap-card" title="点击小地图板块快速前往探索">
-      <canvas width="316" height="232"></canvas>
+    <div class="minimap-card" title="点击小地图五大板块一键前往">
+      <canvas width="416" height="356"></canvas>
     </div>
-    <div class="minimap-zone-tag" id="minimap-zone-tag">当前：中央抽卡广场</div>
+    <div class="minimap-zone-tag" id="minimap-zone-tag">当前：中心抽卡台</div>
   `;
   wrap.addEventListener('pointerdown', (e) => e.stopPropagation());
   document.body.appendChild(wrap);
@@ -94,189 +99,264 @@ export function createMiniMapUI({ getZones, getPlayerPos, onSelectZone }) {
   const ctx = canvas.getContext('2d');
   const tagEl = wrap.querySelector('#minimap-zone-tag');
 
-  // 将世界 (x, z) 旋转到默认相机 -32° 的屏幕视角方向，让「地图上方 = 屏幕上方」直观好认！
+  // 将世界 (x, z) 旋转到默认 -32° 视角，让地图上方与屏幕视觉上方完全一致
   const YAW = (-32 * Math.PI) / 180;
   const COS = Math.cos(YAW);
   const SIN = Math.sin(YAW);
+  const CX = 208;
+  const CY = 174;
+  const SCALE = 3.05;
 
   function worldToMap(wx, wz) {
-    // 屏幕右向量：(cos(-32°), -sin(-32°)) = (0.848, +0.530)
-    // 屏幕下向量：(sin(-32°),  cos(-32°)) = (-0.530, +0.848)
     const sx = wx * COS - wz * SIN;
     const sy = wx * SIN + wz * COS;
-    // 适配 ±50m × ±48m 扩展后游乐园园区，四周保留呼吸边距
-    const mx = 158 + sx * 2.55;
-    const my = 128 + sy * 2.15;
-    return [mx, my];
+    return [CX + sx * SCALE, CY + sy * SCALE];
   }
 
+  // 五大不规则手绘蜡笔涂抹色块板块（无生硬黑色外圈，柔和水彩感）
+  const SKETCH_ZONES = [
+    { id: 'expedition',     label: '9周年列车及事件', shape: 'crescent', wx: 10.0,  wz: -20.5, fill: 'rgba(232, 214, 168, 0.72)', stroke: 'rgba(184, 149, 82, 0.45)' },
+    { id: 'gacha',          label: '中心抽卡台',      shape: 'blob',     wx: 0.0,   wz: 0.0,   r: 30, seed: 1, fill: 'rgba(246, 224, 172, 0.78)', stroke: 'rgba(200, 155, 75, 0.45)' },
+    { id: 'stadium_2034',   label: '2034赛场',        shape: 'blob',     wx: -21.2, wz: 4.5,   r: 34, seed: 2, fill: 'rgba(241, 200, 184, 0.78)', stroke: 'rgba(201, 112, 76, 0.45)' },
+    { id: 'brand_reserved', label: '品牌',            shape: 'blob',     wx: 17.5,  wz: 18.0,  r: 28, seed: 3, fill: 'rgba(225, 229, 186, 0.78)', stroke: 'rgba(142, 153, 82, 0.45)' },
+    { id: 'dream_space',    label: '造梦',            shape: 'blob',     wx: 3.5,   wz: 25.5,  r: 25, seed: 4, fill: 'rgba(196, 224, 238, 0.78)', stroke: 'rgba(98, 151, 181, 0.45)' },
+  ];
+
   let visible = false;
-  let lastZonesScreen = [];
+  let hitZones = [];
 
   cardEl.addEventListener('click', (e) => {
     e.stopPropagation();
     const rect = cardEl.getBoundingClientRect();
     const cx = ((e.clientX - rect.left) / rect.width) * canvas.width;
     const cy = ((e.clientY - rect.top) / rect.height) * canvas.height;
+
     let best = null;
-    let bestD = 42;
-    for (const z of lastZonesScreen) {
-      if (!z.jumpId) continue;
-      const d = Math.hypot(cx - z.mx, cy - z.my);
-      if (d < bestD) {
-        bestD = d;
-        best = z;
+    let bestDist = Infinity;
+    for (const hz of hitZones) {
+      const d = Math.hypot(cx - hz.mx, cy - hz.my);
+      if (d <= hz.hitR && d < bestDist) {
+        best = hz;
+        bestDist = d;
       }
     }
-    if (best && onSelectZone) {
-      sfx.pop?.(2);
-      onSelectZone(best.jumpId);
-    }
+    if (!best) return;
+    sfx.pop?.(1);
+    const liveZones = getZones?.() || [];
+    const matched = liveZones.find((z) => z.id === best.id) || {
+      id: best.id,
+      name: best.label,
+      x: best.wx,
+      z: best.wz,
+    };
+    onSelectZone?.(matched);
   });
 
-  function drawOrganicBlob(x, y, rx, ry, rot, fillStyle, strokeStyle = null) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(rot);
-    ctx.fillStyle = fillStyle;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-    ctx.fill();
-    if (strokeStyle) {
-      ctx.strokeStyle = strokeStyle;
-      ctx.lineWidth = 2.4;
-      ctx.setLineDash([6, 5]);
-      ctx.stroke();
-    }
-    ctx.restore();
+  function setVisible(flag) {
+    visible = !!flag;
+    wrap.classList.toggle('visible', visible);
   }
 
-  function update(timeSec) {
+  function update(timeSec = 0) {
     if (!visible) return;
-    const W = canvas.width, H = canvas.height;
+    const W = canvas.width;
+    const H = canvas.height;
     ctx.clearRect(0, 0, W, H);
 
-    // 淡奶黄纸底 + 极细手账小方格纹
-    ctx.fillStyle = '#FAF5E8';
+    // 1. 全域水彩条纹草坪底色（不再画死板黑线圆框！）
+    ctx.fillStyle = '#E6EEDB';
     ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = 'rgba(208, 198, 180, 0.34)';
-    ctx.lineWidth = 1;
-    for (let x = 18; x < W; x += 22) {
-      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+    ctx.fillStyle = 'rgba(202, 217, 182, 0.42)';
+    for (let y = 0; y < H; y += 28) {
+      ctx.fillRect(0, y, W, 14);
     }
-    for (let y = 18; y < H; y += 22) {
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
-    }
-
-    const zones = getZones ? getZones() : [];
-    const player = getPlayerPos ? getPlayerPos() : { x: 0, z: 0, heading: 0 };
-    lastZonesScreen = [];
-
-    // 1. 先绘制大区底色（远征铁路虚线环）与各板块有机粉彩色块
+    // 淡淡体育场中圈水彩线
     ctx.save();
-    ctx.setLineDash([5, 5]);
-    ctx.strokeStyle = 'rgba(139, 94, 52, 0.42)';
-    ctx.lineWidth = 2.0;
+    ctx.strokeStyle = 'rgba(255, 252, 242, 0.55)';
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
-    for (let i = 0; i <= 48; i++) {
-      const a = (i / 48) * Math.PI * 2;
-      const rx = Math.cos(a) * 28.5 + Math.sin(a * 2) * 2.5;
-      const rz = -1.5 + Math.sin(a) * 21.5 + Math.cos(a * 3) * 2.0;
-      const [px, py] = worldToMap(rx, rz);
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-    ctx.closePath();
+    ctx.arc(CX, CY, 13 * SCALE, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.strokeRect(18, 18, W - 36, H - 36);
     ctx.restore();
 
-    let nearestLabel = '中央抽卡广场';
-    let nearestDist = Infinity;
-
-    zones.forEach((z) => {
-      const [mx, my] = worldToMap(z.x, z.z);
-      lastZonesScreen.push({ ...z, mx, my });
-      if (z.kind === 'district') {
-        drawOrganicBlob(mx, my, z.rx, z.ry, z.rot || 0, z.color, z.borderColor || 'rgba(186, 152, 114, 0.55)');
-      } else {
-        drawOrganicBlob(mx, my, z.rx, z.ry, z.rot || 0, z.color);
-      }
-
-      if (z.label) {
-        const d = Math.hypot(player.x - z.x, player.z - z.z);
-        if (d < (z.detectRadius || 7.5) && d < nearestDist) {
-          nearestDist = d;
-          nearestLabel = z.label;
-        }
-      }
-    });
-
-    // 2. 绘制「淡红色闪动交互提示点」：提醒玩家尚有未触发/未收集互动彩蛋的区域！
-    zones.forEach((z, idx) => {
-      if (!z.pulse) return;
-      const [mx, my] = worldToMap(z.x, z.z);
-      const wave = (timeSec * 0.95 + idx * 0.37) % 1;
-      const rOuter = 6 + wave * 15;
-      const alphaOuter = (1 - wave) * 0.62;
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(mx, my, rOuter, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(238, 108, 96, ${alphaOuter * 0.45})`;
-      ctx.fill();
-      ctx.strokeStyle = `rgba(234, 96, 86, ${alphaOuter})`;
-      ctx.lineWidth = 2.6;
-      ctx.stroke();
-
-      // 中心温柔闪烁淡红点
-      const corePulse = 0.65 + 0.35 * Math.sin(timeSec * 4.4 + idx);
-      ctx.beginPath();
-      ctx.arc(mx, my, 4.6, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(235, 98, 88, ${corePulse})`;
-      ctx.fill();
-      ctx.restore();
-    });
-
-    // 3. 实时绘制主角当前位置圆徽标 + 朝向小箭头（复刻参考图左上角小地图圆点箭头）
-    const [px, py] = worldToMap(player.x, player.z);
-    const cpx = Math.max(16, Math.min(W - 16, px));
-    const cpy = Math.max(16, Math.min(H - 16, py));
-
+    // 3. 环园铁路柔和虚线轨圈
     ctx.save();
-    ctx.translate(cpx, cpy);
-    // 外层暖白光晕
     ctx.beginPath();
-    ctx.arc(0, 0, 11.5, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255, 253, 248, 0.92)';
-    ctx.fill();
-    ctx.strokeStyle = '#3B342E';
+    for (let i = 0; i <= 72; i++) {
+      const th = (i / 72) * Math.PI * 2;
+      const wave = 1 + 0.025 * Math.sin(3 * th);
+      const [mx, my] = worldToMap(37.2 * Math.cos(th) * wave, 34.2 * Math.sin(th) * wave);
+      if (i === 0) ctx.moveTo(mx, my); else ctx.lineTo(mx, my);
+    }
+    ctx.closePath();
+    ctx.strokeStyle = 'rgba(138, 114, 88, 0.46)';
     ctx.lineWidth = 2.4;
+    ctx.setLineDash([7, 5]);
     ctx.stroke();
-
-    // 按角色面向画迷你方向箭头（将 world heading 转到屏幕平面）
-    const dirX = Math.sin(player.heading || 0);
-    const dirZ = Math.cos(player.heading || 0);
-    const sdx = dirX * COS - dirZ * SIN;
-    const sdy = dirX * SIN + dirZ * COS;
-    const ang = Math.atan2(sdy, sdx);
-    ctx.rotate(ang + Math.PI / 2);
-    ctx.fillStyle = '#E55A48';
-    ctx.beginPath();
-    ctx.moveTo(0, -6.5);
-    ctx.lineTo(5.2, 5.2);
-    ctx.lineTo(0, 2.8);
-    ctx.lineTo(-5.2, 5.2);
-    ctx.closePath();
-    ctx.fill();
     ctx.restore();
 
-    tagEl.textContent = `当前：${nearestLabel}`;
+    // 4. 绘制五大蜡笔水彩不规则板块（自由柔边、无死板几何黑圈）
+    hitZones = [];
+    for (const z of SKETCH_ZONES) {
+      if (z.shape === 'crescent') {
+        const pts = [
+          [-23, -15], [-16, -24], [-4, -29], [10, -28], [22, -21],
+          [29, -8], [28, 6], [19, 8], [17, -6], [11, -15], [-2, -18], [-15, -12],
+        ].map(([wx, wz]) => worldToMap(wx, wz));
+        ctx.save();
+        ctx.beginPath();
+        pts.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+        ctx.closePath();
+        ctx.fillStyle = z.fill;
+        ctx.fill();
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([8, 4]);
+        ctx.strokeStyle = z.stroke;
+        ctx.stroke();
+        ctx.restore();
+
+        const [lx, ly] = worldToMap(6.5, -21.5);
+        ctx.fillStyle = '#4A3D2E';
+        ctx.font = `bold 15px ${FONT}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('9周年列车及事件', lx, ly);
+        hitZones.push({ ...z, mx: lx, my: ly, hitR: 62 });
+      } else {
+        const [mx, my] = worldToMap(z.wx, z.wz);
+        ctx.save();
+        ctx.beginPath();
+        const N = 22;
+        for (let k = 0; k <= N; k++) {
+          const a = (k / N) * Math.PI * 2;
+          const wob = 1 + Math.sin(a * 3 + (z.seed || 1) * 1.7) * 0.08 + Math.cos(a * 5 - (z.seed || 1)) * 0.05;
+          const px = mx + Math.cos(a) * z.r * wob;
+          const py = my + Math.sin(a) * z.r * 0.92 * wob;
+          if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fillStyle = z.fill;
+        ctx.fill();
+        ctx.lineWidth = 2.0;
+        ctx.setLineDash([7, 4]);
+        ctx.strokeStyle = z.stroke;
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.fillStyle = '#43382C';
+        ctx.font = `bold ${z.r >= 29 ? 14 : 13}px ${FONT}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(z.label, mx, my);
+        hitZones.push({ ...z, mx, my, hitR: z.r + 12 });
+      }
+    }
+
+    // 5. 西南入园小三角形标记（草图底部入口）
+    const [ex, ey] = worldToMap(-14.5, 44.5);
+    ctx.save();
+    ctx.translate(ex, ey);
+    ctx.beginPath();
+    ctx.moveTo(0, -10);
+    ctx.lineTo(10, 11);
+    ctx.lineTo(-10, 11);
+    ctx.closePath();
+    ctx.fillStyle = '#E8927C';
+    ctx.fill();
+    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = '#4D3D31';
+    ctx.stroke();
+    ctx.restore();
+    hitZones.push({ id: 'entrance', label: '入园欢迎站', wx: -10.2, wz: 22.8, mx: ex, my: ey, hitR: 22 });
+
+    // 6. 沿轨道实时奔跑的小火车图标 + 3 道动感小光丝
+    const train = getTrainPose?.();
+    if (train?.pos) {
+      const [tx, ty] = worldToMap(train.pos.x, train.pos.z);
+      const tdx = train.tangent.x * COS - train.tangent.z * SIN;
+      const tdy = train.tangent.x * SIN + train.tangent.z * COS;
+      const ang = Math.atan2(tdy, tdx);
+
+      ctx.save();
+      ctx.translate(tx, ty);
+      ctx.rotate(ang);
+      // 车身圆角胶囊
+      ctx.fillStyle = '#D95448';
+      ctx.strokeStyle = '#3F3229';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.roundRect(-14, -6, 28, 12, 5);
+      ctx.fill();
+      ctx.stroke();
+      // 车头高光小灯
+      ctx.fillStyle = '#FFE37A';
+      ctx.beginPath();
+      ctx.arc(10, 0, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+      // 3 道手绘动感短光丝（呼应草图火车旁三条小斜线！）
+      const pulse = 0.65 + 0.35 * Math.sin(timeSec * 6.5);
+      ctx.strokeStyle = `rgba(217, 130, 48, ${pulse.toFixed(2)})`;
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = 'round';
+      [[-4, -12, -8, -17], [3, -13, 4, -19], [-18, 0, -24, 0]].forEach(([x1, y1, x2, y2]) => {
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      });
+      ctx.restore();
+    }
+
+    // 7. 主角当前位置脉冲圆点与朝向箭头
+    const p = getPlayerPos?.();
+    if (p) {
+      const [px, py] = worldToMap(p.x, p.z);
+      const pulse = 0.5 + 0.5 * Math.sin(timeSec * 5.0);
+      ctx.beginPath();
+      ctx.arc(px, py, 11 + pulse * 5, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(235, 98, 72, ${0.28 - pulse * 0.16})`;
+      ctx.fill();
+
+      ctx.save();
+      ctx.translate(px, py);
+      const dirX = Math.sin(p.heading || 0);
+      const dirZ = Math.cos(p.heading || 0);
+      const sdx = dirX * COS - dirZ * SIN;
+      const sdy = dirX * SIN + dirZ * COS;
+      ctx.rotate(Math.atan2(sdy, sdx));
+
+      ctx.beginPath();
+      ctx.moveTo(10, 0);
+      ctx.lineTo(-7, -6);
+      ctx.lineTo(-3.5, 0);
+      ctx.lineTo(-7, 6);
+      ctx.closePath();
+      ctx.fillStyle = '#E05647';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.stroke();
+      ctx.restore();
+
+      // 更新底部胶囊提示当前所在片区
+      let curName = '漫步游园草坪';
+      let minD = 18;
+      const namedSpots = [
+        ['中心抽卡台', 0, 0, 12],
+        ['2034 成长看台', -25.5, 4.5, 13],
+        ['小将的今年荣耀', 21.5, -5.0, 15],
+        ['2018·12 清华签约', -17.5, -21.5, 9],
+        ['2018·08 德国星空杯', -7.2, -26.5, 9],
+        ['2017·08 一纸招募', -26.2, -13.8, 9],
+        ['同行者大道 · 品牌', 17.5, 18.0, 11],
+        ['全民造梦空间', 3.5, 25.5, 11],
+        ['入园欢迎站', -10.2, 22.8, 9],
+      ];
+      for (const [label, sx, sz, rad] of namedSpots) {
+        const d = Math.hypot(p.x - sx, p.z - sz);
+        if (d < rad && d < minD) { minD = d; curName = label; }
+      }
+      tagEl.textContent = `当前：${curName}`;
+    }
   }
 
-  return {
-    setVisible(v) {
-      visible = !!v;
-      wrap.classList.toggle('visible', visible);
-    },
-    update,
-  };
+  return { setVisible, update };
 }

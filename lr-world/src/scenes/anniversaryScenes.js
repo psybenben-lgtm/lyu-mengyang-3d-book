@@ -11,6 +11,7 @@
 // - 离开收起：走出区域后 1 → 0 平滑逆向收拢回手账纸面，恢复浮动箭头 ⇩
 // ============================================================================
 import * as THREE from 'three';
+import { exhibitPalette } from '../config/exhibitManifest.js';
 import {
   crayonShadowTexture, downArrowTexture, canvasTexture,
   roughLine, subdivide, crayonGrain, rng,
@@ -35,15 +36,19 @@ function easeOutBounce(x) {
   return n1 * (x -= 2.625 / d1) * x + 0.984375;
 }
 
-// 绘制各场景未触发前平铺在方格纸上的手绘蜡笔涂抹色块底垫（严格对齐 ref_06 质感）
+// 绘制各场景未触发前平铺在草坪上的温和浅暖沙米色手账软垫（废除高饱和五彩水彩补丁）
 function makeStageCrayonPatch(kind) {
+  const sandPal = { main: [239, 230, 210], sub: [229, 222, 201], line: '#B5A88F', seed: 301 };
   const palettes = {
-    suzhou:  { main: [236, 198, 138], sub: [152, 186, 222], line: '#7E6548', seed: 301 },
-    italy:   { main: [164, 210, 168], sub: [236, 152, 132], line: '#597458', seed: 302 },
-    spain:   { main: [238, 186, 146], sub: [244, 210, 134], line: '#8A5A44', seed: 303 },
-    lamasia: { main: [166, 206, 176], sub: [152, 174, 218], line: '#4E607A', seed: 304 },
+    suzhou:          { ...sandPal, seed: 301 },
+    italy:           { ...sandPal, seed: 302 },
+    spain:           { ...sandPal, seed: 303 },
+    lamasia:         { ...sandPal, seed: 304 },
+    porta_festa:     { ...sandPal, seed: 462 },
+    cup2034:         { ...sandPal, seed: 2034 },
+    hangzhou_tryout: { ...sandPal, seed: 824 },
   };
-  const pal = palettes[kind] || palettes.suzhou;
+  const pal = palettes[kind] || exhibitPalette(kind) || sandPal;
   const c = document.createElement('canvas');
   c.width = c.height = 512;
   const ctx = c.getContext('2d');
@@ -470,19 +475,19 @@ function addChibiAnimal(M, parent, type, pos, rotY, options = {}) {
 }
 
 export class AnniversaryStage {
-  constructor(scene, world, { id, kind, cx, cz, rotDeg = 0, scale = 0.75, buildSpeed = 1.0 }) {
+  constructor(scene, world, { id, kind, cx, cz, x = 0, z = 0, rotDeg = 0, scale = 0.75, buildSpeed = 1.0 } = {}) {
     this.scene = scene;
     this.world = world;
-    this.id = id;
-    this.kind = kind; // 'suzhou' | 'italy' | 'spain' | 'lamasia'
-    this.cx = cx;
-    this.cz = cz;
+    this.id = id || 'stage';
+    this.kind = kind || this.id || 'stage'; // 'suzhou' | 'italy' | 'spain' | 'lamasia' | custom
+    this.cx = cx ?? x;
+    this.cz = cz ?? z;
     this.rotY = THREE.MathUtils.degToRad(-rotDeg);
     this.scale = scale;
     this.buildSpeed = buildSpeed;
 
     this.root = new THREE.Group();
-    this.root.position.set(cx, 0, cz);
+    this.root.position.set(this.cx, 0, this.cz);
     this.root.rotation.y = this.rotY;
     scene.add(this.root);
 
@@ -583,7 +588,7 @@ export class AnniversaryStage {
     );
     patchMesh.rotation.x = -Math.PI / 2;
     patchMesh.position.y = 0.003;
-    patchMesh.renderOrder = 3;
+    patchMesh.renderOrder = this.patchRenderOrder ?? 3;
     this.root.add(patchMesh);
 
     const underShadow = new THREE.Mesh(
