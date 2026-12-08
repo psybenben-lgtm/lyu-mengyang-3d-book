@@ -999,23 +999,23 @@ async function boot() {
     const card = document.createElement('div');
     card.id = 'flyover-skip-btn';
     card.style.cssText = [
-      'position:fixed', 'top:max(22px,env(safe-area-inset-top,22px))', 'left:50%', 'transform:translateX(-50%)',
-      'z-index:60', 'display:none', 'flex-direction:column', 'align-items:center', 'gap:8px',
-      'padding:18px 34px', 'border-radius:26px', 'border:3.5px solid #3A322C',
-      'background:rgba(255,250,238,0.97)', 'color:#2E2620', 'max-width:min(94vw, 820px)',
-      'box-shadow:0 8px 0 #3A322C, 0 18px 42px rgba(0,0,0,0.28)',
+      'position:fixed', 'top:max(18px,env(safe-area-inset-top,18px))', 'left:50%', 'transform:translateX(-50%)',
+      'z-index:60', 'display:none', 'flex-direction:column', 'align-items:center', 'gap:5px',
+      'padding:11px 22px', 'border-radius:18px', 'border:2.5px solid #3A322C',
+      'background:rgba(255,250,238,0.96)', 'color:#2E2620', 'max-width:min(92vw, 560px)',
+      'box-shadow:0 5px 0 #3A322C, 0 12px 26px rgba(0,0,0,0.20)',
       'font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",sans-serif',
     ].join(';');
     const topRow = document.createElement('div');
-    topRow.style.cssText = 'display:flex;align-items:center;gap:18px;width:100%;justify-content:center;position:relative;';
+    topRow.style.cssText = 'display:flex;align-items:center;gap:14px;width:100%;justify-content:center;position:relative;';
     const lbl = document.createElement('div');
-    lbl.style.cssText = 'font-size:clamp(30px, 4.2vw, 48px);font-weight:900;color:#2E2620;letter-spacing:1.5px;line-height:1.18;text-align:center;';
+    lbl.style.cssText = 'font-size:clamp(20px, 2.3vw, 26px);font-weight:900;color:#2E2620;letter-spacing:1px;line-height:1.22;text-align:center;';
     const skipBtn = document.createElement('button');
     skipBtn.type = 'button';
     skipBtn.textContent = '跳过导览 ⏭';
-    skipBtn.style.cssText = 'border:2px solid #D95E50;background:#FFF2EE;color:#D95E50;border-radius:999px;padding:6px 16px;font-size:14px;font-weight:800;cursor:pointer;white-space:nowrap;flex-shrink:0;';
+    skipBtn.style.cssText = 'border:1.8px solid #D95E50;background:#FFF2EE;color:#D95E50;border-radius:999px;padding:4px 12px;font-size:12.5px;font-weight:800;cursor:pointer;white-space:nowrap;flex-shrink:0;';
     const descEl = document.createElement('div');
-    descEl.style.cssText = 'font-size:clamp(16px, 1.8vw, 22px);font-weight:700;color:#6E5A49;text-align:center;line-height:1.4;';
+    descEl.style.cssText = 'font-size:clamp(13px, 1.3vw, 15px);font-weight:700;color:#6E5A49;text-align:center;line-height:1.4;';
     topRow.append(lbl, skipBtn);
     card.append(topRow, descEl);
     document.body.appendChild(card);

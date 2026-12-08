@@ -613,8 +613,11 @@ export function createTopToolsAndLightingUI({ renderer, lights, onToggleOverview
   });
   camBar.querySelector('#cam-reset-save')?.addEventListener('click', (e) => {
     e.stopPropagation();
-    if (window.confirm('确认清除全部历史进度、抽卡券与本地缓存，以全新状态重新进入展馆？')) {
-      try { localStorage.clear(); } catch (_) {}
+    if (window.confirm('确认清除玩家进度、背包与抽卡券，以全新状态重新进入展馆？（保留 F2 画布调参台与光效设置）')) {
+      try {
+        localStorage.removeItem('lyu_player_profile_v1');
+        localStorage.removeItem('lr_intro_seen_v1');
+      } catch (_) {}
       window.location.reload();
     }
   });

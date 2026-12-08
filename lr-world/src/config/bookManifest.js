@@ -318,9 +318,6 @@ export const DEFAULT_MANIFEST = {
 
 export function loadManifest() {
   const clone = JSON.parse(JSON.stringify(DEFAULT_MANIFEST));
-  // 非 ?studio=1 模式默认忽略 localStorage 覆盖，确保代码调整立即生效
-  const isStudio = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('studio') === '1';
-  if (!isStudio) return clone;
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return clone;
