@@ -1,11 +1,11 @@
 // ============================================================================
-// 九年远征列车 · 贴地环园铁路与逐站展开大事件场地（expeditionRailway.js）
+// 十年远征列车 · 贴地环园铁路与逐站展开大事件场地（expeditionRailway.js）
 // 核心升级：
 //   1. 全程贴地波形闭合铁轨（无头顶高架桥！南侧入园路口设可爱平交道口木板与红白栏杆）
 //   2. 列车站点与大事件展区空地深度融合：每个北方年份站台旁均预留独立活动草坪，
 //      当前以旧大事记微缩模型占位，2026 冠军港直接衔接意大利空翻与 Brava 点球双主舞台
-//   3. 保留并升级「九周年列车展开动效」：列车鸣笛驶过各站，依次生长展开站台与对应展区，
-//      支持点击站点弹出故事卡片并收集九周年星章兑换抽卡券！
+//   3. 保留并升级「十周年列车展开动效」：列车鸣笛驶过各站，依次生长展开站台与对应展区，
+//      支持点击站点弹出故事卡片并收集十周年星章兑换抽卡券！
 // ============================================================================
 import * as THREE from 'three';
 import {
@@ -27,7 +27,7 @@ const STATION_DEFS = [
     prop: 'compact_marker',
     speaker: '2017·08 始发站 · 一纸招募',
     speakerColor: '#D95448',
-    storyHtml: '<b>2017 年 8 月</b>，董路在线上发布一纸招募，首批 2009 级中国足球小将跨城集结，九年远征正式启程！站台旁即是「一纸招募」互动展区。',
+    storyHtml: '<b>2017 年 8 月</b>，董路在线上发布一纸招募，首批 2009 级中国足球小将跨城集结，十年远征正式启程！站台旁即是「一纸招募」互动展区。',
   },
   {
     id: 'st_2018_12',
@@ -126,10 +126,12 @@ const STATION_DEFS = [
 ];
 
 export class ExpeditionRailway {
-  constructor(scene, world, cx = 0, cz = -30.5, {
+  constructor(scene, world, cx = 0, cz = -31.0, {
     playerStore = null,
     italyFlipScene = null,
     pitchScene = null,
+    railwayConfig = null,
+    manifestStages = null,
     onCollectStarShowcase = null,
   } = {}) {
     this.scene = scene;
@@ -143,6 +145,16 @@ export class ExpeditionRailway {
     this.time = 0;
     this.buildTime = 0;
 
+    this.railwayConfig = {
+      rx: railwayConfig?.rx ?? 35.8,
+      rz: railwayConfig?.rz ?? 32.2,
+      wave: railwayConfig?.wave ?? 0.025,
+      bedHalfWidth: railwayConfig?.bedHalfWidth ?? 1.05,
+      flat: true,
+      crossingDeg: railwayConfig?.crossingDeg ?? 108,
+    };
+    this.manifestStages = manifestStages || [];
+
     this.playerStore = playerStore;
     this.italyFlipScene = italyFlipScene;
     this.pitchScene = pitchScene;
@@ -152,6 +164,7 @@ export class ExpeditionRailway {
     this.scene.add(this.root);
 
     this.railCurve = null;
+    this.yieldForPicker = false;
     this.train = {
       u: 0.72,
       cars: [],
@@ -176,7 +189,7 @@ export class ExpeditionRailway {
     this.portalArrow = null;
     this.portalHit = null;
 
-    // 列车九周年巡礼展开演出状态
+    // 列车十周年巡礼展开演出状态
     this.tourActive = false;
     this.tourTime = 0;
     this.tourU = 0;
@@ -201,18 +214,31 @@ export class ExpeditionRailway {
   }
 
   railPoint(thRad) {
-    // 贴地柔和椭圆环线；仅在西南入园大道交叉口（110°）平滑拱起为跨线天桥，下穿入园大道直抵红拱门！
-    const rx = 39.2;
-    const rz = 35.4;
-    const wave = 1 + 0.025 * Math.sin(3 * thRad);
-    let angDiff = Math.atan2(Math.sin(thRad - THREE.MathUtils.degToRad(110)), Math.cos(thRad - THREE.MathUtils.degToRad(110)));
-    const bridgeSpan = 0.24; // ~13.7° 柔和桥梁引坡跨度
-    let bridgeY = 0;
-    if (Math.abs(angDiff) < bridgeSpan) {
-      const k = 0.5 + 0.5 * Math.cos((angDiff / bridgeSpan) * Math.PI);
-      bridgeY = 2.65 * k * k;
+    // 全程完全贴地平铺环园椭圆铁轨（bridgeY 恒为 0，绝无高架桥遮挡入口视线！）
+    const { rx, rz, wave: waveAmp } = this.railwayConfig;
+    const wave = 1 + waveAmp * Math.sin(3 * thRad);
+    return new THREE.Vector3(rx * Math.cos(thRad) * wave, 0, rz * Math.sin(thRad) * wave);
+  }
+
+  uToAngleDeg(u) {
+    const nu = ((u % 1) + 1) % 1;
+    return nu * 360 - 180;
+  }
+
+  /**
+   * 南门选人礼让开关：启用时，列车若位于或驶近南口平交道口则礼让停靠在道口外侧，绝不横穿画面遮挡选人
+   */
+  setYieldForPicker(active, { clearImmediate = false } = {}) {
+    this.yieldForPicker = !!active;
+    if (this.yieldForPicker && clearImmediate) {
+      const cDeg = this.railwayConfig.crossingDeg ?? 108;
+      const headDeg = this.uToAngleDeg(this.train.u);
+      // 列车含 5 节车厢，尾端约滞后 ~22°；若车头在 [cDeg-18, cDeg+34] 则移至道口东侧安全等候位
+      if (headDeg >= cDeg - 18 && headDeg <= cDeg + 34) {
+        this.train.u = this.angleToU(cDeg - 26);
+        this.train.curSpeed = 0;
+      }
     }
-    return new THREE.Vector3(rx * Math.cos(thRad) * wave, bridgeY, rz * Math.sin(thRad) * wave);
   }
 
   isRiding() {
@@ -278,7 +304,7 @@ export class ExpeditionRailway {
         sfx.trainWhistle?.();
       };
       const tourBtn = document.createElement('button');
-      tourBtn.textContent = '✨ 九周年全线巡礼';
+      tourBtn.textContent = '✨ 十周年全线巡礼';
       tourBtn.style.cssText = `border:1.5px solid #3A322C;background:#3554A8;color:#FFFDF8;border-radius:999px;padding:4px 11px;font-family:${FONT};font-size:12px;cursor:pointer;`;
       tourBtn.onclick = (e) => {
         e.stopPropagation();
@@ -300,7 +326,7 @@ export class ExpeditionRailway {
     }
     const pose = this.getTrainPose();
     const isStopped = this.train.dwellTimer > 0.05 && this.train.dwellStationIdx >= 0;
-    const stName = this.stations[this.train.dwellStationIdx]?.def?.title || pose?.title || '九年远征列车';
+    const stName = this.stations[this.train.dwellStationIdx]?.def?.title || pose?.title || '十年远征列车';
     this.rideText.innerHTML = isStopped
       ? `🚉 已停靠 <b>${stName}</b> · 拖动画面自由环顾 · 按 <b>F</b> 下车`
       : `🚂 驶向 <b>${pose?.title || '下一站'}</b> · 拖动画面自由环顾 · 按 <b>F</b> 下车`;
@@ -357,7 +383,7 @@ export class ExpeditionRailway {
       pos: pos.clone(),
       tangent,
       u,
-      title: nearest?.def?.title || '九年远征列车',
+      title: nearest?.def?.title || '十年远征列车',
       year: nearest?.def?.year || '',
     };
   }
@@ -377,9 +403,9 @@ export class ExpeditionRailway {
     this.railCurve = new THREE.CatmullRomCurve3(pts, true, 'centripetal');
     const sp = this.railCurve.getSpacedPoints(720);
 
-    // 1. 碎石路基色带（贴合高架引桥与路面起伏，防止穿插屏闪）
+    // 1. 碎石路基色带（全程完全贴地，宽由 manifest.railway.bedHalfWidth 控制）
     const pos = [], idx = [];
-    const halfW = 1.05;
+    const halfW = this.railwayConfig.bedHalfWidth ?? 1.05;
     for (let i = 0; i < sp.length; i++) {
       const a = sp[(i - 1 + sp.length) % sp.length];
       const b = sp[(i + 1) % sp.length];
@@ -447,69 +473,45 @@ export class ExpeditionRailway {
     ties.frustumCulled = false;
     this.root.add(ties);
 
-    // 4. 西南入园大道前的跨线高架铁路桥（沿曲线平滑起伏的桥面 + 护栏 + 下方桥墩，彻底消除列车穿模！）
-    const crossCenterDeg = 110;
-    const crossSpanDeg = 14.5;
-    const viaductSteps = 28;
-    const deckMat = clayMat(0xE4D8C1, 0.88);
-    const guardMat = clayMat(0xD9675A, 0.84);
-    const pierMat = clayMat(0x9C7A5B, 0.88);
-    const viaductGrp = new THREE.Group();
-    const deckSegGeo = roundedBoxGeo(0.95, 0.24, 2.24, 0.04);
-    const railPostGeo = new THREE.CylinderGeometry(0.055, 0.06, 0.42, 8);
-    const leftGuardPts = [];
-    const rightGuardPts = [];
+    // 4. 南口入园大道交叉处：完全贴地（高 <= 0.08u）的手绘木板平交道口 + 两侧低矮警示桩（绝不立高杆/拱门挡镜头！）
+    const crossCenterDeg = this.railwayConfig.crossingDeg ?? 108;
+    const crossU = this.angleToU(crossCenterDeg);
+    const crossP = this.railCurve.getPointAt(crossU);
+    const crossT = this.railCurve.getTangentAt(crossU).normalize();
+    const crossYaw = Math.atan2(-crossT.z, crossT.x);
+    const crossingGrp = new THREE.Group();
+    crossingGrp.position.set(crossP.x, 0, crossP.z);
+    crossingGrp.rotation.y = crossYaw;
 
-    for (let i = 0; i <= viaductSteps; i++) {
-      const deg = crossCenterDeg - crossSpanDeg + (i / viaductSteps) * (crossSpanDeg * 2);
-      const u = this.angleToU(deg);
-      const p = this.railCurve.getPointAt(u);
-      const t = this.railCurve.getTangentAt(u).normalize();
-      const yaw = Math.atan2(-t.z, t.x);
-      const pitch = Math.asin(THREE.MathUtils.clamp(t.y, -0.8, 0.8));
-      const nx = -t.z;
-      const nz = t.x;
-      const nLen = Math.hypot(nx, nz) || 1;
-      const rx = nx / nLen;
-      const rz = nz / nLen;
-
-      if (p.y > 0.14) {
-        const seg = new THREE.Mesh(deckSegGeo, deckMat);
-        seg.rotation.order = 'YXZ';
-        seg.position.set(p.x, p.y - 0.14, p.z);
-        seg.rotation.y = yaw;
-        seg.rotation.z = pitch;
-        viaductGrp.add(seg);
-
-        leftGuardPts.push(new THREE.Vector3(p.x + rx * 1.06, p.y + 0.20, p.z + rz * 1.06));
-        rightGuardPts.push(new THREE.Vector3(p.x - rx * 1.06, p.y + 0.20, p.z - rz * 1.06));
-
-        // 均匀布置下方高架桥墩（避开正中央道路净空，仅在两侧与引坡立柱）
-        if ((i % 4 === 0) && Math.abs(i - viaductSteps * 0.5) >= 2.5 && p.y > 0.45) {
-          const pierH = p.y - 0.12;
-          [-0.78, 0.78].forEach((sideOff) => {
-            const pier = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, pierH, 10), pierMat);
-            pier.position.set(p.x + rx * sideOff, pierH * 0.5, p.z + rz * sideOff);
-            viaductGrp.add(pier);
-          });
-        }
-        // 桥面立柱小桩
-        if (i % 3 === 0) {
-          [-1.06, 1.06].forEach((sideOff) => {
-            const post = new THREE.Mesh(railPostGeo, guardMat);
-            post.position.set(p.x + rx * sideOff, p.y + 0.08, p.z + rz * sideOff);
-            viaductGrp.add(post);
-          });
-        }
-      }
+    // 7 条紧贴铁轨平铺的暖色木板（总高度 0.065u <= 0.08u，与入园大道齐平过渡）
+    const plankMatA = clayMat(0xD8B486, 0.88);
+    const plankMatB = clayMat(0xC9A172, 0.88);
+    const plankW = 5.4;
+    for (let pi = -3; pi <= 3; pi++) {
+      const plank = new THREE.Mesh(
+        roundedBoxGeo(plankW, 0.055, 0.30, 0.018),
+        pi % 2 === 0 ? plankMatA : plankMatB
+      );
+      plank.position.set(0, 0.036, pi * 0.33);
+      crossingGrp.add(plank);
     }
-    if (leftGuardPts.length >= 4) {
-      const lgCurve = new THREE.CatmullRomCurve3(leftGuardPts);
-      const rgCurve = new THREE.CatmullRomCurve3(rightGuardPts);
-      viaductGrp.add(new THREE.Mesh(new THREE.TubeGeometry(lgCurve, 32, 0.048, 6, false), guardMat));
-      viaductGrp.add(new THREE.Mesh(new THREE.TubeGeometry(rgCurve, 32, 0.048, 6, false), guardMat));
-    }
-    this.root.add(viaductGrp);
+    // 两侧低矮圆头警示木桩（高度仅 0.44u，且退至道口左右边缘外，0 视线遮挡）
+    const bollardGeo = new THREE.CylinderGeometry(0.085, 0.105, 0.40, 10);
+    const stripeGeo = new THREE.CylinderGeometry(0.092, 0.092, 0.10, 10);
+    const capGeo = new THREE.SphereGeometry(0.09, 10, 8);
+    const creamMat = clayMat(0xFAF3E6, 0.84);
+    const coralMat = clayMat(0xE0675A, 0.82);
+    const goldMat = clayMat(0xF2C866, 0.78);
+    [[-3.15, -1.35], [3.15, -1.35], [-3.15, 1.35], [3.15, 1.35]].forEach(([bx, bz]) => {
+      const post = new THREE.Mesh(bollardGeo, creamMat);
+      post.position.set(bx, 0.20, bz);
+      const band = new THREE.Mesh(stripeGeo, coralMat);
+      band.position.set(bx, 0.28, bz);
+      const cap = new THREE.Mesh(capGeo, goldMat);
+      cap.position.set(bx, 0.41, bz);
+      crossingGrp.add(post, band, cap);
+    });
+    this.root.add(crossingGrp);
   }
 
   buildTrain() {
@@ -732,15 +734,20 @@ export class ExpeditionRailway {
       master.position.set(-platLen * 0.16, 0.36, -0.18);
       stGrp.add(master);
 
-      // 站台内侧事件展区锚点（2024 荷兰风车战绩 + 2025 黄潜潜水艇均朝向地面标题并支持 F2 控制台微调）
-      const inwardDist = def.id === 'st_2024' ? 6.8 : (def.id === 'st_2025' ? 5.2 : 5.6);
-      const areaX = p.x + inward.x * inwardDist;
-      const areaZ = p.z + inward.z * inwardDist;
+      // 站台内侧事件展区锚点（2024 荷兰风车战绩 + 2025 黄潜潜水艇优先对齐 bookManifest 坐标）
+      const inwardDist = def.id === 'st_2024' ? 6.2 : (def.id === 'st_2025' ? 6.0 : 5.2);
+      const linkedManifestStage = def.id === 'st_2024'
+        ? this.manifestStages.find((s) => s.id === 'holland_2024')
+        : (def.id === 'st_2025' ? this.manifestStages.find((s) => s.id === 'villarreal_2025') : null);
+      const areaX = linkedManifestStage ? linkedManifestStage.x : (p.x + inward.x * inwardDist);
+      const areaZ = linkedManifestStage ? linkedManifestStage.z : (p.z + inward.z * inwardDist);
       const eventGroup = new THREE.Group();
       eventGroup.position.set(areaX, 0, areaZ);
-      eventGroup.rotation.y = (def.id === 'st_2024' || def.id === 'st_2025')
-        ? Math.atan2(inward.x, inward.z)
-        : Math.atan2(-inward.x, -inward.z);
+      eventGroup.rotation.y = linkedManifestStage
+        ? THREE.MathUtils.degToRad(-(linkedManifestStage.rotDeg || 0))
+        : ((def.id === 'st_2024' || def.id === 'st_2025')
+          ? Math.atan2(inward.x, inward.z)
+          : Math.atan2(-inward.x, -inward.z));
       const clearingPad = null;
 
       if (def.id === 'st_2024' || def.id === 'st_2025') {
@@ -870,7 +877,7 @@ export class ExpeditionRailway {
         eventGroup.add(trophy, endBoard);
       }
 
-      // 站台旁悬浮闪光收集星星图标（提示玩家交互收集九周年星章兑换抽卡券！）
+      // 站台旁悬浮闪光收集星星图标（提示玩家交互收集十周年星章兑换抽卡券！）
       if (isMajor) {
         const orb = new THREE.Mesh(
           new THREE.OctahedronGeometry(0.24, 0),
@@ -1118,7 +1125,7 @@ export class ExpeditionRailway {
       }
     });
 
-    // 列车行驶（支持站台自动减速停靠 + 乘客上下车 + 九周年全线巡礼）
+    // 列车行驶（支持站台自动减速停靠 + 乘客上下车 + 十周年全线巡礼）
     if (this.railCurve && this.train.cars.length) {
       if (this.tourActive) {
         this.tourTime += dt;
@@ -1143,8 +1150,15 @@ export class ExpeditionRailway {
           }
         }
       } else {
+        // 南门选人礼让：列车驶近南口平交道口时自动减速停靠在道口外礼让，绝不横穿遮挡
+        const cDeg = this.railwayConfig.crossingDeg ?? 108;
+        const headDeg = this.uToAngleDeg(this.train.u);
+        const shouldYieldAtCrossing = this.yieldForPicker && headDeg >= cDeg - 26 && headDeg <= cDeg - 12;
+
         // 站点停靠检测与加减速
-        if (this.train.dwellTimer > 0) {
+        if (shouldYieldAtCrossing) {
+          this.train.curSpeed = THREE.MathUtils.lerp(this.train.curSpeed, 0, Math.min(1, dt * 8));
+        } else if (this.train.dwellTimer > 0) {
           this.train.dwellTimer = Math.max(0, this.train.dwellTimer - dt);
           this.train.curSpeed = THREE.MathUtils.lerp(this.train.curSpeed, 0, Math.min(1, dt * 8));
         } else {
@@ -1210,7 +1224,7 @@ export class ExpeditionRailway {
       });
     }
 
-    // 九周年列车展开期间返回流畅跟随相机
+    // 十周年列车展开期间返回流畅跟随相机
     if (this.tourActive && this.train.cars[0]) {
       const tp = this.train.cars[0].position;
       return {

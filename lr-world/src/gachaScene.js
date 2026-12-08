@@ -1,15 +1,23 @@
 // ============================================================================
-// 中央星光广场 · 射门扭蛋塔（gachaScene.js）
-// 核心元素：
-//   1. 奶油圆砖广场 + 五角星马赛克 + 向外渐隐踏砖（融入绿茵场地，无悬浮底盘）
-//   2. 射门扭蛋塔：底座正面嵌红白小球门 + 磨砂扭蛋舱 + 旋转摇柄 + 顶部 3D 狮子头皇冠顶饰
-//   3. 半圆环抱的 5 位小将透明立卡（吕孟洋/邝兆镭/李昊炎/孟新艺/金岷宇）
-//   4. 票根亭（领 NO.00xxxx 专属编号+抽卡券）与 2017 初心长凳
+// 中央星光广场 · 十周年星光射门扭蛋塔（gachaScene.js）
+// 融合 12.7 星光卡包工坊塔与主工程真实业务：
+//   1. 奶油圆砖广场（R=5.15u，严格贴合 10.6×10.6 footprint）+ 五角星马赛克
+//   2. 星光射门扭蛋塔：5 大主题卡包橱窗 + 星星灯环 + 正面红白小球门 + 射门靶心踏板
+//      + 磨砂扭蛋舱 + 旋转摇柄 + 塔顶 3D brava-lion.glb 狮子与环绕金星
+//   3. 半圆 5 位真实小将透明立卡 + 2017 创队初心长凳石碑 + 十周年票夹打印亭
+//   4. 100% 保留 gachaOverlay.js 真实抽卡拆包、playerStore 编号存档与 dribbleSystem 射门回调
 // ============================================================================
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { downArrowTexture, blobShadowTexture, roughLine, crayonGrain, canvasTexture, FONT } from './textures.js';
-import { clayMat, roundedBoxGeo, makeSignTex, makeSignBoard, makeCrayonPadSprite } from './scenes/clayHelpers.js';
+import { downArrowTexture, blobShadowTexture } from './textures.js';
+import {
+  SCALE_SPEC, clayMat, roundedBoxGeo, makeCrayonPadSprite,
+  CartridgeAnimator, registerGrowSteps,
+} from './scenes/clayHelpers.js';
+import {
+  GACHA_PAL, makeStarExtrudeGeo, makePackWindowTex,
+  buildTargetPedalProp, buildFoundersCornerProp, buildTicketKioskProp,
+} from './scenes/gacha/gachaProps.js';
 import { sfx } from './audio.js';
 import { playerStore } from './services/playerStore.js';
 import { getStoryDialogueUI } from './ui/dialogueBox.js';
@@ -21,11 +29,6 @@ const STANDEE_CHARACTERS = [
   { id: 'mengxinyi', name: '孟新艺', grade: '2014级', img: './assets/gacha/characters/char_mengxinyi.png', color: 0xB84A3E },
   { id: 'jinmingyu', name: '金岷宇', grade: '2014级', img: './assets/gacha/characters/char_jinmingyu.png', color: 0xF2C866 },
 ];
-
-function easeOutBack(x) {
-  const c1 = 1.78, c3 = c1 + 1;
-  return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
-}
 
 export class GachaScene {
   constructor(scene, world, cx = 0, cz = 0, { onInspectMachine = null, onShootDraw = null } = {}) {
@@ -47,15 +50,20 @@ export class GachaScene {
     this.root.add(this.house);
     this.scene.add(this.root);
 
-    this.buildParts = [];
+    this.anim = new CartridgeAnimator(this);
     this.capsules = [];
     this.standees = [];
+    this.starBulbs = [];
     this.clickables = [];
-    this.towerFaceYaw = THREE.MathUtils.degToRad(-32); // 小球门正对主视角方向
+    this.towerFaceYaw = THREE.MathUtils.degToRad(-32);
+    this.towerGroup = null;
+    this.orbitStars = null;
     this.crankGroup = null;
     this.lionGroup = null;
     this.lionFallback = null;
-    this.ticketBoardFace = null;
+    this.pedalProp = null;
+    this.foundersProp = null;
+    this.kioskProp = null;
 
     this.crankSpinTime = 0;
     this.lionCheerTime = 0;
@@ -68,14 +76,14 @@ export class GachaScene {
     this.bodyHit = null;
 
     this.colliders = [
-      { x: cx, z: cz, r: 2.05 * this.scale, enabled: false, lx: 0, lz: 0 },
-      { x: cx - 5.1, z: cz + 3.8, r: 1.15 * this.scale, enabled: false, lx: -5.1, lz: 3.8 },
+      { x: cx, z: cz, r: 2.0 * this.scale, enabled: false, lx: 0, lz: 0 },
+      { x: cx - 3.6, z: cz + 2.5, r: 1.05 * this.scale, enabled: false, lx: -3.6, lz: 2.5 },
     ];
     this.colliders.forEach((c) => world?.circles?.push(c));
   }
 
   get standSpot() {
-    const local = new THREE.Vector3(-2.6, 0, 4.2).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.rotY);
+    const local = new THREE.Vector3(-2.3, 0, 3.8).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.rotY);
     return new THREE.Vector3(this.cx + local.x, 0, this.cz + local.z);
   }
 
@@ -85,15 +93,19 @@ export class GachaScene {
 
   getGoalTargetWorld() {
     const g = new THREE.Vector3(
-      Math.sin(this.towerFaceYaw) * 2.15,
+      Math.sin(this.towerFaceYaw) * 2.45,
       0,
-      Math.cos(this.towerFaceYaw) * 2.15
+      Math.cos(this.towerFaceYaw) * 2.45
     ).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.rotY);
     return {
       x: this.cx + g.x * this.scale,
       z: this.cz + g.z * this.scale,
-      r: 1.35 * this.scale,
+      r: 1.45 * this.scale,
     };
+  }
+
+  spinBy(delta = 0) {
+    if (this.towerGroup) this.towerGroup.rotation.y += delta;
   }
 
   syncColliders(enabled) {
@@ -102,49 +114,44 @@ export class GachaScene {
         .applyAxisAngle(new THREE.Vector3(0, 1, 0), this.rotY);
       c.x = this.cx + wp.x;
       c.z = this.cz + wp.z;
-      c.r = (c.lx === 0 ? 2.05 : 1.15) * this.scale;
+      c.r = (c.lx === 0 ? 2.0 : 1.05) * this.scale;
       c.enabled = enabled;
     });
   }
 
-  regPart(obj, delay, duration, mode = 'pop') {
-    const restPos = obj.position.clone();
-    const restScale = obj.scale.clone();
-    obj.scale.set(0.001, 0.001, 0.001);
-    obj.visible = false;
-    this.buildParts.push({ obj, delay, duration, mode, restPos, restScale, played: false });
-    return obj;
-  }
-
   async init() {
-    // 1. 地面奶油砖广场底垫（贴地 y = 0.009，与绿茵条纹自然融合）
-    this.root.add(makeCrayonPadSprite(7.2, '#F4EBDD', 101, '星光广场 · 射门扭蛋塔'));
+    // 贴地柔边蜡笔垫（自动被 qa=measure 排除）
+    this.root.add(makeCrayonPadSprite(5.9, '#F4EBDD', 101));
 
+    // 1. 圆形奶油石砖广场底盘（R=5.12u → 直径 10.24u，精确贴合 10.6×10.6 footprint）
     const plazaGroup = new THREE.Group();
+    plazaGroup.userData.growStep = 0;
     const plazaDisc = new THREE.Mesh(
-      new THREE.CylinderGeometry(6.4, 6.5, 0.06, 48),
+      new THREE.CylinderGeometry(5.08, 5.18, 0.08, 48),
       clayMat(0xF6EEDF, 0.90)
     );
-    plazaDisc.position.y = 0.03;
+    plazaDisc.position.y = 0.04;
+    plazaDisc.receiveShadow = true;
     plazaGroup.add(plazaDisc);
 
-    [[5.2, 5.45], [3.6, 3.82]].forEach(([a, b]) => {
+    [[4.35, 4.56], [2.95, 3.14]].forEach(([a, b]) => {
       const ring = new THREE.Mesh(
         new THREE.RingGeometry(a, b, 48),
         new THREE.MeshStandardMaterial({ color: 0xE7D6B8, roughness: 0.92, side: THREE.DoubleSide })
       );
       ring.rotation.x = -Math.PI / 2;
-      ring.position.y = 0.065;
+      ring.position.y = 0.084;
       ring.receiveShadow = true;
       plazaGroup.add(ring);
     });
 
-    // 中心金色五角星马赛克
+    // 中心金色五角星马赛克 + 四向入场矮踏石
     const starShape = new THREE.Shape();
     for (let i = 0; i < 10; i++) {
       const a = -Math.PI / 2 + (i * Math.PI) / 5;
-      const rr = i % 2 ? 0.92 : 2.15;
-      const x = Math.cos(a) * rr, y = Math.sin(a) * rr;
+      const rr = i % 2 ? 0.85 : 1.95;
+      const x = Math.cos(a) * rr;
+      const y = Math.sin(a) * rr;
       i === 0 ? starShape.moveTo(x, y) : starShape.lineTo(x, y);
     }
     starShape.closePath();
@@ -153,10 +160,17 @@ export class GachaScene {
       new THREE.MeshStandardMaterial({ color: 0xF5D47A, roughness: 0.88, side: THREE.DoubleSide })
     );
     starMesh.rotation.x = -Math.PI / 2;
-    starMesh.position.y = 0.068;
-    starMesh.receiveShadow = true;
+    starMesh.position.y = 0.086;
     plazaGroup.add(starMesh);
-    this.house.add(this.regPart(plazaGroup, 0.0, 0.36, 'pop'));
+
+    [0, 90, 180, 270].forEach((deg) => {
+      const rad = THREE.MathUtils.degToRad(deg);
+      const step = new THREE.Mesh(roundedBoxGeo(1.72, 0.06, 0.34, 0.025), clayMat(0xEFE3CE, 0.90));
+      step.position.set(Math.sin(rad) * 5.05, 0.03, Math.cos(rad) * 5.05);
+      step.rotation.y = rad;
+      plazaGroup.add(step);
+    });
+    this.house.add(plazaGroup);
 
     // 未唤醒浮动箭头
     this.portalArrow = new THREE.Sprite(new THREE.SpriteMaterial({
@@ -171,163 +185,212 @@ export class GachaScene {
     this.root.add(this.portalArrow);
 
     this.portalHit = new THREE.Mesh(
-      new THREE.CylinderGeometry(2.6, 2.6, 2.4, 16),
+      new THREE.CylinderGeometry(2.5, 2.5, 2.4, 16),
       new THREE.MeshBasicMaterial({ visible: false })
     );
     this.portalHit.position.y = 1.1;
     this.root.add(this.portalHit);
 
-    // 2. 射门扭蛋塔（正对 -32° 镜头朝向）
+    // 2. 十周年星光射门扭蛋塔（融合 12.7 主题卡包橱窗 + 星星灯环 + 正面红白小球门 + 3D 狮子顶饰）
     const tower = new THREE.Group();
+    tower.position.y = 0.08;
     tower.rotation.y = this.towerFaceYaw;
+    tower.userData.growStep = 1;
+    this.towerGroup = tower;
 
-    const baseDrum = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.92, 1.65, 36), clayMat(0xE0675A, 0.84));
-    baseDrum.position.y = 0.86;
-    tower.add(baseDrum);
+    // 阶梯圆形塔座 + 20 颗金色饰钉
+    const tier1 = new THREE.Mesh(new THREE.CylinderGeometry(1.88, 1.98, 0.26, 36), clayMat(GACHA_PAL.cream, 0.86));
+    tier1.position.y = 0.13;
+    const tier2 = new THREE.Mesh(new THREE.CylinderGeometry(1.66, 1.78, 0.20, 36), clayMat(GACHA_PAL.sand, 0.86));
+    tier2.position.y = 0.35;
+    tower.add(tier1, tier2);
+    for (let i = 0; i < 20; i++) {
+      const a = (i / 20) * Math.PI * 2;
+      const bead = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 6), clayMat(GACHA_PAL.gold, 0.72));
+      bead.position.set(Math.sin(a) * 1.84, 0.27, Math.cos(a) * 1.84);
+      tower.add(bead);
+    }
 
-    const rimBottom = new THREE.Mesh(new THREE.TorusGeometry(1.86, 0.11, 12, 40), clayMat(0xFAF3E6, 0.84));
-    rimBottom.rotation.x = Math.PI / 2;
-    rimBottom.position.y = 0.16;
-    const rimTop = new THREE.Mesh(new THREE.TorusGeometry(1.74, 0.13, 12, 40), clayMat(0xFAF3E6, 0.84));
+    // 蓝调音乐盒主鼓身 + 奶油腰带
+    const baseDrum = new THREE.Mesh(new THREE.CylinderGeometry(1.48, 1.56, 1.46, 36), clayMat(GACHA_PAL.navySoft, 0.84));
+    baseDrum.position.y = 1.18;
+    const rimTop = new THREE.Mesh(new THREE.TorusGeometry(1.52, 0.10, 10, 36), clayMat(GACHA_PAL.cream, 0.84));
     rimTop.rotation.x = Math.PI / 2;
-    rimTop.position.y = 1.68;
-    tower.add(rimBottom, rimTop);
+    rimTop.position.y = 1.92;
+    tower.add(baseDrum, rimTop);
 
-    // 正面嵌入式红白小球门（踢球进门即可触发扭蛋出卡！）
-    const goalBack = new THREE.Mesh(roundedBoxGeo(1.42, 0.96, 0.36, 0.08), clayMat(0x2E3B5A, 0.86));
-    goalBack.position.set(0, 0.56, 1.68);
+    // 4 个背面与侧翼主题卡包陈列橱窗（留出正面 0° 给红白小球门！）
+    [72, 144, 216, 288].forEach((deg, idx) => {
+      const th = THREE.MathUtils.degToRad(deg);
+      const win = new THREE.Group();
+      win.position.set(Math.sin(th) * 1.44, 1.18, Math.cos(th) * 1.44);
+      win.rotation.y = th;
+      const frame = new THREE.Mesh(roundedBoxGeo(0.76, 0.96, 0.16, 0.07), clayMat(GACHA_PAL.cream, 0.85));
+      const poster = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.56, 0.76),
+        new THREE.MeshBasicMaterial({ map: makePackWindowTex(idx), toneMapped: false })
+      );
+      poster.position.z = 0.088;
+      const wStar = new THREE.Mesh(makeStarExtrudeGeo(0.09, 0.04, 0.025), clayMat(GACHA_PAL.gold, 0.72));
+      wStar.position.set(0, 0.56, 0.04);
+      win.add(frame, poster, wStar);
+      tower.add(win);
+    });
+
+    // 星星灯环 + 扇贝红白圆檐
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      const bm = new THREE.MeshStandardMaterial({
+        color: 0xFFF3D6, emissive: 0xFFC870, emissiveIntensity: 0.35, roughness: 0.65,
+      });
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 8), bm);
+      bulb.position.set(Math.sin(a) * 1.62, 1.92, Math.cos(a) * 1.62);
+      tower.add(bulb);
+      this.starBulbs.push(bm);
+
+      const sc = new THREE.Mesh(
+        new THREE.SphereGeometry(0.14, 10, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
+        clayMat(i % 2 ? GACHA_PAL.cream : GACHA_PAL.red, 0.84)
+      );
+      sc.position.set(Math.sin(a + 0.19) * 1.66, 2.02, Math.cos(a + 0.19) * 1.66);
+      tower.add(sc);
+    }
+
+    // 正面嵌入式红白小球门（带球射门进门即可触发拆包抽卡！）
+    const goalBack = new THREE.Mesh(roundedBoxGeo(1.36, 0.94, 0.34, 0.08), clayMat(GACHA_PAL.navyDeep, 0.86));
+    goalBack.position.set(0, 0.78, 1.54);
     tower.add(goalBack);
-
-    [-0.70, 0.70].forEach((gx) => {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 1.08, 10), clayMat(0xFFFFFF, 0.8));
-      post.position.set(gx, 0.58, 1.88);
+    [-0.66, 0.66].forEach((gx) => {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 1.04, 10), clayMat(0xFFFFFF, 0.8));
+      post.position.set(gx, 0.80, 1.72);
       tower.add(post);
     });
-    const crossbar = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 1.48, 10), clayMat(0xFFFFFF, 0.8));
+    const crossbar = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 1.40, 10), clayMat(0xFFFFFF, 0.8));
     crossbar.rotation.z = Math.PI / 2;
-    crossbar.position.set(0, 1.12, 1.88);
+    crossbar.position.set(0, 1.32, 1.72);
     tower.add(crossbar);
-    [-0.45, 0, 0.45].forEach((sx) => {
-      const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, 0.20, 10), clayMat(0xE0675A, 0.82));
-      stripe.rotation.z = Math.PI / 2;
-      stripe.position.set(sx, 1.12, 1.88);
-      tower.add(stripe);
+    [-0.42, 0, 0.42].forEach((sx) => {
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.18, 10), clayMat(GACHA_PAL.red, 0.82));
+      st.rotation.z = Math.PI / 2;
+      st.position.set(sx, 1.32, 1.72);
+      tower.add(st);
     });
 
-    // 出卡吐舌口
-    const chute = new THREE.Mesh(roundedBoxGeo(0.75, 0.14, 0.62, 0.05), clayMat(0xF2B6C6, 0.84));
-    chute.position.set(-1.42, 0.36, 1.50);
-    chute.rotation.y = -0.58;
+    // 左侧粉色出卡滑道
+    const chute = new THREE.Mesh(roundedBoxGeo(0.68, 0.12, 0.68, 0.04), clayMat(GACHA_PAL.pink, 0.84));
+    chute.position.set(-1.32, 0.62, 1.32);
+    chute.rotation.set(0.28, -0.62, 0);
     tower.add(chute);
 
-    // 右侧金色摇柄
+    // 右侧金色机械摇柄
     this.crankGroup = new THREE.Group();
-    this.crankGroup.position.set(1.86, 0.95, 0);
-    const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.38, 12), clayMat(0xF2C866, 0.76));
+    this.crankGroup.position.set(1.56, 1.18, 0.36);
+    const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.36, 10), clayMat(GACHA_PAL.gold, 0.76));
     axle.rotation.z = Math.PI / 2;
-    axle.position.x = 0.15;
-    const arm = new THREE.Mesh(roundedBoxGeo(0.14, 0.74, 0.14, 0.05), clayMat(0xF2C866, 0.76));
-    arm.position.set(0.32, 0.30, 0);
-    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), clayMat(0xE0675A, 0.80));
-    knob.position.set(0.32, 0.68, 0);
+    axle.position.x = 0.14;
+    const arm = new THREE.Mesh(roundedBoxGeo(0.12, 0.66, 0.12, 0.04), clayMat(GACHA_PAL.gold, 0.76));
+    arm.position.set(0.28, 0.28, 0);
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), clayMat(GACHA_PAL.red, 0.80));
+    knob.position.set(0.28, 0.62, 0);
     this.crankGroup.add(axle, arm, knob);
     tower.add(this.crankGroup);
 
-    // 磨砂半透明扭蛋舱 + 16 颗翻滚双色胶囊
+    // 磨砂半透明扭蛋舱 + 14 颗翻滚双色胶囊
     const dome = new THREE.Mesh(
-      new THREE.SphereGeometry(1.62, 28, 22),
+      new THREE.SphereGeometry(1.42, 26, 20),
       new THREE.MeshStandardMaterial({
-        color: 0xFFF7EA,
-        roughness: 0.92,
-        metalness: 0.0,
-        transparent: true,
-        opacity: 0.44,
-        depthWrite: false,
+        color: 0xFFF7EA, roughness: 0.90, metalness: 0.0,
+        transparent: true, opacity: 0.44, depthWrite: false,
       })
     );
-    dome.position.y = 3.16;
+    dome.position.y = 3.12;
     tower.add(dome);
 
-    const capCols = [0xE0675A, 0x3554A8, 0xF2C866, 0x7FB7A8, 0xF2B6C6, 0x9DC3E0];
-    const capTopGeo = new THREE.SphereGeometry(0.30, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2);
-    const capBotGeo = new THREE.SphereGeometry(0.30, 14, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2);
+    const capCols = [0xDC6B56, 0x5A73A2, 0xF2C866, 0x7FB7A8, 0xF2B6C6, 0x9DC3E0];
+    const capTopGeo = new THREE.SphereGeometry(0.26, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+    const capBotGeo = new THREE.SphereGeometry(0.26, 12, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2);
     const whiteMat = clayMat(0xFAF3E6, 0.82);
-
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < 14; i++) {
       const cg = new THREE.Group();
-      const ang = (i / 16) * Math.PI * 2 * 1.7;
-      const rad = 0.35 + (i % 3) * 0.32;
-      cg.position.set(Math.cos(ang) * rad, 2.25 + (i % 4) * 0.46, Math.sin(ang) * rad);
-      const top = new THREE.Mesh(capTopGeo, clayMat(capCols[i % capCols.length], 0.80));
-      const bot = new THREE.Mesh(capBotGeo, whiteMat);
-      cg.add(top, bot);
+      const ang = (i / 14) * Math.PI * 2 * 1.7;
+      const rad = 0.30 + (i % 3) * 0.28;
+      cg.position.set(Math.cos(ang) * rad, 2.38 + (i % 4) * 0.40, Math.sin(ang) * rad);
+      cg.add(new THREE.Mesh(capTopGeo, clayMat(capCols[i % capCols.length], 0.80)), new THREE.Mesh(capBotGeo, whiteMat));
       cg.userData.base = cg.position.clone();
       cg.userData.phase = i * 0.9;
       tower.add(cg);
       this.capsules.push(cg);
     }
 
-    // 塔顶红金皇冠底座 + 3D 狮子模型（异步加载 brava-lion.glb 替换熊头！）
-    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.96, 0.38, 24), clayMat(0xE0675A, 0.82));
-    crown.position.y = 4.78;
-    const crownGold = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.08, 10, 28), clayMat(0xF2C866, 0.72));
+    // 塔顶红金皇冠底座 + 环绕金星 + 3D 真实 brava-lion.glb 狮子顶饰
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.86, 0.32, 24), clayMat(GACHA_PAL.red, 0.82));
+    crown.position.y = 4.46;
+    const crownGold = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.07, 10, 26), clayMat(GACHA_PAL.gold, 0.72));
     crownGold.rotation.x = Math.PI / 2;
-    crownGold.position.y = 4.96;
+    crownGold.position.y = 4.62;
     tower.add(crown, crownGold);
 
-    this.lionGroup = new THREE.Group();
-    this.lionGroup.position.set(0, 4.96, 0);
-    tower.add(this.lionGroup);
+    this.orbitStars = new THREE.Group();
+    this.orbitStars.position.y = 5.10;
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2;
+      const st = new THREE.Mesh(makeStarExtrudeGeo(0.14, 0.06, 0.04), clayMat(i === 1 ? GACHA_PAL.redSoft : GACHA_PAL.gold, 0.72));
+      st.position.set(Math.cos(a) * 0.96, 0, Math.sin(a) * 0.96);
+      this.orbitStars.add(st);
+    }
+    tower.add(this.orbitStars);
 
-    // 加载前占位小狮子（待 brava-lion.glb 加载完成自动切换）
+    this.lionGroup = new THREE.Group();
+    this.lionGroup.position.set(0, 4.62, 0);
+    tower.add(this.lionGroup);
     this.lionFallback = new THREE.Group();
-    const lHead = new THREE.Mesh(new THREE.SphereGeometry(0.46, 16, 14), clayMat(0xF2C56B, 0.84));
-    lHead.position.y = 0.56;
-    const lMane = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.14, 10, 18), clayMat(0xC9704C, 0.86));
-    lMane.position.y = 0.56;
+    const lHead = new THREE.Mesh(new THREE.SphereGeometry(0.40, 16, 14), clayMat(0xF2C56B, 0.84));
+    lHead.position.y = 0.48;
+    const lMane = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.12, 10, 18), clayMat(0xC9704C, 0.86));
+    lMane.position.y = 0.48;
     this.lionFallback.add(lMane, lHead);
     this.lionGroup.add(this.lionFallback);
-
     this.loadLionTopper();
+    this.house.add(tower);
 
-    this.house.add(this.regPart(tower, 0.08, 0.52, 'rise'));
+    // 3. 正前方射门靶心踏板（沿 towerFaceYaw 放置于距离塔心 3.10u 处）
+    this.pedalProp = buildTargetPedalProp();
+    this.pedalProp.position.set(Math.sin(this.towerFaceYaw) * 3.10, 0.08, Math.cos(this.towerFaceYaw) * 3.10);
+    this.pedalProp.userData.growStep = 2;
+    this.house.add(this.pedalProp);
+    this.clickables.push(this.pedalProp.userData.hitMesh);
 
-    // 3. 半圆环抱的 5 位小将独立透明立卡（吕孟洋/邝兆镭/李昊炎/孟新艺/金岷宇）
+    // 4. 半圆环抱 5 位真实小将透明立卡（吕孟洋/邝兆镭/李昊炎/孟新艺/金岷宇）
     const texLoader = new THREE.TextureLoader();
     const backAngle = Math.atan2(-0.85, 0.53);
     STANDEE_CHARACTERS.forEach((ch, i) => {
-      const a = backAngle + THREE.MathUtils.degToRad(-66 + i * 33);
-      const sx = Math.cos(a) * 3.85;
-      const sz = Math.sin(a) * 3.85;
+      const a = backAngle + THREE.MathUtils.degToRad(-64 + i * 32);
       const standGrp = new THREE.Group();
-      standGrp.position.set(sx, 0, sz);
+      standGrp.position.set(Math.cos(a) * 3.45, 0.08, Math.sin(a) * 3.45);
       standGrp.rotation.y = this.towerFaceYaw + (a - backAngle) * 0.35;
+      standGrp.userData.growStep = 2 + Math.floor(i / 2);
 
-      const base = new THREE.Mesh(roundedBoxGeo(0.76, 0.14, 0.40, 0.05), clayMat(0xFAF3E6, 0.85));
-      base.position.y = 0.07;
-      const badge = new THREE.Mesh(roundedBoxGeo(0.68, 0.11, 0.06, 0.025), clayMat(ch.color, 0.82));
-      badge.position.set(0, 0.10, 0.19);
+      const base = new THREE.Mesh(roundedBoxGeo(0.72, 0.13, 0.38, 0.05), clayMat(0xFAF3E6, 0.85));
+      base.position.y = 0.065;
+      const badge = new THREE.Mesh(roundedBoxGeo(0.64, 0.10, 0.05, 0.02), clayMat(ch.color, 0.82));
+      badge.position.set(0, 0.09, 0.18);
       standGrp.add(base, badge);
 
       const t = texLoader.load(ch.img);
       t.colorSpace = THREE.SRGBColorSpace;
       t.anisotropy = 8;
-      const cardMat = new THREE.MeshBasicMaterial({
-        map: t,
-        transparent: true,
-        alphaTest: 0.15,
-        side: THREE.DoubleSide,
-        toneMapped: false,
-      });
-      const cardMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 1.10), cardMat);
-      cardMesh.position.set(0, 0.72, 0);
-      cardMesh.rotation.x = -0.12;
+      const cardMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.92, 1.06),
+        new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.15, side: THREE.DoubleSide, toneMapped: false })
+      );
+      cardMesh.position.set(0, 0.68, 0);
+      cardMesh.rotation.x = -0.10;
       cardMesh.userData.standeeChar = ch;
       standGrp.add(cardMesh);
 
       const sh = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.92, 0.48),
-        new THREE.MeshBasicMaterial({ map: blobShadowTexture(), transparent: true, depthWrite: false, opacity: 0.42 })
+        new THREE.PlaneGeometry(0.86, 0.44),
+        new THREE.MeshBasicMaterial({ map: blobShadowTexture(), transparent: true, depthWrite: false, opacity: 0.40 })
       );
       sh.rotation.x = -Math.PI / 2;
       sh.position.y = 0.012;
@@ -336,104 +399,59 @@ export class GachaScene {
       standGrp.userData.phase = i * 1.2;
       this.standees.push(standGrp);
       this.clickables.push(cardMesh);
-      this.house.add(this.regPart(standGrp, 0.26 + i * 0.07, 0.42, 'pop'));
+      this.house.add(standGrp);
     });
 
-    // 3.5 星光广场庆典礼品盒簇与漂浮彩色气球花坛（让中心广场热闹丰富、拒绝空旷）
-    const giftSpecs = [
-      { x: 2.8, z: 2.2, s: 1.0, col: 0xE0675A, rib: 0xF2C866 },
-      { x: 3.5, z: 1.5, s: 0.75, col: 0x9DC3E0, rib: 0xFAF3E6 },
-      { x: -3.4, z: -2.4, s: 0.92, col: 0xF2C866, rib: 0xE0675A },
-    ];
-    giftSpecs.forEach((gf, gi) => {
+    // 5. 西北角：2017 创队初心长凳 + 红白围巾 + 石碑
+    this.foundersProp = buildFoundersCornerProp();
+    this.foundersProp.position.set(-2.95, 0.08, -2.75);
+    this.foundersProp.rotation.y = 0.46;
+    this.foundersProp.userData.growStep = 4;
+    this.house.add(this.foundersProp);
+    this.clickables.push(this.foundersProp.userData.hitMesh);
+
+    // 6. 西南角：十周年球迷票夹打印亭 + 迷你闪卡展示架
+    const serialTxt = playerStore?.profile?.serialNo || '点此领编号';
+    this.kioskProp = buildTicketKioskProp(serialTxt);
+    this.kioskProp.position.set(-3.45, 0.08, 2.35);
+    this.kioskProp.rotation.y = 0.62;
+    this.kioskProp.userData.growStep = 4;
+    this.house.add(this.kioskProp);
+    this.clickables.push(this.kioskProp.userData.hitMesh);
+
+    // 7. 东侧庆典礼品盒簇
+    const gifts = new THREE.Group();
+    gifts.userData.growStep = 5;
+    [
+      { x: 3.15, z: 1.95, s: 0.92, col: 0xDC6B56, rib: 0xF2C866 },
+      { x: 3.72, z: 1.32, s: 0.70, col: 0x9DC3E0, rib: 0xFAF3E6 },
+      { x: 3.25, z: -2.05, s: 0.84, col: 0xF2C866, rib: 0xDC6B56 },
+    ].forEach((gf, gi) => {
       const gg = new THREE.Group();
-      gg.position.set(gf.x, 0, gf.z);
+      gg.position.set(gf.x, 0.08, gf.z);
       gg.rotation.y = gi * 0.65;
-      const box = new THREE.Mesh(roundedBoxGeo(0.68 * gf.s, 0.56 * gf.s, 0.68 * gf.s, 0.07), clayMat(gf.col, 0.82));
-      box.position.y = 0.28 * gf.s;
-      const lid = new THREE.Mesh(roundedBoxGeo(0.74 * gf.s, 0.14 * gf.s, 0.74 * gf.s, 0.05), clayMat(gf.col, 0.80));
-      lid.position.y = 0.58 * gf.s;
-      const r1 = new THREE.Mesh(roundedBoxGeo(0.76 * gf.s, 0.64 * gf.s, 0.12 * gf.s, 0.02), clayMat(gf.rib, 0.76));
-      r1.position.y = 0.34 * gf.s;
-      const r2 = new THREE.Mesh(roundedBoxGeo(0.12 * gf.s, 0.64 * gf.s, 0.76 * gf.s, 0.02), clayMat(gf.rib, 0.76));
-      r2.position.y = 0.34 * gf.s;
+      const box = new THREE.Mesh(roundedBoxGeo(0.62 * gf.s, 0.50 * gf.s, 0.62 * gf.s, 0.06), clayMat(gf.col, 0.82));
+      box.position.y = 0.25 * gf.s;
+      const lid = new THREE.Mesh(roundedBoxGeo(0.68 * gf.s, 0.13 * gf.s, 0.68 * gf.s, 0.04), clayMat(gf.col, 0.80));
+      lid.position.y = 0.52 * gf.s;
+      const r1 = new THREE.Mesh(roundedBoxGeo(0.70 * gf.s, 0.58 * gf.s, 0.11 * gf.s, 0.02), clayMat(gf.rib, 0.76));
+      r1.position.y = 0.30 * gf.s;
+      const r2 = new THREE.Mesh(roundedBoxGeo(0.11 * gf.s, 0.58 * gf.s, 0.70 * gf.s, 0.02), clayMat(gf.rib, 0.76));
+      r2.position.y = 0.30 * gf.s;
       gg.add(box, lid, r1, r2);
-      this.house.add(this.regPart(gg, 0.34 + gi * 0.06, 0.36, 'pop'));
+      gifts.add(gg);
     });
+    this.house.add(gifts);
 
-    const balloonSpots = [[4.4, -2.2], [-4.5, 1.4], [2.4, 4.4]];
-    const bCols = [0xF2B6C6, 0xF2C866, 0x9DC3E0, 0x7FB7A8];
-    balloonSpots.forEach(([bx, bz], bi) => {
-      const bg = new THREE.Group();
-      bg.position.set(bx, 0, bz);
-      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.24, 12), clayMat(0xFAF3E6, 0.86));
-      pot.position.y = 0.12;
-      bg.add(pot);
-      for (let k = 0; k < 3; k++) {
-        const ang = (k / 3) * Math.PI * 2 + bi;
-        const h = 1.45 + k * 0.26;
-        const ox = Math.cos(ang) * 0.22;
-        const oz = Math.sin(ang) * 0.22;
-        const str = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, h, 6), clayMat(0xD8CFC2, 0.9));
-        str.position.set(ox * 0.5, h * 0.5, oz * 0.5);
-        const bal = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), clayMat(bCols[(bi + k) % bCols.length], 0.72));
-        bal.scale.set(0.92, 1.15, 0.92);
-        bal.position.set(ox, h + 0.12, oz);
-        bg.add(str, bal);
-      }
-      this.house.add(this.regPart(bg, 0.38 + bi * 0.05, 0.40, 'rise'));
-    });
+    // 统一注册 0→1 生长序列
+    registerGrowSteps(this.anim, this.house, { stepInterval: 0.08, landmarkMaxStep: 1 });
 
-    // 4. 西南角票根亭（领取 NO.00xxxx 专属编号 + 抽卡券）
-    const booth = new THREE.Group();
-    booth.position.set(-5.1, 0, 3.8);
-    booth.rotation.y = 0.45;
-    const bBody = new THREE.Mesh(roundedBoxGeo(1.75, 1.45, 1.25, 0.14), clayMat(0xFAF3E6, 0.86));
-    bBody.position.y = 0.72;
-    const bRoof = new THREE.Mesh(roundedBoxGeo(2.05, 0.20, 1.50, 0.06), clayMat(0xE0675A, 0.84));
-    bRoof.position.y = 1.50;
-    const serialTxt = this.playerStore?.profile?.serialNo || '点此领编号';
-    const bTex = makeSignTex([serialTxt, '九周年纪念票根亭'], {
-      w: 400, h: 170, bg: '#FFF8EA', fg: '#C94D40', border: '#E0675A', fs: 42, fs2: 24, radius: 14,
-    });
-    const bSign = new THREE.Mesh(new THREE.PlaneGeometry(1.42, 0.60), new THREE.MeshBasicMaterial({ map: bTex, toneMapped: false }));
-    bSign.position.set(0, 0.88, 0.65);
-    bSign.userData.plazaAction = 'ticket_booth';
-    this.ticketBoardFace = bSign;
-    booth.add(bBody, bRoof, bSign);
-    this.clickables.push(bSign);
-    this.house.add(this.regPart(booth, 0.42, 0.44, 'pop'));
-
-    // 5. 北侧 2017 初心长凳
-    const bench = new THREE.Group();
-    bench.position.set(0, 0, -5.8);
-    const seat = new THREE.Mesh(roundedBoxGeo(1.85, 0.12, 0.54, 0.05), clayMat(0xC99A6B, 0.86));
-    seat.position.y = 0.44;
-    const back = new THREE.Mesh(roundedBoxGeo(1.85, 0.42, 0.10, 0.04), clayMat(0xC99A6B, 0.86));
-    back.position.set(0, 0.68, -0.22);
-    [-0.72, 0.72].forEach((lx) => {
-      const leg = new THREE.Mesh(roundedBoxGeo(0.12, 0.42, 0.46, 0.04), clayMat(0x8A6A52, 0.88));
-      leg.position.set(lx, 0.21, 0);
-      bench.add(leg);
-    });
-    const benchBoard = makeSignBoard(['2017.08', '上海集结 · 初心长凳'], {
-      w: 1.35, h: 0.56, postH: 0.44, fs: 30, fs2: 20,
-    });
-    benchBoard.position.set(1.45, 0, 0.2);
-    benchBoard.rotation.y = -0.22;
-    const benchHit = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.4, 1.2), new THREE.MeshBasicMaterial({ visible: false }));
-    benchHit.position.y = 0.7;
-    benchHit.userData.plazaAction = 'origin_bench';
-    bench.add(seat, back, benchBoard, benchHit);
-    this.clickables.push(benchHit);
-    this.house.add(this.regPart(bench, 0.48, 0.42, 'pop'));
-
-    // 整座扭蛋塔隐形大点击热区
+    // 整座扭蛋塔隐形点击热区
     this.bodyHit = new THREE.Mesh(
-      new THREE.CylinderGeometry(2.05, 2.05, 5.4, 18),
+      new THREE.CylinderGeometry(1.95, 1.95, 5.1, 18),
       new THREE.MeshBasicMaterial({ visible: false })
     );
-    this.bodyHit.position.set(0, 2.7, 0);
+    this.bodyHit.position.set(0, 2.6, 0);
     this.bodyHit.userData.plazaAction = 'open_gacha';
     this.house.add(this.bodyHit);
     this.clickables.unshift(this.bodyHit);
@@ -467,14 +485,11 @@ export class GachaScene {
       const size = box.getSize(new THREE.Vector3());
       const center = box.getCenter(new THREE.Vector3());
       const maxDim = Math.max(size.x, size.y, size.z) || 1;
-      const targetH = 1.68;
-      const sc = targetH / maxDim;
+      const sc = 1.48 / maxDim;
       model.scale.setScalar(sc);
-      model.position.set(-center.x * sc, -box.min.y * sc - 0.04, -center.z * sc);
+      model.position.set(-center.x * sc, -box.min.y * sc - 0.03, -center.z * sc);
 
-      if (this.lionFallback) {
-        this.lionFallback.visible = false;
-      }
+      if (this.lionFallback) this.lionFallback.visible = false;
       this.lionGroup.add(model);
     } catch (_) {
       // 保留占位小狮子模型
@@ -485,6 +500,7 @@ export class GachaScene {
     this.crankSpinTime = 1.1;
     this.lionCheerTime = 1.4;
     this.hoverBounce = 0.9;
+    this.pedalProp?.userData?.press?.();
     sfx.cheer?.();
     if (this.onShootDraw) {
       setTimeout(() => this.onShootDraw(), 420);
@@ -494,17 +510,8 @@ export class GachaScene {
   }
 
   triggerBuild() {
-    if (this.state === 'building' || this.state === 'ready') return;
-    this.state = 'building';
-    this.buildTime = 0;
     this.syncColliders(true);
-    if (this.portalArrow) this.portalArrow.visible = false;
-    this.buildParts.forEach((p) => {
-      p.obj.visible = true;
-      p.obj.scale.set(0.001, 0.001, 0.001);
-      p.played = false;
-    });
-    sfx.rise?.();
+    this.anim.triggerBuild(() => sfx.rise?.());
   }
 
   triggerCollapse() {}
@@ -516,15 +523,8 @@ export class GachaScene {
   }
 
   forceBuilt() {
-    this.state = 'ready';
     this.syncColliders(true);
-    if (this.portalArrow) this.portalArrow.visible = false;
-    this.buildParts.forEach((p) => {
-      p.obj.visible = true;
-      p.obj.scale.copy(p.restScale);
-      p.obj.position.copy(p.restPos);
-      p.played = true;
-    });
+    this.anim.forceBuilt();
   }
 
   handleClick(hitObj) {
@@ -539,27 +539,27 @@ export class GachaScene {
       getStoryDialogueUI().showDialogue({
         speaker: `小将立卡 · ${standeeChar.name}`,
         speakerColor: '#3554A8',
-        html: `<b>${standeeChar.name}（${standeeChar.grade}）</b>已收录至中央星光广场混池扭蛋机！点击扭蛋机或对着底座小球门踢出一脚，即可体验 <b>盲盒拆包 + 伪3D 视差卡片</b>！`,
+        html: `<b>${standeeChar.name}（${standeeChar.grade}）</b>已收录至中央星光广场十周年混池扭蛋塔！点击扭蛋塔、靶心踏板或带球射门进底座小球门，即可体验 <b>盲盒拆包 + 伪3D 视差卡片</b>！`,
         hint: '点击继续漫步 ▼',
       });
       return true;
     }
 
     const act = hitObj?.userData?.plazaAction;
+    if (act === 'pedal_shoot') {
+      this.triggerShootSpin();
+      return true;
+    }
+
     if (act === 'ticket_booth') {
       sfx.treasure?.();
       playerStore.ensureSerialNumber().then(async (serial) => {
         const bonus = await playerStore.grantMilestoneTicket('ticket_booth_claim', 1);
-        if (this.ticketBoardFace) {
-          this.ticketBoardFace.material.map = makeSignTex([serial, '九周年纪念票根已领 ✓'], {
-            w: 400, h: 170, bg: '#FFF8EA', fg: '#C94D40', border: '#E0675A', fs: 42, fs2: 22, radius: 14,
-          });
-          this.ticketBoardFace.material.needsUpdate = true;
-        }
+        this.kioskProp?.userData?.triggerPrint?.(serial);
         getStoryDialogueUI().showDialogue({
-          speaker: '星光广场 · 票根亭',
+          speaker: '星光广场 · 十周年票夹打印亭',
           speakerColor: '#C94D40',
-          html: `恭喜领取你的全球唯一九周年纪念编号 <b>${serial}</b>！${bonus ? '<br/>同时获赠 <b>+1 张抽卡券</b>，快去对着扭蛋塔小球门射门抽卡吧！' : '<br/>专属身份卡已妥善保存在右下角小背包中。'}`,
+          html: `恭喜领取你的全球唯一十周年纪念编号 <b>${serial}</b>！${bonus ? '<br/>同时获赠 <b>+1 张抽卡券</b>，快去对着扭蛋塔小球门射门抽卡吧！' : '<br/>专属身份卡已妥善保存在右下角小背包中。'}`,
           hint: '点击继续漫步 ▼',
         });
       });
@@ -568,16 +568,17 @@ export class GachaScene {
 
     if (act === 'origin_bench') {
       sfx.pop?.(1);
+      this.foundersProp?.userData?.pulse?.();
       getStoryDialogueUI().showDialogue({
-        speaker: '2017.08 · 初心长凳',
+        speaker: '2017.08 · 创队初心长凳',
         speakerColor: '#8A6A52',
-        html: '一切从这里开始：2017 年 8 月首批 2009 级小将集结上海，同年 9 月武磊个人出资 5 万元接力支持，开启九年走南闯北的梦想征程。',
+        html: '一切从这里开始：2017 年 8 月首批 2009 级小将集结上海，同年 9 月武磊个人出资 5 万元接力支持，开启十年走南闯北的梦想征程。',
         hint: '点击继续漫步 ▼',
       });
       return true;
     }
 
-    // 默认点击扭蛋塔：进入特写或直接打开混池抽卡
+    // 默认点击扭蛋塔：进入特写并打开真实混池抽卡
     this.hoverBounce = 1.0;
     this.crankSpinTime = 0.8;
     sfx.boing?.(2);
@@ -600,52 +601,16 @@ export class GachaScene {
     this.root.position.set(this.cx, 0, this.cz);
     this.root.rotation.y = this.rotY;
     this.syncColliders(this.state === 'building' || this.state === 'ready');
-
-    if (this.portalArrow && this.state === 'dormant') {
-      this.portalArrow.visible = true;
-      this.portalArrow.position.y = 1.25 + Math.sin(this.time * 3.2) * 0.14;
-    }
-
-    if (this.state === 'building') {
-      this.buildTime += dt * this.buildSpeed;
-      let allDone = true;
-      this.buildParts.forEach((p, idx) => {
-        const local = (this.buildTime - p.delay) / p.duration;
-        if (local <= 0) {
-          allDone = false;
-          p.obj.scale.set(0.001, 0.001, 0.001);
-        } else if (local < 1) {
-          allDone = false;
-          if (!p.played) {
-            p.played = true;
-            if (idx % 2 === 0) sfx.pop?.(idx);
-            else sfx.clack?.(idx);
-          }
-          const e = easeOutBack(local);
-          if (p.mode === 'rise') {
-            p.obj.scale.set(p.restScale.x, Math.max(0.01, p.restScale.y * e), p.restScale.z);
-            p.obj.position.y = p.restPos.y - (1 - Math.min(1, local)) * 0.42;
-          } else {
-            const s = Math.max(0.01, e);
-            p.obj.scale.set(p.restScale.x * s, p.restScale.y * s, p.restScale.z * s);
-          }
-        } else {
-          p.obj.scale.copy(p.restScale);
-          p.obj.position.copy(p.restPos);
-        }
-      });
-      if (allDone) this.state = 'ready';
-    }
+    this.anim.step(dt, (i) => (i % 2 === 0 ? sfx.pop?.(i) : sfx.clack?.(i)));
 
     if (this.hoverBounce > 0) {
       this.hoverBounce = Math.max(0, this.hoverBounce - dt * 3.2);
-      const sq = Math.sin((1 - this.hoverBounce) * Math.PI * 2.5) * this.hoverBounce * 0.065;
+      const sq = Math.sin((1 - this.hoverBounce) * Math.PI * 2.5) * this.hoverBounce * 0.06;
       this.house.scale.set(this.scale * (1 + sq), this.scale * (1 - sq), this.scale * (1 + sq));
     } else {
       this.house.scale.setScalar(this.scale);
     }
 
-    // 摇柄转动与胶囊舱内轻微翻滚
     if (this.crankGroup) {
       if (this.crankSpinTime > 0) {
         this.crankSpinTime = Math.max(0, this.crankSpinTime - dt);
@@ -655,7 +620,23 @@ export class GachaScene {
       }
     }
 
-    const shake = this.crankSpinTime > 0 ? 0.14 : 0.035;
+    // 星星灯环跑马灯
+    const spinning = this.crankSpinTime > 0;
+    this.starBulbs.forEach((bm, i) => {
+      bm.emissiveIntensity = spinning
+        ? 0.95 + 0.55 * Math.sin(this.time * 14 + i)
+        : 0.28 + 0.22 * Math.max(0, Math.sin(this.time * 2.4 - i * 0.6));
+    });
+
+    if (this.orbitStars) {
+      this.orbitStars.rotation.y -= dt * (spinning ? 2.6 : 0.7);
+      this.orbitStars.children.forEach((s, i) => {
+        s.rotation.y += dt * 1.8;
+        s.position.y = Math.sin(this.time * 2.2 + i * 2) * 0.10;
+      });
+    }
+
+    const shake = spinning ? 0.12 : 0.032;
     this.capsules.forEach((cg) => {
       const b = cg.userData.base;
       const ph = cg.userData.phase;
@@ -664,30 +645,32 @@ export class GachaScene {
         b.y + Math.cos(this.time * 2.9 + ph) * shake,
         b.z + Math.sin(this.time * 2.1 + ph * 1.3) * shake
       );
-      cg.rotation.x += dt * (this.crankSpinTime > 0 ? 4.5 : 0.45);
-      cg.rotation.y += dt * (this.crankSpinTime > 0 ? 3.8 : 0.35);
+      cg.rotation.x += dt * (spinning ? 4.5 : 0.45);
+      cg.rotation.y += dt * (spinning ? 3.8 : 0.35);
     });
 
-    // 塔顶 3D 狮子微微转头看向玩家，射门时上下欢呼点头！
     if (this.lionGroup) {
       if (activeChar) {
         const dx = activeChar.position.x - this.cx;
         const dz = activeChar.position.z - this.cz;
-        const targetAng = Math.atan2(dx, dz) - this.towerFaceYaw;
+        const targetAng = Math.atan2(dx, dz) - (this.towerGroup?.rotation.y ?? this.towerFaceYaw);
         this.lionGroup.rotation.y = Math.sin(targetAng) * 0.42;
       }
       if (this.lionCheerTime > 0) {
         this.lionCheerTime = Math.max(0, this.lionCheerTime - dt);
-        this.lionGroup.position.y = 4.96 + Math.abs(Math.sin(this.time * 12)) * 0.24;
+        this.lionGroup.position.y = 4.62 + Math.abs(Math.sin(this.time * 12)) * 0.22;
       } else {
-        this.lionGroup.position.y = 4.96 + Math.sin(this.time * 2.2) * 0.035;
+        this.lionGroup.position.y = 4.62 + Math.sin(this.time * 2.2) * 0.032;
       }
     }
 
-    // 立卡微摇呼吸
     this.standees.forEach((st) => {
-      st.rotation.z = Math.sin(this.time * 1.4 + st.userData.phase) * 0.035;
+      st.rotation.z = Math.sin(this.time * 1.4 + st.userData.phase) * 0.032;
     });
+
+    this.pedalProp?.userData?.update?.(dt, this.time);
+    this.foundersProp?.userData?.update?.(dt, this.time);
+    this.kioskProp?.userData?.update?.(dt, this.time);
 
     return null;
   }

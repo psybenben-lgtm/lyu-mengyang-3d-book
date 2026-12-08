@@ -8,6 +8,15 @@ import {
   roughLine, rng, FONT,
 } from '../textures.js';
 
+// 唯一全园比例尺锚点常量（对齐 character.js 中 5 位真实角色 1.22u–1.25u 身高）
+export const SCALE_SPEC = Object.freeze({
+  HERO_H: 1.25,
+  IMPORT_110_TO_125: 1.25 / 1.10,
+  MAX_S_H: 2.5,
+  MAX_M_H: 3.6,
+  MAX_L_H: 5.2,
+});
+
 export function easeOutBack(x) {
   const c1 = 1.78, c3 = c1 + 1;
   return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
@@ -19,20 +28,22 @@ export function clayMat(hex, roughness = 0.85, metalness = 0.0) {
 
 export function roundedBoxGeo(w, h, d, r = 0.06) {
   const rad = Math.min(r, w * 0.42, h * 0.42, d * 0.42);
+  // 2D 轮廓预扣 bevelSize（rad），确保挤压斜角后实际三维尺寸严格等于 (w, h, d)，贴地不沉陷
+  const hw = Math.max(0.004, w * 0.5 - rad);
+  const hh = Math.max(0.004, h * 0.5 - rad);
+  const cr = Math.min(rad * 0.35, hw * 0.45, hh * 0.45);
   const shape = new THREE.Shape();
-  const x = -w / 2 + rad, y = -h / 2 + rad;
-  const iw = w - rad * 2, ih = h - rad * 2;
-  shape.moveTo(x, y - rad);
-  shape.lineTo(x + iw, y - rad);
-  shape.quadraticCurveTo(x + iw + rad, y - rad, x + iw + rad, y);
-  shape.lineTo(x + iw + rad, y + ih);
-  shape.quadraticCurveTo(x + iw + rad, y + ih + rad, x + iw, y + ih + rad);
-  shape.lineTo(x, y + ih + rad);
-  shape.quadraticCurveTo(x - rad, y + ih + rad, x - rad, y + ih);
-  shape.lineTo(x - rad, y);
-  shape.quadraticCurveTo(x - rad, y - rad, x, y - rad);
+  shape.moveTo(-hw + cr, -hh);
+  shape.lineTo(hw - cr, -hh);
+  shape.quadraticCurveTo(hw, -hh, hw, -hh + cr);
+  shape.lineTo(hw, hh - cr);
+  shape.quadraticCurveTo(hw, hh, hw - cr, hh);
+  shape.lineTo(-hw + cr, hh);
+  shape.quadraticCurveTo(-hw, hh, -hw, hh - cr);
+  shape.lineTo(-hw, -hh + cr);
+  shape.quadraticCurveTo(-hw, -hh, -hw + cr, -hh);
   const geo = new THREE.ExtrudeGeometry(shape, {
-    depth: Math.max(0.01, d - rad * 2),
+    depth: Math.max(0.008, d - rad * 2),
     bevelEnabled: true,
     bevelThickness: rad,
     bevelSize: rad,
@@ -397,4 +408,242 @@ export class CartridgeAnimator {
     if (done) h.state = 'ready';
     return done;
   }
+}
+
+/**
+ * 按 userData.growStep 批量注册到现有 CartridgeAnimator（不重复注册子节点）
+ * 每个带 userData.growStep 的节点可附带 growDelay / growDur / growMode / growLayer
+ */
+export function registerGrowSteps(anim, rootGroup, opts = {}) {
+  if (!anim || !rootGroup) return [];
+  const stepInterval = opts.stepInterval ?? 0.085;
+  const defaultDur = opts.defaultDur ?? 0.44;
+  const landmarkMaxStep = opts.landmarkMaxStep ?? 1;
+  const collected = [];
+
+  const walk = (node) => {
+    if (!node) return;
+    if (node !== rootGroup && node.userData && node.userData.growStep !== undefined) {
+      collected.push(node);
+      return; // 不递归进已注册节点的子级，避免重复缩放/涂白
+    }
+    if (node.children) {
+      for (const ch of node.children) walk(ch);
+    }
+  };
+  walk(rootGroup);
+
+  collected.sort((a, b) => (Number(a.userData.growStep) || 0) - (Number(b.userData.growStep) || 0));
+  collected.forEach((obj) => {
+    const step = Number(obj.userData.growStep) || 0;
+    const delay = obj.userData.growDelay ?? step * stepInterval;
+    const dur = obj.userData.growDur ?? defaultDur;
+    const mode = obj.userData.growMode ?? (step <= 1 ? 'rise' : 'pop');
+    const layer = obj.userData.growLayer ?? (step <= landmarkMaxStep ? 'landmark' : 'prop');
+    anim.reg(obj, delay, dur, mode, layer);
+  });
+  return collected;
+}
+
+/**
+ * F3 调试线框覆盖层（默认关闭 0 污染）：
+ * - 按 F3 切换所有 stage 的 THREE.Box3 包围盒线框 + 声明 footprint 贴地虚框 + 主角旁 1.25u 比例标尺
+ */
+export function mountScaleDebugOverlay({ scene, getStages, getHero }) {
+  const debugGroup = new THREE.Group();
+  debugGroup.name = 'f3_scale_debug_overlay';
+  debugGroup.visible = false;
+  scene.add(debugGroup);
+
+  const stageBoxesGroup = new THREE.Group();
+  debugGroup.add(stageBoxesGroup);
+
+  // 主角旁 1.25u 比例标尺（含 0 / 0.5 / 1.0 / 1.25u 刻度横条）
+  const rulerGroup = new THREE.Group();
+  const poleMat = new THREE.MeshBasicMaterial({ color: 0xFF3366, toneMapped: false });
+  const tickMat = new THREE.MeshBasicMaterial({ color: 0xFFCC00, toneMapped: false });
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, SCALE_SPEC.HERO_H, 8), poleMat);
+  pole.position.y = SCALE_SPEC.HERO_H * 0.5;
+  rulerGroup.add(pole);
+
+  [0, 0.5, 1.0, SCALE_SPEC.HERO_H].forEach((yTick, idx) => {
+    const isTop = idx === 3;
+    const tick = new THREE.Mesh(
+      new THREE.BoxGeometry(isTop ? 0.42 : 0.24, 0.025, 0.025),
+      isTop ? poleMat : tickMat
+    );
+    tick.position.set(isTop ? 0.18 : 0.10, yTick, 0);
+    rulerGroup.add(tick);
+  });
+  const baseRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.45, 0.52, 24),
+    new THREE.MeshBasicMaterial({ color: 0xFF3366, side: THREE.DoubleSide, toneMapped: false })
+  );
+  baseRing.rotation.x = -Math.PI / 2;
+  baseRing.position.y = 0.03;
+  rulerGroup.add(baseRing);
+  debugGroup.add(rulerGroup);
+
+  let enabled = false;
+  let badgeEl = null;
+
+  function ensureBadge() {
+    if (badgeEl || typeof document === 'undefined') return;
+    badgeEl = document.createElement('div');
+    badgeEl.id = 'f3-debug-badge';
+    badgeEl.style.cssText = [
+      'position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:9999;',
+      'background:rgba(30,28,32,0.86);color:#FFE066;border:1.5px solid #FF4D6D;',
+      'border-radius:999px;padding:4px 14px;font:700 12px/1.4 monospace;pointer-events:none;',
+      'display:none;',
+    ].join('');
+    badgeEl.textContent = `F3 DEBUG · HERO_H=${SCALE_SPEC.HERO_H.toFixed(2)}u · Stage BBox Wireframes`;
+    document.body.appendChild(badgeEl);
+  }
+
+  function clearBoxes() {
+    while (stageBoxesGroup.children.length > 0) {
+      const child = stageBoxesGroup.children[0];
+      stageBoxesGroup.remove(child);
+      child.geometry?.dispose?.();
+      if (Array.isArray(child.material)) child.material.forEach((m) => m.dispose?.());
+      else child.material?.dispose?.();
+    }
+  }
+
+  const TIER_COLORS = {
+    XL: 0xFF3B30,
+    L: 0xFF9500,
+    M: 0x007AFF,
+    S: 0x34C759,
+  };
+
+  function computeTightWorldBox(rootObj) {
+    const out = new THREE.Box3();
+    rootObj.updateWorldMatrix(true, true);
+    const instMat = new THREE.Matrix4();
+    const corner = new THREE.Vector3();
+    const expandGeo = (geo, mat4) => {
+      if (!geo) return;
+      if (!geo.boundingBox) geo.computeBoundingBox();
+      const gb = geo.boundingBox;
+      if (!gb || gb.isEmpty()) return;
+      const xs = [gb.min.x, gb.max.x];
+      const ys = [gb.min.y, gb.max.y];
+      const zs = [gb.min.z, gb.max.z];
+      for (let ix = 0; ix < 2; ix++) {
+        for (let iy = 0; iy < 2; iy++) {
+          for (let iz = 0; iz < 2; iz++) {
+            corner.set(xs[ix], ys[iy], zs[iz]).applyMatrix4(mat4);
+            out.expandByPoint(corner);
+          }
+        }
+      }
+    };
+    rootObj.traverse((obj) => {
+      if (!obj.visible || (!obj.isMesh && !obj.isInstancedMesh)) return;
+      if (obj.userData?.isCrayonPad || obj.userData?.skipMeasure) return;
+      const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+      if (mat && mat.visible === false) return;
+      for (let p = obj.parent; p && p !== rootObj; p = p.parent) {
+        if (!p.visible) return;
+      }
+      if (obj.isInstancedMesh) {
+        const cnt = obj.count ?? 0;
+        for (let i = 0; i < cnt; i++) {
+          obj.getMatrixAt(i, instMat);
+          instMat.premultiply(obj.matrixWorld);
+          expandGeo(obj.geometry, instMat);
+        }
+      } else {
+        expandGeo(obj.geometry, obj.matrixWorld);
+      }
+    });
+    return out;
+  }
+
+  function rebuildBoxes() {
+    clearBoxes();
+    const entries = getStages?.() || [];
+    for (const entry of entries) {
+      const inst = entry?.inst;
+      const cfg = entry?.cfg;
+      if (cfg?.id === 'expedition' || cfg?.id === 'cup2034') continue;
+      const targetRoot = inst?.root || inst?.group;
+      if (!targetRoot) continue;
+      const box = computeTightWorldBox(targetRoot);
+      if (box.isEmpty()) continue;
+      const color = TIER_COLORS[cfg?.tier] || 0x00C2FF;
+      const helper = new THREE.Box3Helper(box, color);
+      helper.renderOrder = 999;
+      stageBoxesGroup.add(helper);
+
+      // 若 manifest 声明了 footprint，在地面同步绘制金色旋转 OBB 轮廓
+      if (cfg?.footprint?.w && cfg?.footprint?.d) {
+        const hw = cfg.footprint.w * 0.5;
+        const hd = cfg.footprint.d * 0.5;
+        const pts = [
+          new THREE.Vector3(-hw, 0.08, -hd),
+          new THREE.Vector3(hw, 0.08, -hd),
+          new THREE.Vector3(hw, 0.08, hd),
+          new THREE.Vector3(-hw, 0.08, hd),
+          new THREE.Vector3(-hw, 0.08, -hd),
+        ];
+        const lineGeo = new THREE.BufferGeometry().setFromPoints(pts);
+        const lineMat = new THREE.LineBasicMaterial({ color: 0xFFE600, toneMapped: false });
+        const obbLine = new THREE.Line(lineGeo, lineMat);
+        obbLine.position.set(cfg.x || 0, 0, cfg.z || 0);
+        obbLine.rotation.y = THREE.MathUtils.degToRad(-(cfg.rotDeg || 0));
+        obbLine.renderOrder = 1000;
+        stageBoxesGroup.add(obbLine);
+      }
+    }
+  }
+
+  function setEnabled(next) {
+    enabled = !!next;
+    debugGroup.visible = enabled;
+    ensureBadge();
+    if (badgeEl) badgeEl.style.display = enabled ? 'block' : 'none';
+    if (enabled) rebuildBoxes();
+    else clearBoxes();
+  }
+
+  function toggle() {
+    setEnabled(!enabled);
+    return enabled;
+  }
+
+  function update() {
+    if (!enabled) return;
+    const hero = getHero?.();
+    if (hero?.position) {
+      rulerGroup.position.set(hero.position.x + 0.85, 0, hero.position.z);
+    }
+  }
+
+  const onKeyDown = (e) => {
+    if (e.code === 'F3') {
+      e.preventDefault();
+      toggle();
+    }
+  };
+  if (typeof window !== 'undefined') {
+    window.addEventListener('keydown', onKeyDown);
+    window.__toggleF3Debug = (force) => (typeof force === 'boolean' ? (setEnabled(force), enabled) : toggle());
+  }
+
+  return {
+    toggle,
+    setEnabled,
+    rebuildBoxes,
+    update,
+    isEnabled: () => enabled,
+    dispose() {
+      clearBoxes();
+      scene.remove(debugGroup);
+      if (typeof window !== 'undefined') window.removeEventListener('keydown', onKeyDown);
+      badgeEl?.remove?.();
+    },
+  };
 }

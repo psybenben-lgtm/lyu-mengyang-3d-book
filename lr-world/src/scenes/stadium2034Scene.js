@@ -1,19 +1,24 @@
 // ============================================================================
-// 2034 杯 · 成长看台（stadium2034Scene.js）
-// 马蹄形朝东面向广场与更衣室，支持 2021→2026 六届生长动画与小熊豆观众浪
-// 内部结构完全独立封装，方便后续直接替换升级模型
+// 2034 杯 · 成长看台 + 东侧检票迎宾门庭（stadium2034Scene.js）
+// 设计原则：
+//   - 彻底清理内圈冗余（rIn = 5.45u，东开口 314°..46°），100% 留给 cup2034Scene 7届立体赛历
+//   - 外缘紧凑贴合 bookManifest.js footprint (16.5 × 16.5u)，零越界、零与抽卡广场穿模
+//   - 2021→2026 四阶彩色成长看台 + InstancedMesh 彩色观众真·墨西哥人浪 + 顶檐彩旗
+//   - 东侧 2034 杯检票拱门 + 三通道旋转闸机 + 历届冠军道旗 + 训练标志桶 + 助威大鼓/复古收音机
 // ============================================================================
 import * as THREE from 'three';
 import {
-  clayMat, roundedBoxGeo, makeSignTex, makeSignBoard,
-  makeCrayonPadSprite, makePortalArrow, makeMiniCritter, makeMiniTrophy,
-  makeFlagMesh, easeOutBack,
+  clayMat, roundedBoxGeo, makeSignTex, makePortalArrow,
 } from './clayHelpers.js';
+import {
+  STADIUM_PAL, buildTicketArchProp, buildThreeLaneTurnstilesProp,
+  buildCheerDrumAndRadioProp, buildChampionBannerProp,
+} from './stadium2034Props.js';
 import { sfx } from '../audio.js';
 import { getStoryDialogueUI } from '../ui/dialogueBox.js';
 
 export class Stadium2034Scene {
-  constructor(scene, world, cx = -30.5, cz = 4.5, { rotDeg = 0, scale = 1.24, buildSpeed = 1.0 } = {}) {
+  constructor(scene, world, cx = -19.2, cz = 3.6, { rotDeg = 0, scale = 1.0, buildSpeed = 1.0 } = {}) {
     this.scene = scene;
     this.world = world;
     this.cx = cx;
@@ -33,34 +38,45 @@ export class Stadium2034Scene {
     this.scene.add(this.root);
 
     this.yearParts = [];
-    this.fanPos = [];
+    this.fanSpecs = [];
     this.fanYears = [];
-    this.fansMesh = null;
+    this.fanBodyIM = null;
+    this.fanHeadIM = null;
+    this.rimPennants = [];
+    this.banners = [];
     this.medals = [];
     this.curYear = 2021;
-    this.yearPlay = null;
     this.clickables = [];
     this.portalArrow = null;
     this.portalHit = null;
-    this.waveTime = 0;
 
-    // 环状外圈碰撞体（留出正东开口供玩家步入球场，半径严格贴合放大后看台外缘！）
+    this.turnstiles = null;
+    this.cheerDrum = null;
+    this.gateAutoCd = 0;
+
+    // 观众墨西哥人浪状态
+    this.waveT = -1;
+    this.waveLaps = 0;
+    this.cheerBoost = 0;
+    this._dummy = new THREE.Object3D();
+
+    // 环状外圈碰撞体（留出正东开口供玩家自由穿闸机步入内场）
     this.colliders = [];
-    for (let a = 48; a <= 312; a += 44) {
+    for (let a = 54; a <= 306; a += 42) {
       const rad = THREE.MathUtils.degToRad(a);
-      const col = { x: cx, z: cz, r: 2.2, lx: Math.cos(rad) * 9.8, lz: -Math.sin(rad) * 9.8, enabled: false };
+      const col = { x: cx, z: cz, r: 1.55, lx: Math.cos(rad) * 7.2, lz: -Math.sin(rad) * 7.2, enabled: false };
       this.colliders.push(col);
       world?.circles?.push(col);
     }
   }
 
   get standSpot() {
-    const local = new THREE.Vector3(8.2, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.rotY);
+    const local = new THREE.Vector3(9.0, 0, -0.4).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.rotY);
     return new THREE.Vector3(this.cx + local.x, 0, this.cz + local.z);
   }
 
   get focusTarget() {
-    return new THREE.Vector3(this.cx + 1.2, 2.2 * this.scale, this.cz + 0.5);
+    return new THREE.Vector3(this.cx + 0.8, 1.9 * this.scale, this.cz + 0.2);
   }
 
   syncColliders(enabled) {
@@ -69,12 +85,12 @@ export class Stadium2034Scene {
         .applyAxisAngle(new THREE.Vector3(0, 1, 0), this.rotY);
       c.x = this.cx + wp.x;
       c.z = this.cz + wp.z;
-      c.r = 2.0 * this.scale;
+      c.r = 1.55 * this.scale;
       c.enabled = enabled;
     });
   }
 
-  makeArcGeo(rIn, rOut, h, a0Deg, a1Deg) {
+  makeArcGeo(rIn, rOut, h, a0Deg, a1Deg, yOffset = 0) {
     const a0 = THREE.MathUtils.degToRad(a0Deg);
     const a1 = THREE.MathUtils.degToRad(a1Deg);
     const s = new THREE.Shape();
@@ -83,14 +99,26 @@ export class Stadium2034Scene {
     const g = new THREE.ExtrudeGeometry(s, {
       depth: h,
       bevelEnabled: true,
-      bevelSize: 0.06,
-      bevelThickness: 0.06,
+      bevelSize: 0.04,
+      bevelThickness: 0.04,
       bevelSegments: 2,
-      curveSegments: 32,
+      curveSegments: 36,
     });
     g.rotateX(-Math.PI / 2);
-    g.translate(0, 0.06, 0);
+    g.translate(0, 0.04 + yOffset, 0);
     return g;
+  }
+
+  triggerStadiumWave() {
+    this.cheerBoost = 1.8;
+    if (this.waveT < 0) {
+      this.waveT = 0;
+      this.waveLaps = 2;
+    } else {
+      this.waveLaps = Math.min(this.waveLaps + 1, 4);
+    }
+    this.cheerDrum?.userData?.beat?.();
+    sfx.cheer?.();
   }
 
   async init() {
@@ -99,7 +127,7 @@ export class Stadium2034Scene {
     this.root.add(this.portalArrow);
 
     this.portalHit = new THREE.Mesh(
-      new THREE.CylinderGeometry(3.2, 3.2, 2.4, 16),
+      new THREE.CylinderGeometry(3.0, 3.0, 2.2, 16),
       new THREE.MeshBasicMaterial({ visible: false })
     );
     this.portalHit.position.y = 1.1;
@@ -113,185 +141,206 @@ export class Stadium2034Scene {
       return obj;
     };
 
-    // 2021 基础首层矮看台环场底座（确保即使停在 2021 年也始终可见宏伟看台轮廓，不再一片空地）
-    const baseTerrace = new THREE.Mesh(this.makeArcGeo(5.75, 6.90, 0.44, 42, 318), clayMat(0xEFE3CE, 0.88));
+    const A0 = 46;
+    const A1 = 314;
+
+    // 2021：基础首层矮看台环场底座（rIn = 5.45u，完全留空给内场 cup2034Scene）
+    const baseTerrace = new THREE.Mesh(this.makeArcGeo(5.45, 6.12, 0.34, A0, A1), clayMat(0xEFE3CE, 0.88));
     reg(baseTerrace, 2021, 0);
 
-    // 2022：抖音竖屏大屏 87,891（安放于东北翼外沿，绝不重叠内部球场）
-    const ph22 = reg(new THREE.Group(), 2022, 1);
-    ph22.position.set(6.8, 0, -4.8);
-    ph22.rotation.y = -0.52;
-    const phoneBody = new THREE.Mesh(roundedBoxGeo(1.5, 2.7, 0.24, 0.14), clayMat(0x2F3446, 0.82));
-    phoneBody.position.y = 1.35;
-    const phTex = makeSignTex(['87,891', '决赛峰值在线 ♥'], {
-      w: 256, h: 400, bg: '#FFF1F0', fg: '#E0675A', border: '#E0675A', fs: 56, fs2: 24, radius: 18,
-    });
-    const phFace = new THREE.Mesh(new THREE.PlaneGeometry(1.26, 2.24), new THREE.MeshBasicMaterial({ map: phTex, toneMapped: false }));
-    phFace.position.set(0, 1.35, 0.13);
-    ph22.add(phoneBody, phFace);
+    // 2022：东北角训练标志桶 + 助威大鼓与复古收音机（避开东侧赛历书）
+    const props22 = reg(new THREE.Group(), 2022, 1);
+    this.cheerDrum = buildCheerDrumAndRadioProp();
+    this.cheerDrum.position.set(6.45, 0, -3.75);
+    this.cheerDrum.rotation.y = -0.58;
+    props22.add(this.cheerDrum);
+    this.clickables.push(this.cheerDrum.userData.hitMesh);
 
-    // 2023–2026 演唱会级宏观马蹄形叠层大看台（rIn = 5.8..10.4，与西侧铁轨保持充裕间距，完全环抱内场）
+    // 软胶足球训练标志桶（4 个）
+    [[5.55, -2.55, 0xDC6B56], [5.85, -2.15, 0xF2C866], [5.55, -1.75, 0xDC6B56], [5.95, -2.85, 0x5A73A2]].forEach(([cx, cz, col]) => {
+      const cg = new THREE.Group();
+      cg.position.set(cx, 0, cz);
+      const cb = new THREE.Mesh(roundedBoxGeo(0.28, 0.06, 0.28, 0.02), clayMat(col, 0.84));
+      cb.position.y = 0.03;
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.34, 12), clayMat(col, 0.84));
+      cone.position.y = 0.22;
+      cg.add(cb, cone);
+      props22.add(cg);
+    });
+
+    // 2023–2026：四阶色彩鲜明的马蹄形大看台（rOut 最大 8.05u，外墙 8.20u → 直径 16.40u，精准匹配 16.5u footprint）
     const tierDef = [
-      [5.8,  6.85, 0.88],
-      [6.85, 7.95, 1.78],
-      [7.95, 9.15, 2.74],
-      [9.15, 10.45, 3.76],
+      [5.45, 6.10, 0.66],
+      [6.10, 6.75, 1.30],
+      [6.75, 7.40, 1.94],
+      [7.40, 8.05, 2.58],
     ];
     const segs = [
       [0, 140, 220, 2023],
-      [0, 42,  140, 2024],
-      [0, 220, 318, 2024],
+      [0, A0,  140, 2024],
+      [0, 220, A1,  2024],
       [1, 140, 220, 2024],
-      [1, 42,  140, 2025],
-      [1, 220, 318, 2025],
-      [2, 42,  318, 2025],
-      [3, 42,  318, 2026],
+      [1, A0,  140, 2025],
+      [1, 220, A1,  2025],
+      [2, A0,  A1,  2025],
+      [3, A0,  A1,  2026],
     ];
     segs.forEach(([ti, a0, a1, yr], k) => {
       const [ri, ro, h] = tierDef[ti];
-      const mat = clayMat(ti % 2 ? 0xFAF3E6 : 0xD98B6A, 0.86);
-      const m = new THREE.Mesh(this.makeArcGeo(ri, ro, h, a0, a1), mat);
-      reg(m, yr, k + 2);
-      [0.32, 0.70].forEach((f) => {
-        const r = ri + (ro - ri) * f;
-        const step = 0.72 / r;
-        for (let a = THREE.MathUtils.degToRad(a0) + step / 2; a < THREE.MathUtils.degToRad(a1); a += step) {
-          this.fanPos.push({ x: Math.cos(a) * r, z: -Math.sin(a) * r, y: h + 0.28, yr });
-        }
-      });
-    });
-    this.fanPos.sort((a, b) => a.yr - b.yr);
+      const grp = new THREE.Group();
+      const body = new THREE.Mesh(this.makeArcGeo(ri, ro, h, a0, a1), clayMat(ti % 2 ? 0xFAF3E6 : 0xEFE4CC, 0.88));
+      const strip = new THREE.Mesh(
+        this.makeArcGeo(ri + 0.08, ri + 0.28, 0.06, a0 + 0.5, a1 - 0.5, h),
+        clayMat(ti % 2 ? STADIUM_PAL.navySoft : STADIUM_PAL.redSoft, 0.84)
+      );
+      grp.add(body, strip);
+      reg(grp, yr, k + 2);
 
-    const fanGeo = new THREE.CapsuleGeometry(0.14, 0.14, 4, 8);
-    this.fansMesh = new THREE.InstancedMesh(fanGeo, clayMat(0xffffff, 0.85), this.fanPos.length);
-    const fanCols = [0xE0675A, 0x3554A8, 0xF2C866, 0xFAF3E6, 0x7FB7A8, 0xC9925E];
-    const col = new THREE.Color();
-    this.fanPos.forEach((f, i) => {
-      this.fansMesh.setColorAt(i, col.setHex(fanCols[i % fanCols.length]));
+      // 观众席点位（留出间距，保证视觉灵动丰满）
+      const rMid = ri + (ro - ri) * 0.56;
+      const stepRad = 0.62 / rMid;
+      for (let rad = THREE.MathUtils.degToRad(a0 + 2); rad < THREE.MathUtils.degToRad(a1 - 2); rad += stepRad) {
+        const deg = THREE.MathUtils.radToDeg(rad);
+        this.fanSpecs.push({
+          x: Math.cos(rad) * rMid,
+          z: -Math.sin(rad) * rMid,
+          y: h + 0.08,
+          ry: rad + Math.PI / 2,
+          u: (deg - A0) / (A1 - A0),
+          ph: (this.fanSpecs.length * 1.37) % (Math.PI * 2),
+          yr,
+        });
+      }
+    });
+    this.fanSpecs.sort((a, b) => a.yr - b.yr);
+
+    // InstancedMesh 彩色观众（圆润身躯 + 暖色小头，支持墨西哥人浪！）
+    const N = this.fanSpecs.length;
+    const bodyGeo = new THREE.CapsuleGeometry(0.115, 0.12, 4, 8);
+    const headGeo = new THREE.SphereGeometry(0.115, 10, 8);
+    this.fanBodyIM = new THREE.InstancedMesh(bodyGeo, clayMat(0xffffff, 0.85), N);
+    this.fanHeadIM = new THREE.InstancedMesh(headGeo, clayMat(0xF6D9BA, 0.86), N);
+    const fanCols = [0xDC6B56, 0x5A73A2, 0xF2C866, 0xFAF3E6, 0x7FB7A8, 0xE9907C, 0x9DC3E0];
+    const tmpCol = new THREE.Color();
+    this.fanSpecs.forEach((f, i) => {
+      this.fanBodyIM.setColorAt(i, tmpCol.setHex(fanCols[i % fanCols.length]));
       this.fanYears.push(f.yr);
     });
-    if (this.fansMesh.instanceColor) this.fansMesh.instanceColor.needsUpdate = true;
-    this.fansMesh.frustumCulled = false;
-    this.fansMesh.visible = false;
-    this.house.add(this.fansMesh);
+    if (this.fanBodyIM.instanceColor) this.fanBodyIM.instanceColor.needsUpdate = true;
+    this.fanBodyIM.frustumCulled = false;
+    this.fanHeadIM.frustumCulled = false;
+    this.fanBodyIM.visible = false;
+    this.fanHeadIM.visible = false;
+    this.house.add(this.fanBodyIM, this.fanHeadIM);
 
-    // 2024：苏州门楼与新建元冠名牌（立于东侧迎宾正门）
-    const gate24 = reg(new THREE.Group(), 2024, 6);
-    gate24.position.set(7.4, 0, 0);
-    gate24.rotation.y = Math.PI / 2;
-    const pillarL = new THREE.Mesh(roundedBoxGeo(0.7, 2.4, 0.38, 0.06), clayMat(0xF7F3EA, 0.86));
-    pillarL.position.set(-1.55, 1.2, 0);
-    const pillarR = pillarL.clone();
-    pillarR.position.x = 1.55;
-    const topBar = new THREE.Mesh(roundedBoxGeo(4.0, 0.68, 0.44, 0.06), clayMat(0xF7F3EA, 0.86));
-    topBar.position.set(0, 2.55, 0);
-    const roofTile = new THREE.Mesh(roundedBoxGeo(4.3, 0.36, 0.72, 0.08), clayMat(0x5E6670, 0.88));
-    roofTile.position.set(0, 2.96, 0);
-    const gTex = makeSignTex(['2034 杯 · 永久落户苏州', '新建元冠名 · 决赛 3 万人+'], {
-      w: 512, h: 150, bg: '#2C3E70', fg: '#FFFFFF', fg2: '#F2C866', border: '#F2C866', fs: 40, fs2: 26, radius: 14,
-    });
-    const gFace = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 0.82), new THREE.MeshBasicMaterial({ map: gTex, toneMapped: false }));
-    gFace.position.set(0, 2.60, 0.25);
-    gate24.add(pillarL, pillarR, topBar, roofTile, gFace);
+    // 2024：东侧 2034杯检票拱门 + 三通道旋转闸机（位于 x=7.45, z=-0.72，与赛历书留足清爽间距！）
+    const gateGrp = reg(new THREE.Group(), 2024, 6);
+    gateGrp.position.set(7.45, 0, -0.72);
+    const archProp = buildTicketArchProp();
+    this.turnstiles = buildThreeLaneTurnstilesProp();
+    gateGrp.add(archProp, this.turnstiles);
+    this.clickables.push(archProp.userData.hitMesh);
 
-    // 2025：13,402 球衣纪念墙 + 四座球场大型照明灯塔（支撑体育场宏大舞台感！）
-    const wall25 = reg(new THREE.Group(), 2025, 8);
-    const wa = THREE.MathUtils.degToRad(235);
-    wall25.position.set(Math.cos(wa) * 10.7, 0, -Math.sin(wa) * 10.7);
-    wall25.rotation.y = Math.atan2(Math.cos(wa), -Math.sin(wa));
-    const wallBase = new THREE.Mesh(roundedBoxGeo(3.8, 2.1, 0.28, 0.06), clayMat(0xFAF3E6, 0.86));
-    wallBase.position.y = 1.05;
-    wall25.add(wallBase);
-    const jCols = [0xE0675A, 0x3554A8, 0xF2C866, 0x7FB7A8, 0xFFFFFF];
-    for (let r = 0; r < 3; r++) {
-      for (let c = 0; c < 8; c++) {
-        const j = new THREE.Mesh(roundedBoxGeo(0.30, 0.32, 0.06, 0.03), clayMat(jCols[(r + c) % jCols.length], 0.82));
-        j.position.set(-1.4 + c * 0.40, 0.50 + r * 0.44, 0.16);
-        wall25.add(j);
-      }
-    }
+    // 2025：外围顶墙 + 海军蓝压顶 + 双侧球场高杆照明灯塔
+    const rimWallGrp = reg(new THREE.Group(), 2025, 8);
+    const backWall = new THREE.Mesh(this.makeArcGeo(7.96, 8.20, 2.86, A0, A1), clayMat(STADIUM_PAL.cream, 0.86));
+    const rimCap = new THREE.Mesh(this.makeArcGeo(7.90, 8.24, 0.14, A0, A1, 2.86), clayMat(STADIUM_PAL.navySoft, 0.84));
+    rimWallGrp.add(backWall, rimCap);
 
-    // 4座球场高杆灯塔（2025–2026 大型体育场轮廓）
-    const towerGrp = reg(new THREE.Group(), 2025, 9);
-    [72, 144, 216, 288].forEach((deg) => {
+    // 开口两侧双灯塔（高度 4.5u，紧凑落在 r = 8.05u 上）
+    [52, 308].forEach((deg) => {
       const rad = THREE.MathUtils.degToRad(deg);
-      const tx = Math.cos(rad) * 9.9;
-      const tz = -Math.sin(rad) * 9.9;
-      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 6.2, 10), clayMat(0x525866, 0.82));
-      mast.position.set(tx, 3.1, tz);
-      const head = new THREE.Mesh(roundedBoxGeo(1.45, 0.56, 0.28, 0.06), clayMat(0x2F3446, 0.8));
-      head.position.set(tx, 6.2, tz);
-      head.rotation.y = rad + Math.PI / 2;
+      const ft = new THREE.Group();
+      ft.position.set(Math.cos(rad) * 8.02, 0, -Math.sin(rad) * 8.02);
+      ft.rotation.y = rad + Math.PI / 2;
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.14, 16), clayMat(STADIUM_PAL.navySoft, 0.86));
+      base.position.y = 0.07;
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 4.1, 10), clayMat(STADIUM_PAL.cream, 0.84));
+      mast.position.y = 2.12;
+      const head = new THREE.Mesh(roundedBoxGeo(1.05, 0.50, 0.22, 0.06), clayMat(STADIUM_PAL.navyDeep, 0.82));
+      head.position.set(0, 4.28, 0);
+      head.rotation.x = 0.30;
       const glow = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.28, 0.42),
+        new THREE.PlaneGeometry(0.88, 0.36),
         new THREE.MeshBasicMaterial({ color: 0xFFF4CE, side: THREE.DoubleSide, toneMapped: false })
       );
-      glow.position.set(tx - Math.cos(rad) * 0.16, 6.2, tz + Math.sin(rad) * 0.16);
-      glow.rotation.y = rad + Math.PI / 2;
-      towerGrp.add(mast, head, glow);
+      glow.position.set(0, 4.24, 0.12);
+      glow.rotation.x = 0.30;
+      ft.add(base, mast, head, glow);
+      rimWallGrp.add(ft);
     });
 
-    // 2026：海外三国旗 + 7.25 开幕托杯台 + 计分牌
+    // 2026：顶檐迎风小三角旗 + 历届冠军迎风道旗 + 北侧 2034 苏州主场记分牌
     const f26 = reg(new THREE.Group(), 2026, 10);
-    [
-      [148, 'la'], [182, 'th'], [216, 'uz'], [114, 'cn'], [250, 'cn'],
-    ].forEach(([angDeg, fType]) => {
-      const rad = THREE.MathUtils.degToRad(angDeg);
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 5.2, 8), clayMat(0x8A7E72, 0.82));
-      pole.position.set(Math.cos(rad) * 11.5, 2.6, -Math.sin(rad) * 11.5);
-      const fl = makeFlagMesh(fType, 0.78, 0.48);
-      fl.position.set(Math.cos(rad) * 11.5 + 0.38, 4.9, -Math.sin(rad) * 11.5);
-      f26.add(pole, fl);
+
+    const penShape = new THREE.Shape();
+    penShape.moveTo(0, 0); penShape.lineTo(0.28, -0.09); penShape.lineTo(0, -0.18); penShape.closePath();
+    const penGeo = new THREE.ExtrudeGeometry(penShape, { depth: 0.015, bevelEnabled: false });
+    const penCols = [STADIUM_PAL.red, STADIUM_PAL.gold, STADIUM_PAL.sky, STADIUM_PAL.navySoft];
+    let pIdx = 0;
+    for (let deg = A0 + 8; deg < A1 - 6; deg += 14) {
+      const rad = THREE.MathUtils.degToRad(deg);
+      const px = Math.cos(rad) * 8.08;
+      const pz = -Math.sin(rad) * 8.08;
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.52, 6), clayMat(STADIUM_PAL.cream, 0.84));
+      pole.position.set(px, 3.26, pz);
+      const fg = new THREE.Group();
+      fg.position.set(px, 3.50, pz);
+      fg.rotation.y = rad + Math.PI / 2;
+      fg.add(new THREE.Mesh(penGeo, clayMat(penCols[pIdx % penCols.length], 0.82)));
+      f26.add(pole, fg);
+      this.rimPennants.push(fg);
+      pIdx++;
+    }
+
+    // 4 面历届冠军迎风道旗（立于东北/东南入口两翼外沿，严格 ≤ 8.2u 半径且避开赛历书）
+    const bannerSpecs = [
+      { x: 6.25, z: -5.10, yr: '2021', bg: '#DC6B56', ac: '#F7DD93' },
+      { x: 7.45, z: -4.25, yr: '2023', bg: '#5A73A2', ac: '#F7DD93' },
+      { x: 7.65, z: 2.35,  yr: '2024', bg: '#638F5A', ac: '#F7DD93' },
+      { x: 6.55, z: 4.85,  yr: '2026', bg: '#D29C3E', ac: '#FFFDF7' },
+    ];
+    bannerSpecs.forEach((bs, i) => {
+      const b = buildChampionBannerProp(bs.yr, bs.bg, bs.ac, i);
+      b.position.set(bs.x, 0, bs.z);
+      b.rotation.y = -0.5;
+      f26.add(b);
+      this.banners.push(b);
     });
 
-    const cupPed = new THREE.Group();
-    cupPed.position.set(6.8, 0, -1.8);
-    const pedBase = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.74, 0.78, 18), clayMat(0xE0675A, 0.85));
-    pedBase.position.y = 0.39;
-    const pedTop = new THREE.Mesh(new THREE.CylinderGeometry(0.50, 0.56, 0.10, 18), clayMat(0xF2C85B, 0.75));
-    pedTop.position.y = 0.82;
-    const cup = makeMiniTrophy(1.25);
-    cup.position.y = 0.88;
-    const zx = makeMiniCritter('bear', 0x9B3B3B, 0.68);
-    zx.position.set(-0.82, 0, 0.35);
-    zx.rotation.y = 0.75;
-    cupPed.add(pedBase, pedTop, cup, zx);
-    f26.add(cupPed);
-
-    // 计分牌（3冠1亚2季，置于正北看台后上方）
+    // 北侧记分牌（紧贴北墙外沿 z = -8.05，含 6 颗冠军奖牌灯珠）
     const sb = new THREE.Group();
-    sb.position.set(-0.8, 0, -12.4);
-    sb.rotation.y = -0.22;
-    [-1.6, 1.6].forEach((lx) => {
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.12, 4.4, 10), clayMat(0x3D3630, 0.85));
-      leg.position.set(lx, 2.2, 0);
+    sb.position.set(0, 0, -8.05);
+    [-1.45, 1.45].forEach((lx) => {
+      const leg = new THREE.Mesh(roundedBoxGeo(0.20, 3.85, 0.20, 0.05), clayMat(STADIUM_PAL.navySoft, 0.84));
+      leg.position.set(lx, 1.92, 0);
       sb.add(leg);
     });
-    const sbPanel = new THREE.Mesh(roundedBoxGeo(4.2, 1.65, 0.28, 0.10), clayMat(0x2F3446, 0.82));
-    sbPanel.position.y = 4.3;
-    const sbTex = makeSignTex(['2034 杯 · 小将 3冠 1亚 2季', '翻阅赛历书，见证看台随届生长'], {
-      w: 512, h: 160, bg: '#2F3446', fg: '#FFFFFF', fg2: '#F2C866', border: '#F2C866', fs: 34, fs2: 22, radius: 14,
+    const sbPanel = new THREE.Mesh(roundedBoxGeo(3.95, 1.46, 0.24, 0.10), clayMat(STADIUM_PAL.navyDeep, 0.82));
+    sbPanel.position.y = 4.08;
+    const sbTex = makeSignTex(['2034 杯 · 苏州主场', 'SINCE 2024 · 小将 3冠 1亚 2季'], {
+      w: 560, h: 170, bg: '#FFFBF2', fg: '#5470A8', fg2: '#DC6B56', border: '#F2C866', fs: 42, fs2: 24, radius: 18,
     });
-    const sbFace = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 1.15), new THREE.MeshBasicMaterial({ map: sbTex, toneMapped: false }));
-    sbFace.position.set(0, 4.38, 0.16);
+    const sbFace = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.62, 1.06),
+      new THREE.MeshBasicMaterial({ map: sbTex, toneMapped: false })
+    );
+    sbFace.position.set(0, 4.16, 0.135);
     sb.add(sbPanel, sbFace);
 
     const medalCols = [0xE8C25A, 0xC9CCD2, 0xE8C25A, 0xC98A5A, 0xE8C25A, 0xC98A5A];
     for (let k = 0; k < 6; k++) {
       const mMat = new THREE.MeshStandardMaterial({ color: 0x555B6E, emissive: 0x000000, roughness: 0.55 });
-      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), mMat);
-      orb.position.set(-1.35 + k * 0.54, 3.62, 0.18);
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), mMat);
+      orb.position.set(-1.15 + k * 0.46, 3.52, 0.14);
       sb.add(orb);
       this.medals.push({ mat: mMat, col: medalCols[k] });
     }
     f26.add(sb);
 
-    // 仅计分牌可点击弹出说明文字（不再覆盖整个球场，也不再在点击时从头重播跳脱动画！）
-    const sbHit = new THREE.Mesh(
-      new THREE.BoxGeometry(4.4, 2.2, 1.0),
-      new THREE.MeshBasicMaterial({ visible: false })
-    );
-    sbHit.position.set(-0.8, 4.2, -12.4);
+    const sbHit = new THREE.Mesh(new THREE.BoxGeometry(4.1, 2.0, 1.0), new THREE.MeshBasicMaterial({ visible: false }));
+    sbHit.position.set(0, 4.0, -8.05);
+    sbHit.userData.stadiumAction = 'scoreboard';
     this.house.add(sbHit);
     this.clickables.push(sbHit);
   }
@@ -316,41 +365,77 @@ export class Stadium2034Scene {
           p.animP = 1;
           p.obj.scale.copy(p.obj.userData.s0);
         }
-        // 已展示的老届看台层保持 animP=1，绝不再复位跳闪！
-      } else {
-        if (!animate) {
-          p.animP = 0;
-          p.obj.visible = false;
-        }
-        // animate=true 时在 update() 里平稳收缩后隐藏
+      } else if (!animate) {
+        p.animP = 0;
+        p.obj.visible = false;
       }
     });
 
-    if (this.fansMesh) {
-      this.fansMesh.visible = true;
-      this.fansMesh.count = this.fanYears.filter((y) => y <= Y).length;
+    if (this.fanBodyIM && this.fanHeadIM) {
+      const cnt = this.fanYears.filter((y) => y <= Y).length;
+      this.fanBodyIM.visible = cnt > 0;
+      this.fanHeadIM.visible = cnt > 0;
+      this.fanBodyIM.count = cnt;
+      this.fanHeadIM.count = cnt;
+      if (cnt > 0) this.syncFanInstances(0);
     }
 
     this.medals.forEach((md, k) => {
       const on = 2021 + k <= Y;
       md.mat.color.setHex(on ? md.col : 0x555B6E);
       md.mat.emissive.setHex(on ? md.col : 0x000000);
-      md.mat.emissiveIntensity = on ? 0.32 : 0;
+      md.mat.emissiveIntensity = on ? 0.34 : 0;
     });
 
     if (animate && prevY !== Y) sfx.pop?.(Y - 2021);
   }
 
+  syncFanInstances(dt = 0) {
+    if (!this.fanBodyIM || !this.fanHeadIM || !this.fanBodyIM.visible) return;
+    this.cheerBoost = Math.max(0, this.cheerBoost - dt);
+    let front = -9;
+    if (this.waveT >= 0) {
+      this.waveT += dt;
+      const dur = 2.4;
+      const prog = this.waveT / dur;
+      const lap = Math.floor(prog);
+      const p = prog - lap;
+      front = -0.15 + p * 1.3;
+      if (lap % 2 === 1) front = 1 - front;
+      if (prog >= this.waveLaps) this.waveT = -1;
+    }
+    const dummy = this._dummy;
+    const cnt = this.fanBodyIM.count;
+    for (let i = 0; i < cnt; i++) {
+      const f = this.fanSpecs[i];
+      const dist = (f.u - front) / 0.07;
+      let jump = this.waveT >= 0 ? 0.36 * Math.exp(-dist * dist) : 0;
+      jump += this.cheerBoost > 0
+        ? Math.max(0, Math.sin(this.time * 8.5 + f.ph)) * 0.08 * Math.min(1, this.cheerBoost)
+        : Math.max(0, Math.sin(this.time * 1.8 + f.ph)) * 0.025;
+      dummy.position.set(f.x, f.y + 0.17 + jump, f.z);
+      dummy.rotation.set(0, f.ry, 0);
+      dummy.scale.set(1, 1 + jump * 0.3, 1);
+      dummy.updateMatrix();
+      this.fanBodyIM.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(f.x, f.y + 0.44 + jump * 1.12, f.z);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      this.fanHeadIM.setMatrixAt(i, dummy.matrix);
+    }
+    this.fanBodyIM.instanceMatrix.needsUpdate = true;
+    this.fanHeadIM.instanceMatrix.needsUpdate = true;
+  }
+
   playYears() {
     this.state = 'ready';
-    this.yearPlay = null;
     this.setYear(this.curYear || 2021, true);
   }
 
   triggerBuild() {
     if (this.state === 'ready') return;
     this.state = 'ready';
-    this.yearPlay = null;
     if (this.portalArrow) this.portalArrow.visible = false;
     this.setYear(this.curYear || 2026, true);
     sfx.rise?.();
@@ -366,26 +451,48 @@ export class Stadium2034Scene {
 
   forceBuilt(targetYear = null) {
     this.state = 'ready';
-    this.yearPlay = null;
     if (this.portalArrow) this.portalArrow.visible = false;
     this.setYear(targetYear ?? this.curYear ?? 2026, false);
   }
 
-  handleClick() {
+  handleClick(hitObj) {
     if (this.state === 'dormant') {
       this.triggerBuild();
       return true;
     }
+    const act = hitObj?.userData?.stadiumAction;
+    if (act === 'cheer_drum') {
+      this.triggerStadiumWave();
+      getStoryDialogueUI().showDialogue({
+        speaker: '2034 杯 · 助威大鼓与复古收音机',
+        speakerColor: '#DC6B56',
+        html: '咚咚咚！敲响助威大鼓、打开复古收音机——全看台观众瞬间掀起 <b>2034 杯墨西哥人浪</b> 为中国足球小将加油！',
+        hint: '点击继续漫步 ▼',
+      });
+      return true;
+    }
+    if (act === 'turnstiles') {
+      this.turnstiles?.userData?.spinAll?.();
+      sfx.pop?.(2);
+      getStoryDialogueUI().showDialogue({
+        speaker: '2034 杯 · 东侧三通道检票口',
+        speakerColor: '#5470A8',
+        html: '嘀——检票通过！欢迎步入 <b>2034 杯苏州主场</b>，走近场内翻动《2034杯赛历书》，见证七届荣耀与会长大的马蹄形看台！',
+        hint: '点击继续漫步 ▼',
+      });
+      return true;
+    }
+    this.triggerStadiumWave();
     getStoryDialogueUI().showDialogue({
-      speaker: '2034 杯 · 会长大的球场',
+      speaker: '2034 杯 · 会长大的苏州主场',
       speakerColor: '#C9704C',
-      html: '翻动前方<b>《2034杯赛历书》</b>即可按年份见证看台平稳成长：<b>2021–2022</b> 年为室外草坪起步期，<b>2023→2026</b> 年看台逐层拔地而起，长成 <b>3 万人+</b> 苏州奥体主场！',
-      hint: '点击任意空白处关闭 ▼',
+      html: '翻动内场<b>《2034杯赛历书》</b>即可按年份见证看台平稳成长：<b>2021–2022</b> 年起步，<b>2023→2026</b> 年四阶马蹄形大看台拔地而起，长成 <b>3 万人+</b> 苏州奥体主场！',
+      hint: '点击继续漫步 ▼',
     });
     return true;
   }
 
-  update(dt) {
+  update(dt, activeChar) {
     this.time += dt;
     this.root.position.set(this.cx, 0, this.cz);
     this.root.rotation.y = this.rotY;
@@ -416,18 +523,25 @@ export class Stadium2034Scene {
       }
     });
 
-    if (this.fansMesh && this.fansMesh.visible) {
-      const dummy = new THREE.Object3D();
-      const cnt = this.fansMesh.count;
-      for (let i = 0; i < cnt; i++) {
-        const f = this.fanPos[i];
-        const wave = Math.max(0, Math.sin(this.time * 2.8 - Math.atan2(f.z, f.x) * 2)) * 0.10;
-        dummy.position.set(f.x, f.y + wave, f.z);
-        dummy.updateMatrix();
-        this.fansMesh.setMatrixAt(i, dummy.matrix);
+    // 玩家穿过东侧闸机自动旋转放行
+    if (this.gateAutoCd > 0) this.gateAutoCd = Math.max(0, this.gateAutoCd - dt);
+    if (activeChar && this.state === 'ready' && this.gateAutoCd <= 0) {
+      const lp = this.root.worldToLocal(activeChar.position.clone());
+      if (Math.hypot(lp.x - 7.45, lp.z + 0.45) < 2.2) {
+        this.turnstiles?.userData?.spinAll?.();
+        this.gateAutoCd = 2.6;
       }
-      this.fansMesh.instanceMatrix.needsUpdate = true;
     }
+
+    this.turnstiles?.userData?.update?.(dt);
+    this.cheerDrum?.userData?.update?.(dt, this.time);
+    this.banners.forEach((b) => b.userData?.update?.(this.time));
+    this.rimPennants.forEach((p, i) => {
+      p.rotation.z = Math.sin(this.time * 2.6 + i) * 0.14;
+    });
+
+    // 观众席自然呼吸 + 助威人浪
+    this.syncFanInstances(dt);
 
     return null;
   }

@@ -4,25 +4,11 @@ import { createPaperGround, setGroundTurfBlend } from './paper.js';
 import { Lyu, SkinnedMascotCharacter } from './character.js';
 import { World } from './world.js';
 import { Cover } from './cover.js';
-import { PitchScene } from './pitchScene.js';
-import { LockerScene } from './lockerScene.js';
-import { ItalyFlipScene, ITALY_REWARDS } from './scenes/italyFlipScene.js';
-import { GachaScene } from './gachaScene.js';
+import { ITALY_REWARDS } from './scenes/italyFlipScene.js';
+import { createStageSuite } from './scenes/stageRegistry.js';
+import { mountScaleDebugOverlay } from './scenes/clayHelpers.js';
 import { buildDistrictGrounds } from './scenes/districtGrounds.js';
 import { buildParkScenery } from './scenes/parkScenery.js';
-import { ExpeditionRailway } from './scenes/expeditionRailway.js';
-import { EntranceScene } from './scenes/entranceScene.js';
-import { Stadium2034Scene } from './scenes/stadium2034Scene.js';
-import { BrandPlazaScene } from './scenes/brandPlazaScene.js';
-import { DreamSpaceScene } from './scenes/dreamSpaceScene.js';
-import { TsinghuaScene } from './scenes/tsinghuaSignScene.js';
-import { StarMovementScene } from './scenes/starMovementScene.js';
-import { RecruitScene } from './scenes/recruitScene.js';
-import { HangzhouTryout } from './scenes/hangzhouTryout.js';
-import { PortaFestaScene } from './scenes/portaFestaScene.js';
-import { Cup2034Scene } from './scenes/cup2034Scene.js';
-import { AnniversaryStage } from './scenes/anniversaryScenes.js';
-import { OutfitShow } from './scenes/outfitShow.js';
 import { createPortalBootIntro } from './ui/portalBootIntro.js';
 import { DribbleSystem } from './dribbleSystem.js';
 import { createGroundPressInput } from './groundPressInput.js';
@@ -39,6 +25,7 @@ import { createMiniMapUI } from './ui/miniMap.js';
 import { createWorldLabelsUI } from './ui/worldLabels.js';
 import { getStoryDialogueUI } from './ui/dialogueBox.js';
 import { createTopToolsAndLightingUI } from './ui/lightingControl.js';
+import { createStarterPicker } from './ui/starterPicker.js';
 
 // 绘制首次引导蒙层的蜡笔小雪豹 + 点触小手（饱满柔和，边缘带 SVG 蜡笔毛边滤镜，无脏麻点）
 function paintTutorialIllo() {
@@ -265,7 +252,7 @@ async function boot() {
   const redPlayer = new SkinnedMascotCharacter(scene, { id: 'player_v2', name: '红衣小将', height: 1.24, footprintKind: 'shoe' });
   const playableRoster = [lyu, lionChar, rabbitChar, mouseChar, redPlayer];
 
-  const glyphSample = '中国足球小将九周年线上展馆大事记游园绿茵启航初露锋芒远征巴士星夜坚守首夺金杯留洋远航主场山呼荣耀战旗球星抽卡孵化台叫醒足球小将出发20172026Click?？·！，';
+  const glyphSample = '中国足球小将十周年线上展馆大事记游园绿茵启航初露锋芒远征巴士星夜坚守首夺金杯留洋远航主场山呼荣耀战旗球星抽卡孵化台叫醒足球小将出发搭档选择就决定是你了20172026Click?？·！，';
   const fontTask = Promise.race([
     Promise.all([
       document.fonts.load('400 94px "ZCOOL KuaiLe"', glyphSample),
@@ -335,8 +322,11 @@ async function boot() {
     });
   });
 
-  let activeChar = lyu;
-  let companionChar = lionChar;
+  const savedStarterId = playerStore.getStarterCharacter?.();
+  const initialActive = playableRoster.find((c) => c.id === savedStarterId) || lyu;
+  let activeChar = initialActive;
+  let companionChar = playableRoster[(playableRoster.indexOf(activeChar) + 1) % playableRoster.length];
+  playableRoster.forEach((ch) => ch.setMainProtagonist(ch === activeChar));
 
   // 注册表：供创作者控制台 (?studio=1 / F2) 实时检索和微调任意元素
   const registry = { stages: new Map(), standees: new Map(), decals: new Map() };
@@ -372,23 +362,7 @@ async function boot() {
   ]);
   world.setStandeesVisible(false);
 
-  // 6. 按绘本清单装配全部 11 大模块化游乐园场景板块（入园站 + 中央星光抽卡广场 + 环园远征铁路 + 8大主题区）
-  const stageCfg = (id) => manifest.stages.find((s) => s.id === id);
-  const gachaCfg = stageCfg('gacha');
-  const expeditionCfg = stageCfg('expedition');
-  const recruitCfg = stageCfg('recruit_origin');
-  const starMovementCfg = stageCfg('star_movement');
-  const italyFlipCfg = stageCfg('italy_flip');
-  const hangzhouCfg = stageCfg('hangzhou_tryout');
-  const pitchCfg = stageCfg('pitch');
-  const portaFestaCfg = stageCfg('porta_festa');
-  const lockerCfg = stageCfg('locker');
-  const entranceCfg = stageCfg('entrance');
-  const stadium2034Cfg = stageCfg('stadium_2034');
-  const tsinghuaCfg = stageCfg('tsinghua');
-  const brandCfg = stageCfg('brand_reserved');
-  const dreamCfg = stageCfg('dream_space');
-
+  // 6. 通过 stageRegistry 统一装配并初始化全部模块化游乐园场景板块
   function projectWorldToScreen(worldPos) {
     if (!worldPos) {
       return { x: window.innerWidth * 0.5, y: window.innerHeight * 0.44 };
@@ -400,153 +374,59 @@ async function boot() {
     };
   }
 
-  const italyFlipScene = new ItalyFlipScene(scene, world, italyFlipCfg.x, italyFlipCfg.z, {
-    rotY: THREE.MathUtils.degToRad(-(italyFlipCfg.rotDeg || 0)),
-    scale: italyFlipCfg.scale ?? 1.0,
-    buildSpeed: italyFlipCfg.buildSpeed ?? 1.0,
-    onCollectReward: ({ action, worldPos, grantedTicket }) => {
-      const { x, y } = projectWorldToScreen(worldPos);
-      const origin = { startScreenX: x, startScreenY: y };
-      bagUI.refreshBagIcon();
-      return action === 'trophy'
-        ? bagUI.playTrophyShowcase(origin)
-        : bagUI.playScarfShowcase({ ...origin, grantedTicket });
-    },
-  });
-
-  const gachaScene = new GachaScene(scene, world, gachaCfg.x, gachaCfg.z, {
-    onInspectMachine: () => enterGachaCloseup(),
-    onShootDraw: () => { if (!gachaUI.isOverlayOpen()) gachaUI.openPackOverlay(); },
-  });
-  gachaScene.rotY = THREE.MathUtils.degToRad(-(gachaCfg.rotDeg || 0));
-  gachaScene.scale = gachaCfg.scale ?? 1.0;
-  gachaScene.house.scale.setScalar(gachaScene.scale);
-  gachaScene.buildSpeed = gachaCfg.buildSpeed ?? 1.0;
-
-  const pitchScene = new PitchScene(scene, world, pitchCfg.x, pitchCfg.z, manifest.groundArt);
-  pitchScene.rotY = THREE.MathUtils.degToRad(-(pitchCfg.rotDeg || 0));
-  pitchScene.root.rotation.y = pitchScene.rotY;
-  pitchScene.scale = pitchCfg.scale ?? 0.96;
-  pitchScene.root.scale.setScalar(pitchScene.scale);
-  pitchScene.buildSpeed = pitchCfg.buildSpeed ?? 1.0;
-
-  const lockerScene = new LockerScene(scene, world, lockerCfg.x, lockerCfg.z);
-  lockerScene.rotY = THREE.MathUtils.degToRad(-(lockerCfg.rotDeg || 0));
-  lockerScene.root.rotation.y = lockerScene.rotY;
-  lockerScene.scale = lockerCfg.scale ?? 0.85;
-  lockerScene.house.scale.setScalar(lockerScene.scale);
-  lockerScene.buildSpeed = lockerCfg.buildSpeed ?? 1.0;
-
-  const expeditionRailway = new ExpeditionRailway(scene, world, expeditionCfg.x, expeditionCfg.z, {
-    playerStore,
-    italyFlipScene,
-    pitchScene,
-    onCollectStarShowcase: ({ year, title, count, grantedTicket, worldPos, onComplete }) => {
-      const { x, y } = projectWorldToScreen(worldPos);
-      bagUI.playStarShowcase({ year, title, count, grantedTicket, startScreenX: x, startScreenY: y, onComplete });
-    },
-  });
-  expeditionRailway.buildSpeed = expeditionCfg.buildSpeed ?? 1.0;
-
-  const entranceScene = new EntranceScene(scene, world, entranceCfg.x, entranceCfg.z, entranceCfg);
-  const stadium2034Scene = new Stadium2034Scene(scene, world, stadium2034Cfg.x, stadium2034Cfg.z, stadium2034Cfg);
-  const cup2034Scene = new Cup2034Scene(scene, world, {
-    id: 'cup2034',
-    title: '2034杯立体赛历',
-    x: stadium2034Cfg.x + 0.5,
-    z: stadium2034Cfg.z,
-    rotDeg: 0,
-    scale: 0.78,
-    buildSpeed: 1.0,
-  });
-  cup2034Scene.onChapterChange = (ch) => {
-    const y = Math.min(2026, Math.max(2021, ch?.year || 2021));
-    stadium2034Scene.setYear(y, true);
-  };
-
-  const awardFly = (worldPos) => {
-    bagUI.refreshBagIcon();
-    const { x, y } = projectWorldToScreen(worldPos);
-    bagUI.playTrophyShowcase?.({ startScreenX: x, startScreenY: y });
-  };
-
-  const recruitScene = new RecruitScene(scene, world, recruitCfg.x, recruitCfg.z, {
-    rotDeg: recruitCfg.rotDeg,
-    scale: recruitCfg.scale,
-    buildSpeed: recruitCfg.buildSpeed,
-    onCollected: () => {
-      bagUI.refreshBagIcon();
-      activeChar?.playGesture?.('wave', 2.0);
-    },
-  });
-  const tsinghuaScene = new TsinghuaScene(scene, world, tsinghuaCfg.x, tsinghuaCfg.z, {
-    ...tsinghuaCfg,
-    store: playerStore,
-    onAward: awardFly,
-  });
-  const starMovementScene = new StarMovementScene(scene, world, starMovementCfg.x, starMovementCfg.z, {
-    ...starMovementCfg,
-    store: playerStore,
-    onAward: awardFly,
-  });
-  const hangzhouTryout = new HangzhouTryout(scene, world, hangzhouCfg, playerStore, awardFly);
-  const portaFestaScene = new PortaFestaScene(scene, world, portaFestaCfg, playerStore, awardFly);
-  const brandPlazaScene = new BrandPlazaScene(scene, world, brandCfg.x, brandCfg.z, brandCfg);
-  const dreamSpaceScene = new DreamSpaceScene(scene, world, dreamCfg.x, dreamCfg.z, dreamCfg);
-
-  const outfitVirtualOwner = { state: 'ready', cx: 0, cz: 0, rotY: 0, scale: 1.0, root: scene };
-  const outfitShow = new OutfitShow(
+  let openStarterPickerRef = null;
+  const stageSuite = await createStageSuite({
     scene,
-    (manifest.outfitStations || []).map((cfg) => ({ cfg, owner: outfitVirtualOwner })),
-    playableRoster
-  );
+    world,
+    manifest,
+    registry,
+    playerStore,
+    playableRoster,
+    projectWorldToScreen,
+    getBagUI: () => bagUI,
+    getGachaUI: () => gachaUI,
+    getActiveChar: () => activeChar,
+    enterGachaCloseup: () => enterGachaCloseup(),
+    openStarterPicker: (opts) => openStarterPickerRef?.(opts),
+  });
 
-  // 为达姆 / 拉玛西亚 / 西班牙人三处变身打卡站补充 AnniversaryStage 微缩舞台背景
-  const anniversaryBackdrops = (manifest.outfitStations || [])
-    .filter((cfg) => cfg.id === 'damm' || cfg.id === 'lamasia' || cfg.id === 'espanyol')
-    .map((cfg) => new AnniversaryStage(scene, world, {
-      id: `bg_${cfg.id}`,
-      kind: cfg.id === 'lamasia' ? 'lamasia' : 'spain',
-      x: cfg.x,
-      z: cfg.z - 2.4,
-      scale: 0.72,
-    }));
-
-  const modularInteractives = [
-    entranceScene,
-    stadium2034Scene,
-    cup2034Scene,
-    recruitScene,
-    tsinghuaScene,
-    starMovementScene,
-    hangzhouTryout,
-    portaFestaScene,
-    brandPlazaScene,
-    dreamSpaceScene,
-    ...anniversaryBackdrops,
-  ];
-
-  await Promise.all([
-    italyFlipScene.init(),
-    expeditionRailway.init(),
-    gachaScene.init(),
-    pitchScene.init(),
-    lockerScene.init(),
-    entranceScene.init(),
-    stadium2034Scene.init(),
-    cup2034Scene.init(),
-    recruitScene.init(),
-    tsinghuaScene.init(),
-    starMovementScene.init(),
-    hangzhouTryout.init(),
-    portaFestaScene.init(),
-    brandPlazaScene.init(),
-    dreamSpaceScene.init(),
-    ...anniversaryBackdrops.map((st) => st.init()),
-  ]);
+  const { stages, cfgs, allStageEntries, modularInteractives, anniversaryBackdrops, outfitShow } = stageSuite;
+  const {
+    gacha: gachaCfg,
+    expedition: expeditionCfg,
+    recruit_origin: recruitCfg,
+    star_movement: starMovementCfg,
+    italy_flip: italyFlipCfg,
+    hangzhou_tryout: hangzhouCfg,
+    pitch: pitchCfg,
+    porta_festa: portaFestaCfg,
+    locker: lockerCfg,
+    entrance: entranceCfg,
+    stadium_2034: stadium2034Cfg,
+    tsinghua: tsinghuaCfg,
+    brand_reserved: brandCfg,
+    dream_space: dreamCfg,
+  } = cfgs;
+  const {
+    italy_flip: italyFlipScene,
+    gacha: gachaScene,
+    pitch: pitchScene,
+    locker: lockerScene,
+    expedition: expeditionRailway,
+    entrance: entranceScene,
+    stadium_2034: stadium2034Scene,
+    cup2034: cup2034Scene,
+    recruit_origin: recruitScene,
+    tsinghua: tsinghuaScene,
+    star_movement: starMovementScene,
+    hangzhou_tryout: hangzhouTryout,
+    porta_festa: portaFestaScene,
+    brand_reserved: brandPlazaScene,
+    dream_space: dreamSpaceScene,
+  } = stages;
 
   const districtGroundsRoot = buildDistrictGrounds(scene, manifest);
-  const parkSceneryRoot = buildParkScenery(scene, expeditionRailway.railCurve);
+  const parkSceneryRoot = buildParkScenery(scene, expeditionRailway.railCurve, manifest);
 
   // 为全园所有实体 3D 模型（含 InstancedMesh 与 GLB 角色）统一开启柔和阴影投射与接收
   function enableSceneShadows(rootObj) {
@@ -588,45 +468,6 @@ async function boot() {
     hubOnlyHolders.forEach((h) => { h.visible = hubWorldRevealed; });
     scene.background?.set?.(hubWorldRevealed ? '#D1D9C3' : '#FBFBF9');
   }
-
-  registry.stages.set('gacha', gachaScene);
-  registry.stages.set('expedition', expeditionRailway);
-  registry.stages.set('recruit_origin', recruitScene);
-  registry.stages.set('tsinghua', tsinghuaScene);
-  registry.stages.set('star_movement', starMovementScene);
-  registry.stages.set('italy_flip', italyFlipScene);
-  registry.stages.set('hangzhou_tryout', hangzhouTryout);
-  registry.stages.set('pitch', pitchScene);
-  registry.stages.set('porta_festa', portaFestaScene);
-  registry.stages.set('locker', lockerScene);
-  registry.stages.set('entrance', entranceScene);
-  registry.stages.set('stadium_2034', stadium2034Scene);
-  registry.stages.set('cup2034', cup2034Scene);
-  registry.stages.set('brand_reserved', brandPlazaScene);
-  registry.stages.set('dream_space', dreamSpaceScene);
-  if (expeditionRailway.dioramaStages) {
-    for (const [k, proxy] of expeditionRailway.dioramaStages.entries()) {
-      registry.stages.set(k, proxy);
-    }
-  }
-
-  const allStageEntries = [
-    { cfg: gachaCfg, inst: gachaScene },
-    { cfg: expeditionCfg, inst: expeditionRailway },
-    { cfg: recruitCfg, inst: recruitScene },
-    { cfg: tsinghuaCfg, inst: tsinghuaScene },
-    { cfg: starMovementCfg, inst: starMovementScene },
-    { cfg: italyFlipCfg, inst: italyFlipScene },
-    { cfg: hangzhouCfg, inst: hangzhouTryout },
-    { cfg: pitchCfg, inst: pitchScene },
-    { cfg: portaFestaCfg, inst: portaFestaScene },
-    { cfg: lockerCfg, inst: lockerScene },
-    { cfg: entranceCfg, inst: entranceScene },
-    { cfg: stadium2034Cfg, inst: stadium2034Scene },
-    { cfg: { ...stadium2034Cfg, id: 'cup2034', focusRadius: 10.5 }, inst: cup2034Scene },
-    { cfg: brandCfg, inst: brandPlazaScene },
-    { cfg: dreamCfg, inst: dreamSpaceScene },
-  ];
 
   // 同步玩家历史背包：若已收集过 9 号球衣，则衣柜内不再重复放置
   const alreadyHasJersey = (playerStore.profile?.inventory || []).some(x => x.id === 'jersey_no9');
@@ -692,7 +533,8 @@ async function boot() {
       getStoryDialogueUI().isOpen() ||
       gachaUI.isOverlayOpen() ||
       overviewMode ||
-      parkFlyover.isActive()
+      parkFlyover.isActive() ||
+      starterPicker?.isActive?.()
     );
   }
 
@@ -840,8 +682,9 @@ async function boot() {
     bagUI.setDribbleState(dribbleEnabled);
   }
 
-  function switchToCharacter(nextChar) {
-    if (!canRoam() || !nextChar || nextChar === activeChar) return;
+  function switchToCharacter(nextChar, { force = false } = {}) {
+    if ((!force && !canRoam()) || !nextChar) return;
+    if (!force && nextChar === activeChar) return;
     initAudio();
     suspendDribble();
     const prevMain = activeChar;
@@ -850,7 +693,7 @@ async function boot() {
 
     playableRoster.forEach((ch) => ch.setMainProtagonist(ch === activeChar));
     const prevState = companionStates.get(prevMain);
-    if (prevState) {
+    if (prevState && prevMain !== activeChar) {
       prevState.anchor.copy(prevMain.position);
       prevState.goal = null;
       prevState.wanderTimer = 2.4;
@@ -859,11 +702,13 @@ async function boot() {
     hasMoveTarget = false;
     pendingLockerOpen = false;
     activeChar.playGesture('hello', 1.4);
-    prevMain.faceTowards(
-      activeChar.position.x - prevMain.position.x,
-      activeChar.position.z - prevMain.position.z
-    );
-    prevMain.playGesture('wave', 1.5);
+    if (prevMain && prevMain !== activeChar) {
+      prevMain.faceTowards(
+        activeChar.position.x - prevMain.position.x,
+        activeChar.position.z - prevMain.position.z
+      );
+      prevMain.playGesture('wave', 1.5);
+    }
     sfx.swap();
     bagUI.setActiveCharacterIcon(activeChar.id);
   }
@@ -894,12 +739,68 @@ async function boot() {
     },
   });
 
-  // 6 大功能区 + 九周年远征列车顺序生长导览控制器（慢速移镜 → 切最佳方位角 → 播放生长动画 → 停顿观赏）
+  // 入口「宝可梦式 5 选 1 初始小将」轻盈交互控制器
+  const starterPicker = createStarterPicker({
+    scene,
+    playableRoster,
+    entranceScene,
+    expeditionRailway,
+    onConfirmStarter(pickedChar) {
+      playerStore.setStarterCharacter(pickedChar.id);
+      switchToCharacter(pickedChar, { force: true });
+      // 更新其余 4 位小伙伴的迎宾锚点在南门广场附近
+      playableRoster.forEach((ch) => {
+        const st = companionStates.get(ch);
+        if (st && ch !== pickedChar) {
+          st.anchor.copy(ch.position);
+          st.goal = null;
+          st.wanderTimer = 3.2;
+        }
+      });
+      bagUI.setVisible(true);
+      miniMap.setVisible(true);
+      topTools.setVisible(true);
+      const defCam = manifest.defaultCamera || { pitchDeg: 52, yawDeg: -32, zoom: 1.06 };
+      camRig.goalPitch = defCam.pitchDeg;
+      camRig.goalYaw = defCam.yawDeg;
+      camRig.goalZoom = defCam.zoom ?? 1.06;
+      camRig.goalTarget.set(pickedChar.position.x, 0.45, pickedChar.position.z);
+    },
+  });
+  openStarterPickerRef = (opts = {}) => {
+    if (overviewMode) setOverviewMode(false);
+    if (inspectingGacha) exitGachaCloseup();
+    if (parkFlyover.isActive()) parkFlyover.skip();
+    appState = 'roam';
+    setHubWorldVisible(true);
+    parkSceneryRoot.revealAllProps?.(true);
+    bagUI.setVisible(false);
+    miniMap.setVisible(false);
+    topTools.setVisible(false);
+    starterPicker.open({ defaultCharId: opts.defaultCharId || activeChar?.id });
+    if (opts.immediate) {
+      const goal = starterPicker.getCameraGoal();
+      if (goal) {
+        camRig.curPitch = camRig.goalPitch = goal.pitchDeg;
+        camRig.curYaw = camRig.goalYaw = goal.yawDeg;
+        camRig.curZoom = camRig.goalZoom = goal.zoom;
+        camRig.curTarget.copy(goal.target);
+        camRig.goalTarget.copy(goal.target);
+      }
+      const yawR = THREE.MathUtils.degToRad(camRig.curYaw);
+      playableRoster.forEach((ch) => ch.update(0.05, false, 0, yawR, false));
+      expeditionRailway.update(0.05, activeChar);
+      entranceScene.update(0.05, activeChar);
+    }
+  };
+  bagUI.setActiveCharacterIcon(activeChar.id);
+
+  // 6 大功能区 + 十周年远征列车顺序生长导览控制器（慢速移镜 → 切最佳方位角 → 播放生长动画 → 停顿观赏）
   const parkFlyover = (() => {
     const stops = [
       {
         title: '入园欢迎站',
-        desc: '欢迎拱门 · 开启九周年主题乐园',
+        desc: '欢迎拱门 · 开启十周年主题乐园',
         x: entranceCfg.x, z: entranceCfg.z, pitch: 42, yaw: -18, zoom: 0.80, dur: 3.6,
         onEnter() {
           entranceScene.triggerBuild?.();
@@ -930,7 +831,7 @@ async function boot() {
         },
       },
       {
-        title: '九年远征列车 · 2017',
+        title: '十年远征列车 · 2017',
         desc: '一纸招募令 · 蒸汽列车始发启航',
         x: recruitCfg.x, z: recruitCfg.z, pitch: 44, yaw: -28, zoom: 0.74, dur: 3.4,
         onEnter() {
@@ -941,7 +842,7 @@ async function boot() {
         },
       },
       {
-        title: '九年远征列车 · 2018',
+        title: '十年远征列车 · 2018',
         desc: '清华附中签约 · 德国星空杯首冠',
         x: (tsinghuaCfg.x + starMovementCfg.x) * 0.5,
         z: (tsinghuaCfg.z + starMovementCfg.z) * 0.5,
@@ -953,9 +854,9 @@ async function boot() {
         },
       },
       {
-        title: '九年远征列车 · 2023–2025',
+        title: '十年远征列车 · 2023–2025',
         desc: '达姆 · 荷兰风车 · 黄潜留洋远征',
-        x: 11.5, z: -24.5, pitch: 46, yaw: -24, zoom: 0.52, dur: 3.6,
+        x: 9.8, z: -22.2, pitch: 46, yaw: -24, zoom: 0.56, dur: 3.6,
         onEnter() {
           expeditionRailway.setTrainToAngle?.(-66);
           anniversaryBackdrops.forEach((b) => b.triggerBuild?.());
@@ -964,7 +865,7 @@ async function boot() {
       {
         title: '2026 · 小将的今年荣耀',
         desc: '4 月至 10 月六大高光时刻',
-        x: 22.8, z: -4.2, pitch: 46, yaw: -34, zoom: 0.50, dur: 4.0,
+        x: 20.0, z: -3.2, pitch: 46, yaw: -34, zoom: 0.54, dur: 4.0,
         onEnter() {
           expeditionRailway.setTrainToAngle?.(-14);
           parkSceneryRoot.revealZoneProps?.('glory');
@@ -1028,8 +929,12 @@ async function boot() {
       parkSceneryRoot.revealAllProps?.(true);
       stadium2034Scene.forceBuilt?.(2026);
       if (appState === 'roam' && !overviewMode && !inspectingGacha) {
-        bagUI.setVisible(true);
-        miniMap.setVisible(true);
+        if (!qaMode && !playerStore.getStarterCharacter?.()) {
+          openStarterPickerRef?.();
+        } else {
+          bagUI.setVisible(true);
+          miniMap.setVisible(true);
+        }
       }
     }
     skipBtn.addEventListener('click', (e) => {
@@ -1168,7 +1073,7 @@ async function boot() {
       return [
         {
           kind: 'district',
-          label: '九年远征铁路 (2017–2026)',
+          label: '十年远征铁路 (2017–2026)',
           jumpId: 'expedition',
           x: 0,
           z: -24.5,
@@ -1310,13 +1215,13 @@ async function boot() {
   const worldLabels = createWorldLabelsUI({
     camera,
     getCamera: getActiveCamera,
-    isVisible: () => (appState === 'roam' || overviewMode) && !inspectingGacha && !gachaUI.isOverlayOpen() && !getStoryDialogueUI().isOpen() && !portalBootIntro.isActive(),
+    isVisible: () => (appState === 'roam' || overviewMode) && !inspectingGacha && !gachaUI.isOverlayOpen() && !getStoryDialogueUI().isOpen() && !portalBootIntro.isActive() && !starterPicker.isActive(),
     isOverview: () => overviewMode || trainRidingNow || cameraMode === 'train_ride',
     zones: [
       { id: 'entrance', label: '入园欢迎站', x: entranceCfg.x, y: 2.8, z: entranceCfg.z, color: '#E0675A', core: true },
       { id: 'gacha', label: '星光扭蛋广场', x: gachaCfg.x, y: 7.2, z: gachaCfg.z, color: '#F2C866', core: true },
-      { id: 'expedition', label: '九年远征列车', x: 0, y: 2.6, z: -27.5, color: '#8CC690', core: true },
-      { id: 'italy_flip', label: '小将的今年荣耀', x: 21.5, y: 3.4, z: -6.5, color: '#6AA7E8', core: true },
+      { id: 'expedition', label: '十年远征列车', x: 0, y: 2.6, z: -25.5, color: '#8CC690', core: true },
+      { id: 'italy_flip', label: '小将的今年荣耀', x: 19.8, y: 3.4, z: -5.5, color: '#6AA7E8', core: true },
       { id: 'stadium_2034', label: '2034 成长看台', x: stadium2034Cfg.x, y: 3.8, z: stadium2034Cfg.z, color: '#E89B6C', core: true },
       { id: 'brand_reserved', label: '同行者大道', x: brandCfg.x, y: 3.0, z: brandCfg.z, color: '#F2C866', core: true },
       { id: 'dream_space', label: '全民造梦空间', x: dreamCfg.x, y: 3.0, z: dreamCfg.z, color: '#82BBE0', core: true },
@@ -1337,6 +1242,13 @@ async function boot() {
         hasMoveTarget = false;
       }
     },
+  });
+
+  // 挂载 F3 包围盒线框与 1.25u 比例标尺调试层（默认关闭 0 污染，按 F3 切换）
+  const f3Debug = mountScaleDebugOverlay({
+    scene,
+    getStages: () => allStageEntries,
+    getHero: () => activeChar,
   });
 
   // 通用 3D 欢庆彩纸/星光粒子池（场景展开、上下车、互动打卡自动绽放精致小特效）
@@ -1446,6 +1358,10 @@ async function boot() {
       setHubWorldVisible(true);
       setOverviewMode(true);
       portalBootIntro.play();
+      return;
+    }
+    if (!qaMode && !playerStore.getStarterCharacter?.()) {
+      openStarterPickerRef?.();
       return;
     }
     bagUI.setVisible(true);
@@ -1605,6 +1521,14 @@ async function boot() {
       return;
     }
 
+    if (starterPicker.isActive()) {
+      setPointerNDC(e.clientX, e.clientY);
+      raycaster.setFromCamera(pointerNDC, getActiveCamera());
+      const hov = starterPicker.handlePointerMove(raycaster);
+      renderer.domElement.style.cursor = hov ? 'pointer' : 'default';
+      return;
+    }
+
     if (canRoam()) {
       setPointerNDC(e.clientX, e.clientY);
       raycaster.setFromCamera(pointerNDC, getActiveCamera());
@@ -1680,6 +1604,12 @@ async function boot() {
       }
       return;
     }
+    if (starterPicker.isActive()) {
+      setPointerNDC(e.clientX, e.clientY);
+      raycaster.setFromCamera(pointerNDC, getActiveCamera());
+      starterPicker.handleClick(raycaster);
+      return;
+    }
     if (!canRoam() || dribbleSystem.charging) return;
 
     setPointerNDC(e.clientX, e.clientY);
@@ -1727,7 +1657,7 @@ async function boot() {
       }
     }
 
-    // 4. 点击环园九年远征铁路（列车上车下车、起点小旗或任意站台故事区）
+    // 4. 点击环园十年远征铁路（列车上车下车、起点小旗或任意站台故事区）
     if (expeditionRailway.clickables.length) {
       const exHits = raycaster.intersectObjects(expeditionRailway.clickables, false);
       if (exHits.length > 0 && expeditionRailway.handleClick(exHits[0].object, activeChar)) {
@@ -2012,13 +1942,13 @@ async function boot() {
   ].join(';');
   document.body.appendChild(roamZoneToast);
   const ROAM_ZONE_HINTS = [
-    { id: 'entrance', x: entranceCfg.x, z: entranceCfg.z, r: 8.5, text: '📍 正在浏览：入园欢迎站 · 欢迎来到中国足球小将九周年主题乐园' },
+    { id: 'entrance', x: entranceCfg.x, z: entranceCfg.z, r: 8.5, text: '📍 正在浏览：入园欢迎站 · 欢迎来到中国足球小将十周年主题乐园' },
     { id: 'gacha', x: gachaCfg.x, z: gachaCfg.z, r: 9.0, text: '📍 正在浏览：中央星光抽卡广场 · 抽取小动物与荣耀球星卡' },
     { id: 'stadium_2034', x: stadium2034Cfg.x, z: stadium2034Cfg.z, r: 12.5, text: '📍 正在浏览：2034 杯成长看台 · 翻动立体赛历见证万人主场成长' },
-    { id: 'glory_2026', x: 22.5, z: -2.0, r: 14.0, text: '📍 正在浏览：2026 小将的今年荣耀区 · 4月→10月六大高光事件' },
-    { id: 'brand_reserved', x: brandCfg.x, z: brandCfg.z, r: 8.5, text: '📍 正在浏览：同行者大道 · 品牌 VI 展区（一砖一年 2017–2026）' },
-    { id: 'dream_space', x: dreamCfg.x, z: dreamCfg.z, r: 8.5, text: '📍 正在浏览：全民造梦空间 · 许下中国足球的未来心愿' },
-    { id: 'train_north', x: -6.0, z: -26.0, r: 18.0, text: '📍 正在浏览：九年远征列车北环线 · 2017–2025 逐梦里程碑' },
+    { id: 'glory_2026', x: 20.2, z: -2.0, r: 12.8, text: '📍 正在浏览：2026 小将的今年荣耀区 · 4月→10月六大高光事件' },
+    { id: 'brand_reserved', x: brandCfg.x, z: brandCfg.z, r: 8.2, text: '📍 正在浏览：同行者大道 · 品牌 VI 展区（一砖一年 2017–2026）' },
+    { id: 'dream_space', x: dreamCfg.x, z: dreamCfg.z, r: 8.2, text: '📍 正在浏览：全民造梦空间 · 许下中国足球的未来心愿' },
+    { id: 'train_north', x: -5.0, z: -23.5, r: 16.5, text: '📍 正在浏览：十年远征列车北环线 · 2017–2025 逐梦里程碑' },
   ];
   let lastRoamZoneId = '';
   let roamZoneToastTimer = 0;
@@ -2127,590 +2057,28 @@ async function boot() {
   const qaMode = new URLSearchParams(window.location.search).get('qa');
   let qaFreeze = false;
   if (qaMode && qaMode !== 'cover') {
-    cover.triggerAwaken();
-    cover.setCheckProgress(1);
-    cover.setFade(0);
-    setGroundTurfBlend(paper, 1);
-    setHubWorldVisible(true);
-    parkSceneryRoot.revealAllProps?.(true);
-    gachaScene.forceBuilt();
-    world.setStandeesVisible(true);
-    playableRoster.forEach((ch) => {
-      ch.root.visible = true;
-      ch.visibleScale = 1;
+    const { runQAHarness } = await import('./qa/qaHarness.js');
+    const qaRes = await runQAHarness(qaMode, {
+      scene, camera, cover, paper, setGroundTurfBlend, setHubWorldVisible,
+      parkSceneryRoot, world, playableRoster, lyu, redPlayer,
+      spawnPos, camRig, allStageEntries, anniversaryBackdrops,
+      stages, cfgs, bagUI, miniMap, topTools, gachaUI,
+      portalBootIntro, dribbleSystem, playerStore, tutorialEl,
+      MAP_LIMIT_X, MAP_LIMIT_Z, walkRadius,
+      enterGachaCloseup, fitItalyCamera, syncCameraProjection, applyCameraTransform,
+      f3Debug,
+      openStarterPicker: (opts) => openStarterPickerRef?.(opts),
+      getState: () => ({ appState, tutorialShown, overviewMode, cameraMode, activeChar, companionChar }),
+      setState: (patch) => {
+        if ('appState' in patch) appState = patch.appState;
+        if ('tutorialShown' in patch) tutorialShown = patch.tutorialShown;
+        if ('overviewMode' in patch) overviewMode = patch.overviewMode;
+        if ('cameraMode' in patch) cameraMode = patch.cameraMode;
+        if ('activeChar' in patch) activeChar = patch.activeChar;
+        if ('companionChar' in patch) companionChar = patch.companionChar;
+      },
     });
-    camRig.curPitch = camRig.goalPitch = 52;
-    camRig.curYaw = camRig.goalYaw = -32;
-    camRig.curZoom = camRig.goalZoom = 1.0;
-
-    const focusStageQA = (stageId, useRed = false) => {
-      appState = 'roam';
-      tutorialShown = true;
-      bagUI.setVisible(true);
-      miniMap.setVisible(true);
-      if (useRed) {
-        activeChar = redPlayer;
-        companionChar = lyu;
-        playableRoster.forEach((ch) => ch.setMainProtagonist(ch === activeChar));
-        bagUI.setActiveCharacterIcon(activeChar.id);
-      }
-      const entry = allStageEntries.find(x => x.cfg.id === stageId);
-      if (!entry) return;
-      entry.inst.forceBuilt();
-      entry.inst.update(0.25);
-      const sp = entry.inst.standSpot;
-      activeChar.setPosition(sp.x, sp.z);
-      activeChar.faceTowards(entry.inst.cx - sp.x, entry.inst.cz - sp.z);
-      activeChar.playGesture('wave', 3.0);
-      activeChar.update(0.05, false, 0, THREE.MathUtils.degToRad(entry.cfg.cam.yawDeg), false);
-      camRig.curPitch = camRig.goalPitch = entry.cfg.cam.pitchDeg;
-      camRig.curYaw = camRig.goalYaw = entry.cfg.cam.yawDeg;
-      camRig.curZoom = camRig.goalZoom = entry.cfg.cam.zoom;
-      camRig.curTarget.lerpVectors(
-        new THREE.Vector3(sp.x, 0.45, sp.z),
-        entry.inst.focusTarget,
-        entry.cfg.cam.blend ?? 0.65
-      );
-      camRig.goalTarget.copy(camRig.curTarget);
-    };
-
-    if (qaMode === 'tutorial') {
-      appState = 'tutorial';
-      tutorialShown = true;
-      lyu.setPosition(spawnPos.x, spawnPos.z);
-      lyu.faceTowards(-0.53, 0.85);
-      lyu.playGesture('wave', 4.0);
-      redPlayer.faceTowards(-0.53, 0.85);
-      camRig.curTarget.set(-0.6, 0.35, 0.5);
-      camRig.goalTarget.copy(camRig.curTarget);
-      tutorialEl.classList.add('visible');
-    } else if (qaMode === 'roam_legacy_footprint') {
-      appState = 'roam';
-      tutorialShown = true;
-      qaFreeze = true;
-      bagUI.setVisible(true);
-      const trail = [[4.6, 0.1], [5.1, -0.25], [5.6, -0.6], [6.1, -0.95], [6.6, -1.3], [7.1, -1.65], [7.6, -2.0]];
-      trail.forEach(([tx, tz], idx) => {
-        lyu.setPosition(tx, tz);
-        lyu.heading = Math.atan2(0.5, -0.35);
-        world.distAcc = 0.38;
-        world.stepFootprints(lyu.position, lyu.heading, 0.38);
-        world.paws[(world.pawIdx - 1) % world.paws.length].age = (trail.length - 1 - idx) * 0.28;
-      });
-      lyu.setPosition(8.05, -2.32);
-      lyu.heading = Math.atan2(0.5, -0.35);
-      lyu.targetHeading = lyu.heading;
-      lyu.walkW = 1.0;
-      lyu.walkPhase = 1.15;
-      lyu.update(0.016, true, 1.0, THREE.MathUtils.degToRad(-32));
-      world.update(0.016, lyu.position);
-      camRig.curTarget.set(lyu.position.x - 0.3, 0.45, lyu.position.z + 0.2);
-      camRig.goalTarget.copy(camRig.curTarget);
-    } else if (qaMode === 'red_char') {
-      // 验收状态：特写核验根据图1生成的红衣小将新角色（波浪圆帽发+呆毛+弯弯翘睫笑眼+大圆橘腮红+红球衣白袖口+圆头黑鞋+球鞋脚印）与吕孟洋同框互动！
-      appState = 'roam';
-      tutorialShown = true;
-      qaFreeze = true;
-      bagUI.setVisible(true);
-      activeChar = redPlayer;
-      companionChar = lyu;
-      redPlayer.setMainProtagonist(true);
-      lyu.setMainProtagonist(false);
-      bagUI.setActiveCharacterIcon('red_player');
-
-      const steps = [[1.4, -4.1], [1.9, -4.3], [2.4, -4.5], [2.9, -4.7], [3.4, -4.9]];
-      steps.forEach(([sx, sz], idx) => {
-        redPlayer.setPosition(sx, sz);
-        redPlayer.heading = Math.atan2(-0.48, 0.88);
-        world.distAcc = 0.36;
-        world.stepFootprints(redPlayer.position, redPlayer.heading, 0.36, 'shoe', 0.34);
-        world.paws[(world.pawIdx - 1) % world.paws.length].age = (steps.length - 1 - idx) * 0.25;
-      });
-      redPlayer.setPosition(3.65, -5.05);
-      // 正对偏 2.5D 镜头方向（Yaw -32° → 正向 (-0.53, 0.85)），清晰呈现整张笑脸、波浪刘海、小呆毛与红衣加油拳头！
-      redPlayer.heading = THREE.MathUtils.degToRad(-28);
-      redPlayer.targetHeading = redPlayer.heading;
-      redPlayer.playGesture('wave', 3.0);
-      redPlayer.gesture.t = 0.45;
-      redPlayer.update(0.016, false, 0, THREE.MathUtils.degToRad(-32), false);
-
-      lyu.setPosition(1.95, -5.45);
-      lyu.heading = THREE.MathUtils.degToRad(-12);
-      lyu.targetHeading = lyu.heading;
-      lyu.playGesture('hello', 3.0);
-      lyu.gesture.t = 0.42;
-      lyu.update(0.016, false, 0, THREE.MathUtils.degToRad(-32), false);
-      world.update(0.016, redPlayer.position);
-
-      camRig.curPitch = camRig.goalPitch = 40;
-      camRig.curYaw = camRig.goalYaw = -30;
-      camRig.curZoom = camRig.goalZoom = 1.68;
-      camRig.curTarget.set(2.85, 0.55, -5.15);
-      camRig.goalTarget.copy(camRig.curTarget);
-    } else if (qaMode === 'dribble') {
-      // 验收状态：红衣小将在绕桩区带球，足球滚在脚前。
-      appState = 'roam';
-      tutorialShown = true;
-      qaFreeze = true;
-      bagUI.setVisible(true);
-      activeChar = redPlayer;
-      companionChar = lyu;
-      redPlayer.setMainProtagonist(true);
-      lyu.setMainProtagonist(false);
-      bagUI.setActiveCharacterIcon('red_player');
-      bagUI.setDribbleState(true);
-
-      redPlayer.setPosition(5.8, 1.3);
-      redPlayer.heading = Math.atan2(0.86, 0.50);
-      redPlayer.targetHeading = redPlayer.heading;
-      dribbleSystem.enable(redPlayer);
-      const steer = new THREE.Vector3(0.88, 0, 0.47).normalize();
-      // 展示交替拨球时的下肢姿态和足球位置。
-      for (let i = 0; i < 12; i++) {
-        const r = dribbleSystem.step({
-          dt: 0.025,
-          char: redPlayer,
-          world,
-          wantDir: steer,
-          hasInput: true,
-          distToFinalTarget: 10,
-          mapLimitX: MAP_LIMIT_X,
-          mapLimitZ: MAP_LIMIT_Z,
-          mapRadius: walkRadius,
-        });
-        redPlayer.update(0.025, r.moving, r.speedNorm, THREE.MathUtils.degToRad(-32), true);
-      }
-      world.update(0.016, redPlayer.position);
-      camRig.curPitch = camRig.goalPitch = 46;
-      camRig.curYaw = camRig.goalYaw = -32;
-      camRig.curZoom = camRig.goalZoom = 1.28;
-      camRig.curTarget.set(
-        (redPlayer.position.x + dribbleSystem.pos.x) * 0.5,
-        0.45,
-        (redPlayer.position.z + dribbleSystem.pos.z) * 0.5
-      );
-      camRig.goalTarget.copy(camRig.curTarget);
-    } else if (qaMode === 'entrance') {
-      focusStageQA('entrance', false);
-    } else if (qaMode === 'expedition') {
-      appState = 'roam';
-      tutorialShown = true;
-      bagUI.setVisible(true);
-      miniMap.setVisible(true);
-      topTools.setVisible(true);
-      expeditionRailway.forceBuilt();
-      if (expeditionRailway.train) {
-        expeditionRailway.train.u = expeditionRailway.angleToU(-112);
-        expeditionRailway.train.dwellTimer = 1.6;
-        expeditionRailway.train.dwellStationIdx = 2;
-      }
-      expeditionRailway.update(0.05, lyu);
-      const tp = expeditionRailway.getTrainPose?.();
-      lyu.setPosition((tp?.pos?.x || -8) * 0.78, (tp?.pos?.z || -26) * 0.78);
-      lyu.update(0.016, false, 0, THREE.MathUtils.degToRad(-32));
-      camRig.curPitch = camRig.goalPitch = 46;
-      camRig.curYaw = camRig.goalYaw = -28;
-      camRig.curZoom = camRig.goalZoom = 0.52;
-      camRig.curTarget.set(tp?.pos?.x || -8.0, 0.65, (tp?.pos?.z || -32.0) + 2.2);
-      camRig.goalTarget.copy(camRig.curTarget);
-    } else if (qaMode === 'stadium_2034') {
-      cup2034Scene.forceBuilt();
-      cup2034Scene.mountChapter?.(6);
-      cup2034Scene.book?.show?.(6);
-      cup2034Scene.update(0.15);
-      stadium2034Scene.forceBuilt(2026);
-      focusStageQA('stadium_2034', false);
-      stadium2034Scene.forceBuilt(2026);
-    } else if (qaMode === 'tsinghua') {
-      focusStageQA('tsinghua', false);
-    } else if (qaMode === 'brand_reserved') {
-      focusStageQA('brand_reserved', true);
-    } else if (qaMode === 'dream_space') {
-      focusStageQA('dream_space', false);
-    } else if (qaMode === 'collapsed') {
-      appState = 'roam';
-      tutorialShown = true;
-      bagUI.setVisible(true);
-      const sz = stadium2034Scene;
-      sz.forceBuilt();
-      lyu.setPosition(sz.cx + 12.5, sz.cz + 6.0);
-      lyu.faceTowards(-0.4, 0.9);
-      camRig.curPitch = camRig.goalPitch = 52;
-      camRig.curYaw = camRig.goalYaw = -32;
-      camRig.curZoom = camRig.goalZoom = 0.98;
-      camRig.curTarget.set(sz.cx + 6.0, 0.45, sz.cz + 3.0);
-      camRig.goalTarget.copy(camRig.curTarget);
-    } else if (qaMode === 'portal') {
-      appState = 'roam';
-      tutorialShown = true;
-      lyu.setPosition(9.8, -4.2);
-      lyu.faceTowards(pitchCfg.x - 9.8, pitchCfg.z - (-4.2));
-      camRig.curTarget.set(11.6, 0.45, -5.6);
-      camRig.goalTarget.copy(camRig.curTarget);
-    } else if (qaMode === 'pitch') {
-      focusStageQA('pitch', false);
-    } else if (qaMode === 'shoot') {
-      appState = 'roam';
-      tutorialShown = true;
-      qaFreeze = true;
-      pitchScene.forceBuilt();
-      pitchScene.triggerShoot(lyu);
-      for (let k = 0; k < 36; k++) {
-        const shotCam = pitchScene.update(0.04, lyu);
-        lyu.update(0.04, k < 15, 1.0, THREE.MathUtils.degToRad(-46));
-        if (shotCam) {
-          camRig.curPitch = camRig.goalPitch = shotCam.pitchDeg;
-          camRig.curYaw = camRig.goalYaw = shotCam.yawDeg;
-          camRig.curZoom = camRig.goalZoom = shotCam.zoom;
-          camRig.curTarget.copy(shotCam.target);
-          camRig.goalTarget.copy(shotCam.target);
-        }
-      }
-    } else if (qaMode === 'locker') {
-      focusStageQA('locker', false);
-    } else if (qaMode === 'locker_hint') {
-      appState = 'roam';
-      tutorialShown = true;
-      bagUI.setVisible(true);
-      lockerScene.forceBuilt();
-      lockerScene.setJerseyClaimed(false);
-      lockerScene.lingerTime = 4.2;
-      lockerScene.hintShownSfx = true;
-      lockerScene.update(0.1, true);
-      const sp = lockerScene.standSpot;
-      lyu.setPosition(sp.x + 0.35, sp.z - 0.35);
-      lyu.faceTowards(0.1, -0.9);
-      camRig.curPitch = camRig.goalPitch = 44;
-      camRig.curYaw = camRig.goalYaw = -38;
-      camRig.curZoom = camRig.goalZoom = 1.16;
-      camRig.curTarget.copy(lockerScene.focusTarget);
-      camRig.goalTarget.copy(lockerScene.focusTarget);
-    } else if (qaMode === 'locker_open') {
-      appState = 'roam';
-      tutorialShown = true;
-      bagUI.setVisible(true);
-      lockerScene.forceBuilt();
-      lockerScene.setJerseyClaimed(false);
-      const front = lockerScene.lockerFrontSpot;
-      lyu.setPosition(front.x, front.z);
-      lyu.heading = Math.PI;
-      lyu.targetHeading = Math.PI;
-      lockerScene.lockerOpen = true;
-      lockerScene.lockerAngle = 1.82;
-      lockerScene.doorHinge.rotation.y = 1.82;
-      lockerScene.consumeCabinetJersey();
-      camRig.curPitch = camRig.goalPitch = 44;
-      camRig.curYaw = camRig.goalYaw = -38;
-      camRig.curZoom = camRig.goalZoom = 1.16;
-      camRig.curTarget.copy(lockerScene.focusTarget);
-      camRig.goalTarget.copy(lockerScene.focusTarget);
-      syncCameraProjection('roam');
-      applyCameraTransform();
-      const jPos = lockerScene.jerseyWorldPos.clone().project(camera);
-      const sx = (jPos.x * 0.5 + 0.5) * window.innerWidth;
-      const sy = (-jPos.y * 0.5 + 0.5) * window.innerHeight;
-      bagUI.playJerseyShowcase({ startScreenX: sx, startScreenY: sy, holdForever: true });
-    } else if (qaMode === 'door_out') {
-      appState = 'roam';
-      tutorialShown = true;
-      bagUI.setVisible(true);
-      lockerScene.forceBuilt();
-      lockerScene.setJerseyClaimed(false);
-      const front = lockerScene.lockerFrontSpot;
-      lyu.setPosition(front.x, front.z);
-      lyu.heading = Math.PI;
-      lyu.targetHeading = Math.PI;
-      lockerScene.lockerOpen = true;
-      lockerScene.lockerAngle = 1.82;
-      lockerScene.doorHinge.rotation.y = 1.82;
-      camRig.curPitch = camRig.goalPitch = 44;
-      camRig.curYaw = camRig.goalYaw = -38;
-      camRig.curZoom = camRig.goalZoom = 1.24;
-      camRig.curTarget.copy(lockerScene.focusTarget);
-      camRig.goalTarget.copy(lockerScene.focusTarget);
-    } else if (qaMode === 'bag_sheet') {
-      appState = 'roam';
-      tutorialShown = true;
-      await playerStore.collectItem({ id: 'scarf_2014_sigismondi', name: '2014级意大利夺冠毛巾', category: 'scarf' });
-      await playerStore.collectItem({ id: 'jersey_no9', name: '小将蓝白球衣', category: 'jersey' });
-      await playerStore.collectItem({ id: 'chronicle_2017', name: '2017·梦想启航徽章', category: 'chronicle_stamp', meta: { year: '2017' } });
-      await playerStore.collectItem({
-        id: 'card_lyumengyang',
-        name: 'SSR · 吕孟洋',
-        category: 'gacha_card',
-        meta: { cardId: 'lyumengyang', image: './assets/gacha/cards/card_lyumengyang.png', grade: 'SSR · 主角卡', pool: 'mixed' },
-      });
-      bagUI.refreshBagIcon();
-      bagUI.setVisible(true);
-      miniMap.setVisible(true);
-      await bagUI.openNotebook();
-      lockerScene.forceBuilt();
-      lockerScene.setJerseyClaimed(true);
-      lockerScene.lockerOpen = true;
-      lockerScene.lockerAngle = 1.82;
-      const front = lockerScene.lockerFrontSpot;
-      lyu.setPosition(front.x, front.z);
-      camRig.curPitch = camRig.goalPitch = 44;
-      camRig.curYaw = camRig.goalYaw = -38;
-      camRig.curZoom = camRig.goalZoom = 1.14;
-      camRig.curTarget.copy(lockerScene.focusTarget);
-      camRig.goalTarget.copy(lockerScene.focusTarget);
-    } else if (qaMode === 'showcase_scarf') {
-      // 验收状态：真实冠军毛巾中央手绘闪光收入背包展示定格！
-      appState = 'roam';
-      tutorialShown = true;
-      qaFreeze = true;
-      bagUI.setVisible(true);
-      miniMap.setVisible(true);
-      topTools.setVisible(true);
-      expeditionRailway.forceBuilt();
-      italyFlipScene.forceBuilt();
-      const sp = italyFlipScene.standSpot;
-      lyu.setPosition(sp.x, sp.z);
-      lyu.update(0.016, false, 0, THREE.MathUtils.degToRad(-30));
-      camRig.curPitch = camRig.goalPitch = 40;
-      camRig.curYaw = camRig.goalYaw = -30;
-      camRig.curZoom = camRig.goalZoom = 1.08;
-      camRig.curTarget.copy(italyFlipScene.focusTarget);
-      camRig.goalTarget.copy(camRig.curTarget);
-      await bagUI.playScarfShowcase({ holdForever: true });
-    } else if (qaMode === 'showcase_star') {
-      // 验收状态：九周年大事记星星徽章中央手绘闪光收入背包展示定格！
-      appState = 'roam';
-      tutorialShown = true;
-      qaFreeze = true;
-      bagUI.setVisible(true);
-      miniMap.setVisible(true);
-      topTools.setVisible(true);
-      expeditionRailway.forceBuilt();
-      lyu.setPosition(-1.2, -24.5);
-      lyu.update(0.016, false, 0, THREE.MathUtils.degToRad(-32));
-      camRig.curPitch = camRig.goalPitch = 42;
-      camRig.curYaw = camRig.goalYaw = -32;
-      camRig.curZoom = camRig.goalZoom = 1.12;
-      camRig.curTarget.set(0, 0.55, -24.5);
-      camRig.goalTarget.copy(camRig.curTarget);
-      bagUI.playStarShowcase({ year: '2017', title: '梦想启航', count: 1, grantedTicket: true, holdForever: true });
-    } else if (qaMode === 'showcase_card' || qaMode === 'gacha_pedestal') {
-      appState = 'roam';
-      tutorialShown = true;
-      qaFreeze = true;
-      enterGachaCloseup();
-      const ccam = gachaScene.getCloseupCamera();
-      camRig.curPitch = camRig.goalPitch = ccam.pitchDeg;
-      camRig.curYaw = camRig.goalYaw = ccam.yawDeg;
-      camRig.curZoom = camRig.goalZoom = ccam.zoom;
-      camRig.curTarget.copy(ccam.target);
-      camRig.goalTarget.copy(ccam.target);
-      gachaUI.playCollectForQA('lyumengyang');
-    } else if (qaMode === 'hub_plaza' || qaMode === 'hall_plaza') {
-      // 验收状态：中央球星抽卡枢纽广场 (0, 0) + 左上角手绘小地图 + 右上角全景俯瞰/光效调节圆钮 + 明朗晨光
-      appState = 'roam';
-      tutorialShown = true;
-      qaFreeze = true;
-      bagUI.setVisible(true);
-      miniMap.setVisible(true);
-      topTools.setVisible(true);
-      gachaScene.forceBuilt();
-      gachaScene.update(0.25, lyu);
-      const trail = [[-4.8, 4.4], [-4.3, 4.0], [-3.8, 3.6], [-3.4, 3.2]];
-      trail.forEach(([tx, tz], idx) => {
-        lyu.setPosition(tx, tz);
-        lyu.heading = Math.atan2(0.7, -0.7);
-        world.distAcc = 0.36;
-        world.stepFootprints(lyu.position, lyu.heading, 0.36);
-        world.paws[(world.pawIdx - 1) % world.paws.length].age = (trail.length - 1 - idx) * 0.25;
-      });
-      lyu.setPosition(-2.2, 3.8);
-      lyu.heading = THREE.MathUtils.degToRad(-28);
-      lyu.targetHeading = lyu.heading;
-      lyu.playGesture('wave', 3.0);
-      lyu.gesture.t = 0.4;
-      lyu.update(0.016, false, 0, THREE.MathUtils.degToRad(-32));
-      redPlayer.setPosition(3.2, 2.8);
-      redPlayer.heading = THREE.MathUtils.degToRad(-42);
-      redPlayer.targetHeading = redPlayer.heading;
-      redPlayer.update(0.016, false, 0, THREE.MathUtils.degToRad(-32));
-      camRig.curPitch = camRig.goalPitch = 48;
-      camRig.curYaw = camRig.goalYaw = -32;
-      camRig.curZoom = camRig.goalZoom = 0.84;
-      camRig.curTarget.set(-0.3, 0.45, -0.3);
-      camRig.goalTarget.copy(camRig.curTarget);
-    } else if (qaMode === 'lighting_panel') {
-      // 验收状态：中央抽卡广场 + 右上角「☀️ 画面光影调节」浮卡展开实机核验
-      appState = 'roam';
-      tutorialShown = true;
-      qaFreeze = true;
-      bagUI.setVisible(true);
-      miniMap.setVisible(true);
-      topTools.setVisible(true);
-      topTools.setPanelOpen(true);
-      gachaScene.forceBuilt();
-      gachaScene.update(0.25, lyu);
-      lyu.setPosition(-2.2, 3.8);
-      lyu.heading = THREE.MathUtils.degToRad(-28);
-      lyu.targetHeading = lyu.heading;
-      lyu.update(0.016, false, 0, THREE.MathUtils.degToRad(-32));
-      redPlayer.setPosition(3.2, 2.8);
-      redPlayer.update(0.016, false, 0, THREE.MathUtils.degToRad(-32));
-      camRig.curPitch = camRig.goalPitch = 48;
-      camRig.curYaw = camRig.goalYaw = -32;
-      camRig.curZoom = camRig.goalZoom = 0.84;
-      camRig.curTarget.set(-0.3, 0.45, -0.3);
-      camRig.goalTarget.copy(camRig.curTarget);
-    } else if (qaMode === 'portal_intro') {
-      appState = 'roam';
-      tutorialShown = true;
-      overviewMode = true;
-      bagUI.setVisible(false);
-      miniMap.setVisible(false);
-      topTools.setVisible(false);
-      for (const { inst } of allStageEntries) {
-        inst.forceBuilt?.();
-        inst.update?.(0.15, lyu);
-      }
-      anniversaryBackdrops.forEach((b) => b.forceBuilt());
-      cup2034Scene.forceBuilt();
-      cup2034Scene.mountChapter?.(6);
-      cup2034Scene.book?.show?.(6);
-      stadium2034Scene.forceBuilt(2026);
-      camRig.curPitch = camRig.goalPitch = 68;
-      camRig.curYaw = camRig.goalYaw = -32;
-      camRig.curZoom = camRig.goalZoom = window.innerWidth < 680 ? 0.105 : 0.118;
-      camRig.curTarget.set(0.0, 0.45, -2.5);
-      camRig.goalTarget.copy(camRig.curTarget);
-      portalBootIntro.pauseAtActForQA(4.25);
-    } else if (qaMode === 'roam') {
-      appState = 'roam';
-      tutorialShown = true;
-      bagUI.setVisible(true);
-      miniMap.setVisible(true);
-      topTools.setVisible(true);
-      for (const { inst } of allStageEntries) inst.forceBuilt?.();
-      lyu.setPosition(-2.6, 5.2);
-      lyu.faceTowards(1, -1);
-      lyu.update(0.05, false, 0, THREE.MathUtils.degToRad(-32));
-      camRig.curPitch = camRig.goalPitch = 52;
-      camRig.curYaw = camRig.goalYaw = -32;
-      camRig.curZoom = camRig.goalZoom = 1.0;
-      camRig.curTarget.set(-1.2, 0.45, 3.0);
-      camRig.goalTarget.copy(camRig.curTarget);
-    } else if (qaMode === 'world_overview') {
-      // 验收状态：全景大俯瞰模式（全园 11 大模块化板块全部展开，一镜检视整张探索地图的空间形态与铁路/分区分区）
-      appState = 'roam';
-      tutorialShown = true;
-      qaFreeze = true;
-      overviewMode = true;
-      cameraMode = 'free_explore';
-      bagUI.setVisible(false);
-      miniMap.setVisible(false);
-      topTools.setVisible(true);
-      topTools.setOverviewActive(true);
-      topTools.setCameraModeActive?.('free_explore');
-      for (const { inst } of allStageEntries) {
-        inst.forceBuilt?.();
-        inst.update?.(0.15, lyu);
-      }
-      anniversaryBackdrops.forEach((b) => b.forceBuilt());
-      cup2034Scene.forceBuilt();
-      cup2034Scene.mountChapter?.(6);
-      cup2034Scene.book?.show?.(6);
-      stadium2034Scene.forceBuilt(2026);
-      lyu.setPosition(spawnPos.x, spawnPos.z);
-      lyu.update(0.016, false, 0, THREE.MathUtils.degToRad(-32));
-      redPlayer.setPosition(spawnPos.x + 2.2, spawnPos.z + 0.8);
-      redPlayer.update(0.016, false, 0, THREE.MathUtils.degToRad(-32));
-      camRig.curPitch = camRig.goalPitch = 68;
-      camRig.curYaw = camRig.goalYaw = -32;
-      camRig.curZoom = camRig.goalZoom = window.innerWidth < 680 ? 0.105 : 0.118;
-      camRig.curTarget.set(0.0, 0.45, -2.5);
-      camRig.goalTarget.copy(camRig.curTarget);
-    } else if (['italy_flip', 'italy_dialogue', 'italy_replay_dialogue', 'italy_backflip', 'italy_reward', 'italy_live', 'scarf_3d'].includes(qaMode)) {
-      appState = 'roam';
-      tutorialShown = true;
-      qaFreeze = qaMode !== 'italy_live';
-      bagUI.setVisible(true);
-      miniMap.setVisible(true);
-      italyFlipScene.forceBuilt();
-      const sp = italyFlipScene.standSpot;
-      lyu.setPosition(sp.x, sp.z);
-      lyu.faceTowards(italyFlipScene.cx - sp.x, italyFlipScene.cz - sp.z);
-      lyu.update(0.12, false, 0, THREE.MathUtils.degToRad(-30));
-      camRig.curPitch = camRig.goalPitch = 40;
-      camRig.curYaw = camRig.goalYaw = -30;
-      camRig.curZoom = camRig.goalZoom = fitItalyCamera(1.02);
-      camRig.curTarget.copy(italyFlipScene.focusTarget);
-      if (qaMode === 'italy_backflip') {
-        italyFlipScene.startBackflip();
-        const peak = italyFlipScene.update(0.84, lyu);
-        camRig.curTarget.copy(peak.target);
-        camRig.curZoom = camRig.goalZoom = fitItalyCamera(peak.zoom);
-        camRig.curPitch = camRig.goalPitch = peak.pitchDeg;
-      } else if (qaMode === 'italy_reward' || qaMode === 'scarf_3d') {
-        italyFlipScene.startBackflip();
-        let rewardCamera;
-        for (let n = 0; n < 110; n += 1) rewardCamera = italyFlipScene.update(0.05, lyu);
-        if (rewardCamera) {
-          camRig.curPitch = camRig.goalPitch = rewardCamera.pitchDeg;
-          camRig.curYaw = camRig.goalYaw = rewardCamera.yawDeg;
-          camRig.curZoom = camRig.goalZoom = fitItalyCamera(rewardCamera.zoom);
-          camRig.curTarget.copy(rewardCamera.target);
-        }
-        if (qaMode === 'scarf_3d') {
-          camRig.curZoom = camRig.goalZoom = 1.5;
-          camRig.curTarget.copy(italyFlipScene.awards.worldPosition('scarf'));
-        }
-      } else {
-        italyFlipScene.update(0.16, lyu);
-      }
-      camRig.goalTarget.copy(camRig.curTarget);
-    } else if (qaMode === 'gacha_closeup') {
-      // 验收状态：3D 抽卡孵化台放大特写检视（狮子头扭蛋塔 + 5位小将立卡）
-      appState = 'roam';
-      tutorialShown = true;
-      enterGachaCloseup();
-      const ccam = gachaScene.getCloseupCamera();
-      camRig.curPitch = camRig.goalPitch = ccam.pitchDeg;
-      camRig.curYaw = camRig.goalYaw = ccam.yawDeg;
-      camRig.curZoom = camRig.goalZoom = ccam.zoom;
-      camRig.curTarget.copy(ccam.target);
-      camRig.goalTarget.copy(ccam.target);
-    } else if (qaMode === 'gacha_packs') {
-      // 验收状态：盲盒 360° 卷边撕拉拆包界面
-      appState = 'roam';
-      tutorialShown = true;
-      enterGachaCloseup();
-      gachaUI.openPackOverlay();
-      const ccam = gachaScene.getCloseupCamera();
-      camRig.curPitch = camRig.goalPitch = ccam.pitchDeg;
-      camRig.curYaw = camRig.goalYaw = ccam.yawDeg;
-      camRig.curZoom = camRig.goalZoom = ccam.zoom;
-      camRig.curTarget.copy(ccam.target);
-      camRig.goalTarget.copy(ccam.target);
-    } else if (qaMode === 'gacha_reveal') {
-      // 验收状态：强化版伪3D视差展示页
-      appState = 'roam';
-      tutorialShown = true;
-      enterGachaCloseup();
-      gachaUI.openRevealForQA('lyumengyang');
-      const ccam = gachaScene.getCloseupCamera();
-      camRig.curPitch = camRig.goalPitch = ccam.pitchDeg;
-      camRig.curYaw = camRig.goalYaw = ccam.yawDeg;
-      camRig.curZoom = camRig.goalZoom = ccam.zoom;
-      camRig.curTarget.copy(ccam.target);
-      camRig.goalTarget.copy(ccam.target);
-    } else if (qaMode === 'gacha_pedestal') {
-      appState = 'roam';
-      tutorialShown = true;
-      enterGachaCloseup();
-      gachaUI.playCollectForQA('donglu');
-      const ccam = gachaScene.getCloseupCamera();
-      camRig.curPitch = camRig.goalPitch = ccam.pitchDeg;
-      camRig.curYaw = camRig.goalYaw = ccam.yawDeg;
-      camRig.curZoom = camRig.goalZoom = ccam.zoom;
-      camRig.curTarget.copy(ccam.target);
-      camRig.goalTarget.copy(ccam.target);
-    }
+    qaFreeze = !!qaRes?.qaFreeze;
   }
 
   if ((qaMode === 'hub_plaza' || qaMode === 'hall_plaza') && canRoam()) dribbleSystem.enable(activeChar);
@@ -2732,6 +2100,7 @@ async function boot() {
       syncCameraProjection('roam');
       applyCameraTransform();
       worldLabels.update(activeChar.position);
+      f3Debug.update();
       renderer.render(scene, camera);
       return;
     }
@@ -2776,7 +2145,7 @@ async function boot() {
       if (!hubWorldRevealed && u > 0.14) {
         setHubWorldVisible(true);
         parkSceneryRoot.revealAllProps?.(true);
-        // 核心地标常驻展开，九周年车站大事记保持「到站后交互展开」的清爽秩序
+        // 核心地标常驻展开，十周年车站大事记保持「到站后交互展开」的清爽秩序
         const coreAlwaysBuilt = new Set([
           'entrance', 'gacha', 'expedition', 'stadium_2034', 'cup2034',
           'brand_reserved', 'dream_space', 'locker',
@@ -2789,15 +2158,19 @@ async function boot() {
         anniversaryBackdrops.forEach((b) => b.forceBuilt());
       }
 
-      camRig.curPitch = THREE.MathUtils.lerp(90, 52, ease);
-      camRig.curYaw = THREE.MathUtils.lerp(0, -32, ease);
+      const defCam = manifest.defaultCamera || { pitchDeg: 52, yawDeg: -32, zoom: 1.06 };
+      camRig.curPitch = THREE.MathUtils.lerp(90, defCam.pitchDeg, ease);
+      camRig.curYaw = THREE.MathUtils.lerp(0, defCam.yawDeg, ease);
+      camRig.curZoom = THREE.MathUtils.lerp(1.0, defCam.zoom ?? 1.06, ease);
+      // 刚进门聚焦南门与选人广场，并隐约望见远处中央抽卡塔一角（不一眼看穿全图）
       camRig.curTarget.set(
-        THREE.MathUtils.lerp(0, spawnPos.x, ease),
+        THREE.MathUtils.lerp(0, spawnPos.x + 0.8, ease),
         THREE.MathUtils.lerp(0, 0.45, ease),
-        THREE.MathUtils.lerp(-0.35, spawnPos.z, ease)
+        THREE.MathUtils.lerp(-0.35, spawnPos.z - 1.4, ease)
       );
-      camRig.goalPitch = 52;
-      camRig.goalYaw = -32;
+      camRig.goalPitch = defCam.pitchDeg;
+      camRig.goalYaw = defCam.yawDeg;
+      camRig.goalZoom = defCam.zoom ?? 1.06;
       camRig.goalTarget.copy(camRig.curTarget);
 
       playableRoster.forEach((ch, idx) => {
@@ -2983,7 +2356,7 @@ async function boot() {
       if (!st) continue;
       st.moving = false;
       st.speedNorm = 0;
-      if (ch === activeChar || appState !== 'roam' || !ch.root.visible) continue;
+      if (ch === activeChar || appState !== 'roam' || !ch.root.visible || starterPicker.isActive()) continue;
 
       st.greetCooldown = Math.max(0, st.greetCooldown - dt);
       const distBetween = Math.hypot(
@@ -3101,8 +2474,8 @@ async function boot() {
         if (nearSt || nearTrain) {
           const stDef = nearSt?.st?.def;
           trainFPrompt.textContent = stDef
-            ? `🚂 ${stDef.title}站 · 按 F 键乘坐九周年远征列车`
-            : '🚂 按 F 键乘坐九周年远征列车';
+            ? `🚂 ${stDef.title}站 · 按 F 键乘坐十周年远征列车`
+            : '🚂 按 F 键乘坐十周年远征列车';
           trainFPrompt.style.display = 'inline-flex';
         } else {
           trainFPrompt.style.display = 'none';
@@ -3154,9 +2527,10 @@ async function boot() {
     }
 
     // 同步左上角手绘小地图与右上角全景俯瞰/光效调节按钮显隐
-    const showTopTools = appState === 'roam' && !gachaUI.isOverlayOpen() && !portalBootIntro.isActive() && !parkFlyover.isActive();
+    const pickingNow = starterPicker.isActive();
+    const showTopTools = appState === 'roam' && !pickingNow && !gachaUI.isOverlayOpen() && !portalBootIntro.isActive() && !parkFlyover.isActive();
     topTools.setVisible(showTopTools);
-    const showMiniMap = appState === 'roam' && !overviewMode && !inspectingGacha && !expeditionRailway.tourActive && !gachaUI.isOverlayOpen();
+    const showMiniMap = appState === 'roam' && !pickingNow && !overviewMode && !inspectingGacha && !expeditionRailway.tourActive && !gachaUI.isOverlayOpen();
     miniMap.setVisible(showMiniMap);
     if (showMiniMap) miniMap.update(now * 0.001);
 
@@ -3189,8 +2563,9 @@ async function boot() {
       }
     }
 
-    // 6. 相机目标与专属场景视角微调（支持开屏导览 / 射门追拍 / 意大利空翻剧情 / 九年大事记低视角扫镜 / 抽卡机放大特写 / 自由探索 Q/E 旋转 / 常规 52° 漫游）
+    // 6. 相机目标与专属场景视角微调（支持开屏导览 / 南门选人 / 射门追拍 / 意大利空翻剧情 / 十年大事记低视角扫镜 / 抽卡机放大特写 / 自由探索 Q/E 旋转 / 常规 52° 漫游）
     const flyCam = parkFlyover.update(dt);
+    const pickerCam = starterPicker.update(dt);
     if (overviewMode) {
       if (keys.has('KeyQ')) freeYaw += 58 * dt;
       if (keys.has('KeyE')) freeYaw -= 58 * dt;
@@ -3200,7 +2575,13 @@ async function boot() {
       if (alightFocusTimer > 0) {
         alightFocusTimer = Math.max(0, alightFocusTimer - dt);
       }
-      if (flyCam) {
+      if (pickerCam) {
+        camRig.goalPitch = pickerCam.pitchDeg;
+        camRig.goalYaw = pickerCam.yawDeg;
+        camRig.goalZoom = pickerCam.zoom;
+        camRig.goalTarget.copy(pickerCam.target);
+        damp = pickerCam.damp || 5.2;
+      } else if (flyCam) {
         camRig.goalPitch = flyCam.pitch;
         camRig.goalYaw = flyCam.yaw;
         camRig.goalZoom = flyCam.zoom;
@@ -3352,6 +2733,7 @@ async function boot() {
       worldLabels.update(activeChar.position);
     }
 
+    f3Debug.update();
     renderer.render(scene, getActiveCamera());
   }
 

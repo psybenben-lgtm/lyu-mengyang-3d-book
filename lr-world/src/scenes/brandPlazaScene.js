@@ -1,32 +1,39 @@
 // ============================================================================
-// 同行者大道 · 品牌 VI 升级预留区（brandPlazaScene.js）
-// 踩亮 2017–2027 年份钢琴地砖（武磊个人资助 → 比亚迪 → 2026 同行者 → 十周年风车预留区）
-// 后续赞助商与品牌 UI/VI 板块大改时，可直接整体替换本模块！
+// 同行者大道 · 十周年品牌 VI 展区（brandPlazaScene.js）
+// 拆件融合自 12.7 品牌区域参考：
+//   - 彻底去除 11.8×11.8 方形大底板与面向主路的封闭硬围栏！自然落于 districtGrounds 暖沙软垫
+//   - 4 座可交互快闪品牌摊位（能量水站 / 营养加油箱 / 科技拍照框 / 绿茵装备亭）
+//   - 2017–2026 踩亮音阶陪伴石步道（踩踏或点击奏响音阶并联动摊位弹跳！）
+//   - 后侧原木露台（5.4×2.0u）+ 十周年画师木画架（3 张 VI 手稿翻页）+ 正红/青绿软胶双狮雕塑
 // ============================================================================
 import * as THREE from 'three';
 import {
-  clayMat, roundedBoxGeo, makeSignTex, makeSignBoard,
-  makeCrayonPadSprite, makePortalArrow, CartridgeAnimator,
+  clayMat, roundedBoxGeo, makeSignTex,
+  makeCrayonPadSprite, makePortalArrow, CartridgeAnimator, registerGrowSteps,
 } from './clayHelpers.js';
+import {
+  buildEnergyWaterCartProp, buildNutritionSupplyBoxProp,
+  buildTechPhotoFrameBoothProp, buildGearPopUpKioskProp,
+  buildArtistEaselProp, buildLionMascotProp,
+} from './brand/brandProps.js';
 import { sfx } from '../audio.js';
 import { getStoryDialogueUI } from '../ui/dialogueBox.js';
 
 const YEARS_META = [
-  { y: '2017', sub: '武磊个人资助', col: 0xF0A091, note: '2017.09 武磊个人出资 5 万元接力支持小将起步（个人资助，非公司赞助）。' },
-  { y: '2018', sub: '起步', col: 0xF5DD9D },
-  { y: '2019', sub: '远征', col: 0xF5DD9D },
-  { y: '2020', sub: '坚守', col: 0xF5DD9D },
-  { y: '2021', sub: '同行', col: 0xF5DD9D },
-  { y: '2022', sub: '热忱', col: 0xF5DD9D },
-  { y: '2023', sub: '留洋', col: 0xF5DD9D },
-  { y: '2024', sub: '赛事冠名↗', col: 0xE9B49A, note: '2024–2026 赛事冠名（新建元 / 苏州平安）已在西侧 2034 杯看台展示。' },
-  { y: '2025', sub: '比亚迪', col: 0xF2C866, note: '2025 比亚迪选材巡回小巴助力小将走向海外赛场。' },
-  { y: '2026', sub: '同行者×7', col: 0xF2C866, note: '2026 七位品牌同行者预留驿站矩阵，后续品牌 VI 将在此重磅升级！' },
-  { y: '2027', sub: 'VI 预留区', col: 0x9DC3E0, note: '十周年品牌 VI 与赞助商展馆已在此预留充足空间，敬请期待下一轮大改！' },
+  { y: '2017', col: 0xF0A091 },
+  { y: '2018', col: 0xF5DD9D },
+  { y: '2019', col: 0xF5DD9D },
+  { y: '2020', col: 0xF5DD9D },
+  { y: '2021', col: 0xF5DD9D },
+  { y: '2022', col: 0xF5DD9D },
+  { y: '2023', col: 0xE9B49A },
+  { y: '2024', col: 0xE9B49A },
+  { y: '2025', col: 0xF2C866 },
+  { y: '2026', col: 0x9DC3E0 },
 ];
 
 export class BrandPlazaScene {
-  constructor(scene, world, cx = 17.5, cz = 16.5, { rotDeg = -42, scale = 1.0, buildSpeed = 1.0 } = {}) {
+  constructor(scene, world, cx = 16.4, cz = 16.8, { rotDeg = -38, scale = 1.0, buildSpeed = 1.0 } = {}) {
     this.scene = scene;
     this.world = world;
     this.cx = cx;
@@ -48,160 +55,185 @@ export class BrandPlazaScene {
 
     this.anim = new CartridgeAnimator(this);
     this.tiles = [];
-    this.windmillHub = null;
+    this.booths = {};
+    this.easel = null;
+    this.lions = [];
     this.clickables = [];
     this.portalArrow = null;
     this.portalHit = null;
-    this.collider = { x: cx, z: cz, r: 2.1 * scale, enabled: false, lx: 3.8, lz: 0 };
-    world?.circles?.push(this.collider);
+
+    this.colliders = [
+      { x: cx, z: cz, r: 1.55 * scale, enabled: false, lx: 0, lz: -2.45 },
+      { x: cx, z: cz, r: 0.95 * scale, enabled: false, lx: -2.95, lz: 1.85 },
+      { x: cx, z: cz, r: 0.95 * scale, enabled: false, lx: 2.95, lz: 1.75 },
+    ];
+    this.colliders.forEach((c) => world?.circles?.push(c));
   }
 
   get standSpot() {
-    const local = new THREE.Vector3(-4.2, 0, 1.8).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.rotY);
+    const local = new THREE.Vector3(0, 0, 4.4).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.rotY);
     return new THREE.Vector3(this.cx + local.x, 0, this.cz + local.z);
   }
 
   get focusTarget() {
-    return new THREE.Vector3(this.cx, 1.4 * this.scale, this.cz);
+    return new THREE.Vector3(this.cx, 1.3 * this.scale, this.cz);
   }
 
   syncColliders(enabled) {
-    const wp = new THREE.Vector3(this.collider.lx * this.scale, 0, this.collider.lz * this.scale)
-      .applyAxisAngle(new THREE.Vector3(0, 1, 0), this.rotY);
-    this.collider.x = this.cx + wp.x;
-    this.collider.z = this.cz + wp.z;
-    this.collider.r = 2.1 * this.scale;
-    this.collider.enabled = enabled;
+    this.colliders.forEach((c, idx) => {
+      const wp = new THREE.Vector3(c.lx * this.scale, 0, c.lz * this.scale)
+        .applyAxisAngle(new THREE.Vector3(0, 1, 0), this.rotY);
+      c.x = this.cx + wp.x;
+      c.z = this.cz + wp.z;
+      c.r = (idx === 0 ? 1.55 : 0.95) * this.scale;
+      c.enabled = enabled;
+    });
   }
 
   async init() {
-    this.root.add(makeCrayonPadSprite(6.4, '#F2C866', 505, '品牌 VI 预留区'));
+    // 柔边暖沙蜡笔软垫（非实体方底板，自动融入 districtGrounds）
+    this.root.add(makeCrayonPadSprite(5.2, '#EFE6D2', 505));
+
     this.portalArrow = makePortalArrow(1.25);
     this.root.add(this.portalArrow);
 
     this.portalHit = new THREE.Mesh(
-      new THREE.CylinderGeometry(2.8, 2.8, 2.2, 16),
+      new THREE.CylinderGeometry(2.6, 2.6, 2.2, 16),
       new THREE.MeshBasicMaterial({ visible: false })
     );
     this.portalHit.position.y = 1.0;
     this.root.add(this.portalHit);
 
-    // 1. 11 块单排年份钢琴大道地砖（一砖一年：2017–2027 依次展开，复刻图5暖色长廊质感）
-    const tilesGroup = new THREE.Group();
-    const runwayStrip = new THREE.Mesh(roundedBoxGeo(11.8, 0.06, 1.56, 0.04), clayMat(0xEDE1C8, 0.90));
-    runwayStrip.position.set(-1.35, 0.03, 0);
-    tilesGroup.add(runwayStrip);
+    // 1. 后侧紧凑木露台（5.4 × 2.0u，绝无 >8u 大方底板！）+ 十周年 VI 画架 + 软胶双狮
+    const deckGroup = new THREE.Group();
+    deckGroup.position.set(0, 0, -2.45);
+    deckGroup.userData.growStep = 0;
+    const deckPad = new THREE.Mesh(roundedBoxGeo(5.45, 0.14, 2.05, 0.06), clayMat(0xC59B6D, 0.86));
+    deckPad.position.y = 0.07;
+    const deckStep = new THREE.Mesh(roundedBoxGeo(1.85, 0.08, 0.34, 0.03), clayMat(0xB88E61, 0.86));
+    deckStep.position.set(0, 0.04, 1.15);
+    deckGroup.add(deckPad, deckStep);
+    this.house.add(deckGroup);
 
-    const tileBgHex = (i) => {
-      if (i === 0) return '#F7B7AC';
-      if (i <= 6) return '#FDF2BE';
-      if (i === 7) return '#F5C4A8';
-      if (i <= 9) return '#F9DB7E';
-      return '#BFE0F7';
-    };
+    this.easel = buildArtistEaselProp();
+    this.easel.position.set(0, 0.14, -2.62);
+    this.easel.userData.growStep = 1;
+    this.house.add(this.easel);
+    this.clickables.push(this.easel.userData.hitMesh);
+
+    const lionA = buildLionMascotProp('A');
+    lionA.position.set(-1.82, 0.14, -2.35);
+    lionA.rotation.y = 0.28;
+    lionA.userData.growStep = 1;
+    const lionB = buildLionMascotProp('B');
+    lionB.position.set(1.82, 0.14, -2.35);
+    lionB.rotation.y = -0.28;
+    lionB.userData.growStep = 1;
+    this.lions.push(lionA, lionB);
+    this.house.add(lionA, lionB);
+    this.clickables.push(lionA.userData.hitMesh, lionB.userData.hitMesh);
+
+    // 2. 中轴 2017–2026 陪伴石音阶踏石步道（10 块圆润暖石，从正面 +Z 延伸至木露台前）
+    const pathGrp = new THREE.Group();
+    pathGrp.userData.growStep = 2;
     YEARS_META.forEach((meta, i) => {
-      const x = -6.35 + i * 1.00;
-      const z = 0;
+      const x = (i % 2 === 0 ? -0.46 : 0.46);
+      const z = 3.18 - i * 0.47;
       const mat = new THREE.MeshStandardMaterial({
-        color: meta.col,
-        emissive: 0x000000,
-        roughness: 0.80,
-        metalness: 0.0,
+        color: meta.col, emissive: 0x000000, roughness: 0.82, metalness: 0.0,
       });
-      const tileGeo = roundedBoxGeo(0.90, 0.12, 1.18, 0.05);
-      tileGeo.computeBoundingBox();
-      const tile = new THREE.Mesh(tileGeo, mat);
-      tile.position.set(x, 0.08, z);
-      const tex = makeSignTex([meta.y, meta.sub], {
-        w: 224, h: 192, bg: tileBgHex(i), fg: '#2E251D', fg2: '#635141', border: '#D4BE98', fs: 58, fs2: 24, radius: 14,
+      const stone = new THREE.Mesh(roundedBoxGeo(0.76, 0.10, 0.42, 0.045), mat);
+      stone.position.set(x, 0.05, z);
+      const tex = makeSignTex([meta.y], {
+        w: 160, h: 96, bg: '#FFF9EC', fg: '#3A2E24', border: '#D9C39E', fs: 44, radius: 14,
       });
       const face = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.84, 1.06),
+        new THREE.PlaneGeometry(0.64, 0.32),
         new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3 })
       );
       face.rotation.x = -Math.PI / 2;
-      face.position.y = (tileGeo.boundingBox?.max.y ?? 0.11) + 0.008;
-      face.renderOrder = 12;
-      tile.add(face);
-      tilesGroup.add(tile);
-      this.tiles.push({ mesh: tile, mat, lit: false, litCol: meta.col, lx: x, lz: z, idx: i, note: meta.note });
+      face.position.y = 0.058;
+      face.userData.brandAction = 'stepping_stone';
+      face.userData.stoneIdx = i;
+      stone.add(face);
+      pathGrp.add(stone);
+      this.clickables.push(face);
+      this.tiles.push({ mesh: stone, mat, lit: false, litCol: meta.col, lx: x, lz: z, idx: i, year: meta.y });
     });
+    this.house.add(pathGrp);
 
-    // 沿 2024–2027 侧翼布置精致微缩品牌展台与暖色迎宾小灯柱（复刻图5丰富层次感）
-    const boothColors = [0x4B7BB8, 0xE0675A, 0x6AA38C, 0xF2C866];
-    [
-      { x: 0.6, z: -1.65, col: boothColors[0], label: 'BYD 巡回小巴' },
-      { x: 2.2, z: -1.65, col: boothColors[1], label: '品牌同行站' },
-      { x: 0.8, z: 1.65,  col: boothColors[2], label: '装备共创台' },
-      { x: 2.4, z: 1.65,  col: boothColors[3], label: '十周年徽章' },
-    ].forEach((b) => {
-      const ped = new THREE.Group();
-      ped.position.set(b.x, 0, b.z);
-      const base = new THREE.Mesh(roundedBoxGeo(0.86, 0.56, 0.72, 0.08), clayMat(0xFAF3E6, 0.85));
-      base.position.y = 0.28;
-      const top = new THREE.Mesh(roundedBoxGeo(0.94, 0.12, 0.80, 0.04), clayMat(b.col, 0.80));
-      top.position.y = 0.60;
-      const badge = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), clayMat(b.col, 0.72));
-      badge.position.y = 0.84;
-      ped.add(base, top, badge);
-      tilesGroup.add(ped);
-    });
-    this.house.add(this.anim.reg(tilesGroup, 0.02, 0.45, 'pop'));
+    // 3. 四座同行者快闪品牌摊位（左右对称敞开迎客，绝无前方封闭围栏）
+    const waterCart = buildEnergyWaterCartProp();
+    waterCart.position.set(-2.90, 0, 1.90);
+    waterCart.rotation.y = 0.48;
+    waterCart.userData.growStep = 3;
 
-    // 2. 品牌 VI 预留工坊亭（旋转小足球风车 + 预留告示牌）
-    const pavilion = new THREE.Group();
-    pavilion.position.set(4.2, 0, 0);
-    const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.95, 2.35, 24), clayMat(0xFAF3E6, 0.86));
-    tower.position.y = 1.18;
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(2.15, 1.35, 24), clayMat(0x7FB7A8, 0.84));
-    roof.position.y = 2.98;
-    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), clayMat(0xF2C866, 0.72));
-    finial.position.y = 3.72;
-    pavilion.add(tower, roof, finial);
+    const nutritionBox = buildNutritionSupplyBoxProp();
+    nutritionBox.position.set(2.90, 0, 1.80);
+    nutritionBox.rotation.y = -0.48;
+    nutritionBox.userData.growStep = 3;
 
-    this.windmillHub = new THREE.Group();
-    this.windmillHub.position.set(0, 2.55, 1.85);
-    const hubBall = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), clayMat(0xFFFFFF, 0.78));
-    this.windmillHub.add(hubBall);
-    for (let k = 0; k < 4; k++) {
-      const a = (k / 4) * Math.PI * 2;
-      const blade = new THREE.Mesh(roundedBoxGeo(0.32, 1.25, 0.07, 0.04), clayMat(k % 2 ? 0xE0675A : 0xFAF3E6, 0.82));
-      blade.position.set(Math.cos(a) * 0.72, Math.sin(a) * 0.72, 0);
-      blade.rotation.z = a - Math.PI / 2;
-      this.windmillHub.add(blade);
-    }
-    pavilion.add(this.windmillHub);
+    const photoBooth = buildTechPhotoFrameBoothProp();
+    photoBooth.position.set(-3.05, 0, -0.35);
+    photoBooth.rotation.y = 0.34;
+    photoBooth.userData.growStep = 4;
 
-    const reservedBoard = makeSignBoard(['十周年品牌 VI 预留区', '赞助商矩阵与视觉升级空间'], {
-      w: 2.1, h: 0.84, postH: 0.55, border: '#7FB7A8', fs: 32, fs2: 22,
-    });
-    reservedBoard.position.set(-1.9, 0, 2.4);
-    reservedBoard.rotation.y = -0.35;
-    pavilion.add(reservedBoard);
+    const gearKiosk = buildGearPopUpKioskProp();
+    gearKiosk.position.set(3.05, 0, -0.35);
+    gearKiosk.rotation.y = -0.40;
+    gearKiosk.userData.growStep = 4;
 
-    this.house.add(this.anim.reg(pavilion, 0.24, 0.48, 'rise'));
-
-    const hit = new THREE.Mesh(
-      new THREE.CylinderGeometry(2.2, 2.2, 3.6, 16),
-      new THREE.MeshBasicMaterial({ visible: false })
+    this.booths = { waterCart, nutritionBox, photoBooth, gearKiosk };
+    this.house.add(waterCart, nutritionBox, photoBooth, gearKiosk);
+    this.clickables.push(
+      waterCart.userData.hitMesh,
+      nutritionBox.userData.hitMesh,
+      photoBooth.userData.hitMesh,
+      gearKiosk.userData.hitMesh
     );
-    hit.position.set(4.2, 1.8, 0);
-    this.house.add(hit);
-    this.clickables.push(hit);
+
+    // 4. 仅在后方两角点缀两只低矮圆角木花箱作自然背衬（绝不遮挡正面视线）
+    const planters = new THREE.Group();
+    planters.userData.growStep = 5;
+    [-3.15, 3.15].forEach((px, idx) => {
+      const pg = new THREE.Group();
+      pg.position.set(px, 0, -3.05);
+      pg.rotation.y = idx === 0 ? 0.35 : -0.35;
+      const box = new THREE.Mesh(roundedBoxGeo(1.18, 0.34, 0.46, 0.06), clayMat(0xDDBF98, 0.86));
+      box.position.y = 0.17;
+      pg.add(box);
+      [-0.32, 0, 0.32].forEach((bx, bi) => {
+        const bush = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), clayMat(bi % 2 ? 0x8DB07A : 0xA4BE8E, 0.86));
+        bush.position.set(bx, 0.42, 0);
+        const fl = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 6), clayMat(bi === 1 ? 0xF2C866 : 0xF2B6C6, 0.80));
+        fl.position.set(bx, 0.62, 0.04);
+        pg.add(bush, fl);
+      });
+      planters.add(pg);
+    });
+    this.house.add(planters);
+
+    registerGrowSteps(this.anim, this.house, { stepInterval: 0.08, landmarkMaxStep: 1 });
+  }
+
+  lightStone(idx) {
+    const t = this.tiles[idx];
+    if (!t) return;
+    t.lit = true;
+    t.mat.color.setHex(t.litCol);
+    t.mat.emissive.setHex(t.litCol);
+    t.mat.emissiveIntensity = 0.32;
+    t.mesh.position.y = 0.08;
+    sfx.tileNote?.(idx);
+    if (idx <= 2) this.booths.waterCart?.userData?.trigger?.();
+    else if (idx <= 5) this.booths.nutritionBox?.userData?.trigger?.();
+    else if (idx <= 7) this.booths.photoBooth?.userData?.trigger?.();
+    else this.booths.gearKiosk?.userData?.trigger?.();
   }
 
   lightAllTiles() {
     this.tiles.forEach((t, i) => {
-      setTimeout(() => {
-        if (!t.lit) {
-          t.lit = true;
-          t.mat.color.setHex(t.litCol);
-          t.mat.emissive.setHex(t.litCol);
-          t.mat.emissiveIntensity = 0.28;
-          t.mesh.position.y = 0.11;
-          sfx.tileNote?.(i);
-        }
-      }, i * 95);
+      setTimeout(() => this.lightStone(i), i * 85);
     });
   }
 
@@ -221,16 +253,90 @@ export class BrandPlazaScene {
     this.anim.forceBuilt();
   }
 
-  handleClick() {
+  handleClick(hitObj) {
     if (this.state === 'dormant') {
       this.triggerBuild();
       return true;
     }
+    const act = hitObj?.userData?.brandAction;
+    if (act === 'easel') {
+      const title = this.easel?.userData?.nextSketch?.() || '十周年 VI 手稿';
+      sfx.pop?.(2);
+      getStoryDialogueUI().showDialogue({
+        speaker: '十周年画师木画架',
+        speakerColor: '#C88928',
+        html: `已翻至 <b>${title}</b>！点击木画架可循环翻阅 3 套十周年视觉探索手稿。`,
+        hint: '点击继续漫步 ▼',
+      });
+      return true;
+    }
+    if (act === 'lion_a' || act === 'lion_b') {
+      const lion = act === 'lion_a' ? this.lions[0] : this.lions[1];
+      lion?.userData?.triggerHappy?.();
+      sfx.cheer?.();
+      getStoryDialogueUI().showDialogue({
+        speaker: act === 'lion_a' ? '醒狮款 A · 正红吉祥物' : '潮玩款 B · 青绿吉祥物',
+        speakerColor: act === 'lion_a' ? '#D95343' : '#548C7E',
+        html: '小狮子开心地朝你点头摇尾巴！十周年吉祥物双款原型都在同行者大道等你打卡合影。',
+        hint: '点击继续漫步 ▼',
+      });
+      return true;
+    }
+    if (act === 'booth_water') {
+      this.booths.waterCart?.userData?.trigger?.();
+      sfx.pop?.(1);
+      getStoryDialogueUI().showDialogue({
+        speaker: '运动能量补给水站车 · 品牌位 A',
+        speakerColor: '#5B8FAE',
+        html: '为绿茵奔跑的小将送上清凉能量！同行者大道四座快闪摊位已为十周年品牌合作伙伴预留专属展陈空间。',
+        hint: '点击继续漫步 ▼',
+      });
+      return true;
+    }
+    if (act === 'booth_nutrition') {
+      this.booths.nutritionBox?.userData?.trigger?.();
+      sfx.pop?.(2);
+      getStoryDialogueUI().showDialogue({
+        speaker: '青训营养加油箱 · 品牌位 B',
+        speakerColor: '#C88928',
+        html: '牛奶、鲜果与满满元气——守护中国足球小将从 2017 到 2027 茁壮成长！',
+        hint: '点击继续漫步 ▼',
+      });
+      return true;
+    }
+    if (act === 'booth_photo') {
+      this.booths.photoBooth?.userData?.trigger?.();
+      sfx.clack?.(3);
+      getStoryDialogueUI().showDialogue({
+        speaker: '科技影像打卡框 · 品牌位 C',
+        speakerColor: '#4A6B94',
+        html: '咔嚓！三脚架迷你相机闪光定格你在十周年探索乐园的精彩瞬间！',
+        hint: '点击继续漫步 ▼',
+      });
+      return true;
+    }
+    if (act === 'booth_gear') {
+      this.booths.gearKiosk?.userData?.trigger?.();
+      sfx.pop?.(3);
+      getStoryDialogueUI().showDialogue({
+        speaker: '绿茵装备纪念亭 · 品牌位 D',
+        speakerColor: '#638F5A',
+        html: '橱窗里的软胶金靴轻轻旋转——致敬每一位在绿茵场挥洒汗水的小将！',
+        hint: '点击继续漫步 ▼',
+      });
+      return true;
+    }
+    if (act === 'stepping_stone') {
+      this.lightStone(hitObj.userData.stoneIdx ?? 0);
+      return true;
+    }
+
     this.lightAllTiles();
+    this.lions.forEach((l) => l.userData?.triggerHappy?.());
     getStoryDialogueUI().showDialogue({
-      speaker: '同行者大道 · 品牌 VI 预留区',
+      speaker: '同行者大道 · 十周年品牌 VI 展区',
       speakerColor: '#B88435',
-      html: '这里是<b>小将同行者大道</b>与<b>品牌 VI 升级预留区</b>！踩过年份地砖即可奏响九周年音阶（2017 武磊个人资助 → 2025 比亚迪 → 2026 七位同行者 → 2027 品牌大改预留位）。',
+      html: '踩过 <b>2017–2026 陪伴石音阶步道</b>，点亮四座同行者快闪小摊；后方原木露台还有可翻页的 <b>十周年画师木画架</b> 与会摇尾巴的 <b>软胶双狮雕塑</b>！',
       hint: '点击继续漫步 ▼',
     });
     return true;
@@ -244,20 +350,15 @@ export class BrandPlazaScene {
     this.syncColliders(this.state === 'building' || this.state === 'ready');
     this.anim.step(dt, (i) => sfx.pop?.(i));
 
-    if (this.windmillHub) {
-      this.windmillHub.rotation.z += dt * 0.9;
-    }
+    Object.values(this.booths).forEach((b) => b?.userData?.update?.(dt, this.time));
+    this.easel?.userData?.update?.(dt, this.time);
+    this.lions.forEach((l) => l?.userData?.update?.(dt, this.time));
 
     if (activeChar && this.state === 'ready') {
       const localPos = this.root.worldToLocal(activeChar.position.clone());
       this.tiles.forEach((t) => {
-        if (!t.lit && Math.hypot(localPos.x - t.lx, localPos.z - t.lz) < 0.72) {
-          t.lit = true;
-          t.mat.color.setHex(t.litCol);
-          t.mat.emissive.setHex(t.litCol);
-          t.mat.emissiveIntensity = 0.28;
-          t.mesh.position.y = 0.11;
-          sfx.tileNote?.(t.idx);
+        if (!t.lit && Math.hypot(localPos.x - t.lx, localPos.z - t.lz) < 0.65) {
+          this.lightStone(t.idx);
         }
       });
     }

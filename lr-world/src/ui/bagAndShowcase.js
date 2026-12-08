@@ -334,7 +334,7 @@ function makeTrophyStickerCanvas(size = 360) {
   return canvas;
 }
 
-// 绘制手绘蜡笔风「九周年大事记纪念星章」贴纸画布
+// 绘制手绘蜡笔风「十周年大事记纪念星章」贴纸画布
 export function makeHandDrawnStarCanvas(yearStr = '', size = 360) {
   const c = document.createElement('canvas');
   c.width = c.height = size;
@@ -1407,7 +1407,7 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
       <button type="button" class="star-quest-pill" id="dock-star-quest-pill" title="查看星章收集任务并直达对应站台">⭐ 星章任务 <b id="dock-star-count">0</b>/8 · 领抽卡券</button>
       <div class="quick-nav-pills" id="quick-nav-pills">
         <button type="button" class="qnav-pill" data-jump="entrance">🚪 入园口</button>
-        <button type="button" class="qnav-pill" data-jump="expedition">🚂 九周年列车</button>
+        <button type="button" class="qnav-pill" data-jump="expedition">🚂 十周年列车</button>
         <button type="button" class="qnav-pill" data-jump="gacha">🎰 星光抽卡台</button>
         <button type="button" class="qnav-pill" data-jump="stadium_2034">🏟 2034赛场</button>
         <button type="button" class="qnav-pill" data-jump="brand_reserved">🤝 同行者大道</button>
@@ -1422,7 +1422,7 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
   starQuestPop.className = 'star-quest-popover';
   starQuestPop.id = 'star-quest-popover';
   starQuestPop.innerHTML = `
-    <div class="sq-head"><span>⭐ 九周年星章收集任务</span><button type="button" id="sq-close" style="border:none;background:none;font-size:16px;cursor:pointer;color:#3A322C;">✕</button></div>
+    <div class="sq-head"><span>⭐ 十周年星章收集任务</span><button type="button" id="sq-close" style="border:none;background:none;font-size:16px;cursor:pointer;color:#3A322C;">✕</button></div>
     <div class="sq-sub">每在远征站台点亮收集 <b>2 颗星章</b>，立即获赠 <b>+1 张抽卡券 🎟</b>！（点击条目直达）</div>
     <div class="sq-list" id="sq-list"></div>
   `;
@@ -1903,7 +1903,7 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
     });
   }
 
-  // 3) 九周年大事记星星徽章收包动效
+  // 3) 十周年大事记星星徽章收包动效
   function playStarShowcase({ year = '2017', title = '梦想启航', count = 1, grantedTicket = false, startScreenX, startScreenY, holdForever = false, onComplete } = {}) {
     const starCanvas = makeHandDrawnStarCanvas(year, 360);
     const sub = grantedTicket

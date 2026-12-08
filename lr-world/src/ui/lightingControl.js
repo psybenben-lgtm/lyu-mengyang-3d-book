@@ -391,9 +391,13 @@ export function createTopToolsAndLightingUI({ renderer, lights, onToggleOverview
       <label><span>色温（冷白 ↔ 暖阳）</span><b id="lp-v-warm">+0.12</b></label>
       <input type="range" id="lp-s-warm" min="-0.8" max="1.0" step="0.04" />
     </div>
-    <div class="lp-slider-row" style="margin-bottom:0">
+    <div class="lp-slider-row" style="margin-bottom:10px">
       <label><span>阴影角度（0°–360°）</span><b id="lp-v-ang">126°</b></label>
       <input type="range" id="lp-s-ang" min="0" max="360" step="2" />
+    </div>
+    <div style="border-top:1.5px dashed #D6C8B0;padding-top:10px;display:flex;gap:8px;justify-content:space-between;">
+      <button type="button" class="lp-preset-btn" id="cam-replay-boot" style="flex:1;font-size:12px;color:#3554A8;" title="重播开机穿越动画">↻ 重播开机</button>
+      <button type="button" class="lp-preset-btn" id="cam-reset-save" style="flex:1;font-size:12px;color:#C94D40;" title="清除历史缓存并重新开始">🗑 重置存档</button>
     </div>
   `;
   popover.addEventListener('pointerdown', e => e.stopPropagation());
@@ -584,8 +588,6 @@ export function createTopToolsAndLightingUI({ renderer, lights, onToggleOverview
     <button type="button" class="cam-mode-btn" data-cam="first_person">第一视角</button>
     <button type="button" class="cam-mode-btn" data-cam="free_explore">自由探索</button>
     <button type="button" class="cam-mode-btn" data-cam="train_ride">乘车观景</button>
-    <button type="button" class="cam-mode-btn replay-btn" id="cam-replay-boot" title="重播开机穿越动画">↻ 重播开机</button>
-    <button type="button" class="cam-mode-btn replay-btn" id="cam-reset-save" title="清除历史缓存并重新开始" style="color:#C94D40;">🗑 重置存档</button>
   `;
   camBar.addEventListener('pointerdown', (e) => e.stopPropagation());
   document.body.appendChild(camBar);
@@ -606,12 +608,13 @@ export function createTopToolsAndLightingUI({ renderer, lights, onToggleOverview
     });
   });
 
-  camBar.querySelector('#cam-replay-boot').addEventListener('click', (e) => {
+  popover.querySelector('#cam-replay-boot')?.addEventListener('click', (e) => {
     e.stopPropagation();
+    setPanelOpen(false);
     sfx.boing?.(1);
     onReplayBootIntro?.();
   });
-  camBar.querySelector('#cam-reset-save')?.addEventListener('click', (e) => {
+  popover.querySelector('#cam-reset-save')?.addEventListener('click', (e) => {
     e.stopPropagation();
     if (window.confirm('确认清除玩家进度、背包与抽卡券，以全新状态重新进入展馆？（保留 F2 画布调参台与光效设置）')) {
       try {

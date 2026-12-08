@@ -51,13 +51,13 @@ function makeBadgeCanvas() {
   ctx.font = `400 24px ${FONT}`;
   ctx.fillStyle = '#4A443F';
   ctx.textAlign = 'center';
-  ctx.fillText('2017–2026 · 九周年纪念绘本', cx, 42);
+  ctx.fillText('2017–2026 · 十周年纪念绘本', cx, 42);
   ctx.restore();
   crayonGrain(ctx, c.width, c.height, 0.24, 15);
   return c;
 }
 
-// 绘制封面标题 + 副标题画布（中国足球小将九周年线上展馆）
+// 绘制封面标题 + 副标题画布（中国足球小将十周年线上展馆）
 function makeTitleCanvas() {
   const c = document.createElement('canvas');
   c.width = 1080; c.height = 390;
@@ -66,7 +66,7 @@ function makeTitleCanvas() {
   ctx.textBaseline = 'middle';
 
   // 主标题两行（粗糙蜡笔重墨手写感）
-  const mainLines = ['中国足球小将', '九周年线上展馆'];
+  const mainLines = ['中国足球小将', '十周年线上展馆'];
   ctx.font = `400 92px ${FONT}`;
   mainLines.forEach((line, idx) => {
     const y = 78 + idx * 108;
@@ -85,7 +85,7 @@ function makeTitleCanvas() {
   ctx.globalAlpha = 0.88;
   ctx.font = `400 33px ${FONT}`;
   ctx.fillStyle = '#57514B';
-  ctx.fillText('九年绿茵热血与远征记忆，全部画进这本立体手账里，', 540, 290);
+  ctx.fillText('十年绿茵热血与远征记忆，全部画进这本立体手账里，', 540, 290);
   ctx.fillText('一听到开场哨声，小将们就会精神百倍出发！', 540, 340);
 
   crayonGrain(ctx, c.width, c.height, 0.25, 21);
@@ -150,7 +150,7 @@ function drawCheckRow(ctx, checkProgress = 0, hover = false) {
   for (let p = 0; p < 3; p++) {
     ctx.globalAlpha = 0.55 + p * 0.15;
     ctx.fillStyle = '#2A2623';
-    ctx.fillText('叫醒足球小将逛九周年展馆？', bx + bs + 22 + (p - 1) * 0.9, by + bs * 0.52 + (p % 2 - 0.5) * 0.9);
+    ctx.fillText('叫醒足球小将逛十周年展馆？', bx + bs + 22 + (p - 1) * 0.9, by + bs * 0.52 + (p % 2 - 0.5) * 0.9);
   }
   ctx.globalAlpha = 1;
   crayonGrain(ctx, W, H, 0.22, 41);

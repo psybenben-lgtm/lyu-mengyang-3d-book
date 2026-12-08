@@ -1,5 +1,5 @@
 // ============================================================================
-// 「九周年大事记 · 曲水游园漫步道 (2017–2026)」(chronicleZone.js)
+// 「十周年大事记 · 曲水游园漫步道 (2017–2026)」(chronicleZone.js)
 // 彻底告别封闭围栏与均质排排坐，采用三幕开放式游园景群设计：
 //   1. 流动水彩游园带（无僵硬封闭围框！）：顺着 Z-S 灵动波浪动线轻柔晕染暖米嫩绿水彩底带 + 零星手绘爪印与小足球
 //   2. 非均质大中小主次岛屿：2017 嫩绿草坡、2021 暖金中庭主角岛、2026 意大利空翻巅峰舞台形成稳固三幕视觉三角，
@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { downArrowTexture, blobShadowTexture, roughLine, subdivide, crayonGrain, canvasTexture, rng, FONT } from '../textures.js';
 import { initAudio, sfx } from '../audio.js';
 import { getStoryDialogueUI } from '../ui/dialogueBox.js';
+import { clayMat } from './clayHelpers.js';
 
 function easeOutBack(x) {
   const c1 = 1.72, c3 = c1 + 1;
@@ -20,10 +21,6 @@ function easeOutBack(x) {
 
 function easeInOutCubic(u) {
   return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
-}
-
-function clayMat(hex, roughness = 0.85, metalness = 0.0) {
-  return new THREE.MeshStandardMaterial({ color: hex, roughness, metalness });
 }
 
 // 绘制沿曲水波浪动线自然流淌的「开放式水彩游园流带」（绝无封闭围栏框与僵硬大字水印！）
@@ -245,7 +242,7 @@ function makeDashedConnectorTex(colorHex = '#88B884', curveSign = 1, seed = 11) 
 }
 
 // 起点珊瑚燕尾旗面无痕透明文字贴图
-function makePennantLabelTex(text = '九周年大事记') {
+function makePennantLabelTex(text = '十周年大事记') {
   const c = document.createElement('canvas');
   c.width = 512; c.height = 180;
   const ctx = c.getContext('2d');
@@ -639,7 +636,7 @@ export class ChronicleZone {
     this.dialogueUI.showDialogue({
       speaker: '小将讲解员',
       speakerColor: '#E8823E',
-      html: `欢迎来到<b class="hl">九周年大事记游园步道</b>！顺着曲水路线和各位小将聊聊、收集<b class="hl">纪念徽章（${stamps}/8）</b>与 <b class="hl">2026意大利夺冠围巾</b>，就能回中央广场抽球星卡哦（当前券 ×${tickets}）~`,
+      html: `欢迎来到<b class="hl">十周年大事记游园步道</b>！顺着曲水路线和各位小将聊聊、收集<b class="hl">纪念徽章（${stamps}/8）</b>与 <b class="hl">2026意大利夺冠围巾</b>，就能回中央广场抽球星卡哦（当前券 ×${tickets}）~`,
       buttons: [
         {
           label: '开始探索园区！',
@@ -860,7 +857,7 @@ export class ChronicleZone {
 
     const frontFace = new THREE.Mesh(
       new THREE.PlaneGeometry(1.48, 0.52),
-      new THREE.MeshBasicMaterial({ map: makePennantLabelTex('九周年大事记'), transparent: true, depthWrite: false, toneMapped: false })
+      new THREE.MeshBasicMaterial({ map: makePennantLabelTex('十周年大事记'), transparent: true, depthWrite: false, toneMapped: false })
     );
     frontFace.position.set(0.78, 0, 0.082);
 
@@ -936,7 +933,7 @@ export class ChronicleZone {
 
     // 起点入口低矮赛事牌
     const barriers = [
-      { x: 3.8,  z: 1.8,   rot: -24, label: '★ 9TH 足球小将 ★',    bg: '#5B8EC9', acc: '#F5C856' },
+      { x: 3.8,  z: 1.8,   rot: -24, label: '★ 10TH 足球小将 ★',    bg: '#5B8EC9', acc: '#F5C856' },
     ];
     barriers.forEach((b, idx) => {
       const bg = new THREE.Group();

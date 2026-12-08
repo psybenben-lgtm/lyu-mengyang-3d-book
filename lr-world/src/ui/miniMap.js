@@ -2,7 +2,7 @@
 // 左上角手账绘本风「探索小地图」（miniMap.js · 208×178 五大板块 + 实时列车版）
 // 严格对齐用户手绘草图与最新园区结构：
 //   - 仅展示 5 大核心可点击板块：
-//       1. 9周年列车及事件（顶部至东北弧形新月区）
+//       1. 10周年列车及事件（顶部至东北弧形新月区）
 //       2. 中心抽卡台（正中圆形）
 //       3. 2034赛场（西侧圆形）
 //       4. 品牌（东南圆形）
@@ -113,13 +113,13 @@ export function createMiniMapUI({ getZones, getPlayerPos, getTrainPose, onSelect
     return [CX + sx * SCALE, CY + sy * SCALE];
   }
 
-  // 五大不规则手绘蜡笔涂抹色块板块（无生硬黑色外圈，柔和水彩感）
+  // 五大不规则手绘蜡笔涂抹色块板块（对齐 V10 紧凑布局）
   const SKETCH_ZONES = [
-    { id: 'expedition',     label: '9周年列车及事件', shape: 'crescent', wx: 10.0,  wz: -20.5, fill: 'rgba(232, 214, 168, 0.72)', stroke: 'rgba(184, 149, 82, 0.45)' },
-    { id: 'gacha',          label: '中心抽卡台',      shape: 'blob',     wx: 0.0,   wz: 0.0,   r: 30, seed: 1, fill: 'rgba(246, 224, 172, 0.78)', stroke: 'rgba(200, 155, 75, 0.45)' },
-    { id: 'stadium_2034',   label: '2034赛场',        shape: 'blob',     wx: -21.2, wz: 4.5,   r: 34, seed: 2, fill: 'rgba(241, 200, 184, 0.78)', stroke: 'rgba(201, 112, 76, 0.45)' },
-    { id: 'brand_reserved', label: '品牌',            shape: 'blob',     wx: 17.5,  wz: 18.0,  r: 28, seed: 3, fill: 'rgba(225, 229, 186, 0.78)', stroke: 'rgba(142, 153, 82, 0.45)' },
-    { id: 'dream_space',    label: '造梦',            shape: 'blob',     wx: 3.5,   wz: 25.5,  r: 25, seed: 4, fill: 'rgba(196, 224, 238, 0.78)', stroke: 'rgba(98, 151, 181, 0.45)' },
+    { id: 'expedition',     label: '10周年列车及事件', shape: 'crescent', wx: 8.5,   wz: -18.5, fill: 'rgba(232, 214, 168, 0.72)', stroke: 'rgba(184, 149, 82, 0.45)' },
+    { id: 'gacha',          label: '中心抽卡台',      shape: 'blob',     wx: 0.0,   wz: 0.0,   r: 28, seed: 1, fill: 'rgba(246, 224, 172, 0.78)', stroke: 'rgba(200, 155, 75, 0.45)' },
+    { id: 'stadium_2034',   label: '2034赛场',        shape: 'blob',     wx: -19.2, wz: 3.6,   r: 33, seed: 2, fill: 'rgba(241, 200, 184, 0.78)', stroke: 'rgba(201, 112, 76, 0.45)' },
+    { id: 'brand_reserved', label: '品牌',            shape: 'blob',     wx: 16.4,  wz: 16.8,  r: 26, seed: 3, fill: 'rgba(225, 229, 186, 0.78)', stroke: 'rgba(142, 153, 82, 0.45)' },
+    { id: 'dream_space',    label: '造梦',            shape: 'blob',     wx: 3.4,   wz: 21.4,  r: 24, seed: 4, fill: 'rgba(196, 224, 238, 0.78)', stroke: 'rgba(98, 151, 181, 0.45)' },
   ];
 
   let visible = false;
@@ -186,7 +186,7 @@ export function createMiniMapUI({ getZones, getPlayerPos, getTrainPose, onSelect
     for (let i = 0; i <= 72; i++) {
       const th = (i / 72) * Math.PI * 2;
       const wave = 1 + 0.025 * Math.sin(3 * th);
-      const [mx, my] = worldToMap(37.2 * Math.cos(th) * wave, 34.2 * Math.sin(th) * wave);
+      const [mx, my] = worldToMap(35.8 * Math.cos(th) * wave, 32.2 * Math.sin(th) * wave);
       if (i === 0) ctx.moveTo(mx, my); else ctx.lineTo(mx, my);
     }
     ctx.closePath();
@@ -221,7 +221,7 @@ export function createMiniMapUI({ getZones, getPlayerPos, getTrainPose, onSelect
         ctx.font = `bold 15px ${FONT}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('9周年列车及事件', lx, ly);
+        ctx.fillText('10周年列车及事件', lx, ly);
         hitZones.push({ ...z, mx: lx, my: ly, hitR: 62 });
       } else {
         const [mx, my] = worldToMap(z.wx, z.wz);

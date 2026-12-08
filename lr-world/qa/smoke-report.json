@@ -1,0 +1,305 @@
+{
+  "baseUrl": "http://127.0.0.1:59208",
+  "browser": "chrome.exe",
+  "measure": [
+    {
+      "id": "gacha",
+      "tier": "XL",
+      "declared": {
+        "w": 10.6,
+        "d": 10.6
+      },
+      "measured": {
+        "w": 10.44,
+        "d": 10.44,
+        "h": 6.16,
+        "minY": 0,
+        "maxY": 6.16
+      },
+      "deviationPct": {
+        "w": -1.5,
+        "d": -1.5
+      },
+      "floating": false,
+      "sunken": false
+    },
+    {
+      "id": "recruit_origin",
+      "tier": "M",
+      "declared": {
+        "w": 4.8,
+        "d": 4.2
+      },
+      "measured": {
+        "w": 4.97,
+        "d": 4.08,
+        "h": 2.18,
+        "minY": -0.032,
+        "maxY": 2.146
+      },
+      "deviationPct": {
+        "w": 3.5,
+        "d": -2.9
+      },
+      "floating": false,
+      "sunken": false
+    },
+    {
+      "id": "tsinghua",
+      "tier": "M",
+      "declared": {
+        "w": 5.4,
+        "d": 4.6
+      },
+      "measured": {
+        "w": 6.8,
+        "d": 5.2,
+        "h": 2.7,
+        "minY": 0,
+        "maxY": 2.7
+      },
+      "deviationPct": {
+        "w": 25.9,
+        "d": 13
+      },
+      "floating": false,
+      "sunken": false
+    },
+    {
+      "id": "star_movement",
+      "tier": "M",
+      "declared": {
+        "w": 5.4,
+        "d": 4.6
+      },
+      "measured": {
+        "w": 6.8,
+        "d": 5.2,
+        "h": 1.65,
+        "minY": 0,
+        "maxY": 1.65
+      },
+      "deviationPct": {
+        "w": 25.9,
+        "d": 13
+      },
+      "floating": false,
+      "sunken": false
+    },
+    {
+      "id": "italy_flip",
+      "tier": "M",
+      "declared": {
+        "w": 5.6,
+        "d": 5.2
+      },
+      "measured": {
+        "w": 9.83,
+        "d": 8.67,
+        "h": 3.42,
+        "minY": -0.057,
+        "maxY": 3.366
+      },
+      "deviationPct": {
+        "w": 75.5,
+        "d": 66.7
+      },
+      "floating": false,
+      "sunken": true
+    },
+    {
+      "id": "hangzhou_tryout",
+      "tier": "M",
+      "declared": {
+        "w": 5.4,
+        "d": 4.6
+      },
+      "measured": {
+        "w": 6.4,
+        "d": 5.58,
+        "h": 2.65,
+        "minY": 0.003,
+        "maxY": 2.652
+      },
+      "deviationPct": {
+        "w": 18.5,
+        "d": 21.3
+      },
+      "floating": false,
+      "sunken": false
+    },
+    {
+      "id": "pitch",
+      "tier": "M",
+      "declared": {
+        "w": 6.4,
+        "d": 5.4
+      },
+      "measured": {
+        "w": 7.4,
+        "d": 7.25,
+        "h": 1.83,
+        "minY": -0.072,
+        "maxY": 1.758
+      },
+      "deviationPct": {
+        "w": 15.6,
+        "d": 34.3
+      },
+      "floating": false,
+      "sunken": true
+    },
+    {
+      "id": "porta_festa",
+      "tier": "M",
+      "declared": {
+        "w": 5.6,
+        "d": 5
+      },
+      "measured": {
+        "w": 6.4,
+        "d": 5.58,
+        "h": 1.61,
+        "minY": 0.003,
+        "maxY": 1.61
+      },
+      "deviationPct": {
+        "w": 14.3,
+        "d": 11.6
+      },
+      "floating": false,
+      "sunken": false
+    },
+    {
+      "id": "locker",
+      "tier": "S",
+      "declared": {
+        "w": 4.2,
+        "d": 3.8
+      },
+      "measured": {
+        "w": 6.8,
+        "d": 6.69,
+        "h": 2.33,
+        "minY": -0.056,
+        "maxY": 2.278
+      },
+      "deviationPct": {
+        "w": 61.9,
+        "d": 76.1
+      },
+      "floating": false,
+      "sunken": true
+    },
+    {
+      "id": "entrance",
+      "tier": "L",
+      "declared": {
+        "w": 8.8,
+        "d": 4.3
+      },
+      "measured": {
+        "w": 8.75,
+        "d": 4.11,
+        "h": 4.28,
+        "minY": 0,
+        "maxY": 4.284
+      },
+      "deviationPct": {
+        "w": -0.6,
+        "d": -4.4
+      },
+      "floating": false,
+      "sunken": false
+    },
+    {
+      "id": "stadium_2034",
+      "tier": "XL",
+      "declared": {
+        "w": 16.5,
+        "d": 16.5
+      },
+      "measured": {
+        "w": 16.41,
+        "d": 16.56,
+        "h": 4.81,
+        "minY": -0.005,
+        "maxY": 4.81
+      },
+      "deviationPct": {
+        "w": -0.5,
+        "d": 0.4
+      },
+      "floating": false,
+      "sunken": false
+    },
+    {
+      "id": "brand_reserved",
+      "tier": "L",
+      "declared": {
+        "w": 8,
+        "d": 7
+      },
+      "measured": {
+        "w": 7.82,
+        "d": 6.86,
+        "h": 1.99,
+        "minY": -0.003,
+        "maxY": 1.985
+      },
+      "deviationPct": {
+        "w": -2.2,
+        "d": -2
+      },
+      "floating": false,
+      "sunken": false
+    },
+    {
+      "id": "dream_space",
+      "tier": "L",
+      "declared": {
+        "w": 7.8,
+        "d": 6.4
+      },
+      "measured": {
+        "w": 7.58,
+        "d": 6.14,
+        "h": 2.98,
+        "minY": -0.019,
+        "maxY": 2.959
+      },
+      "deviationPct": {
+        "w": -2.8,
+        "d": -4.1
+      },
+      "floating": false,
+      "sunken": false
+    }
+  ],
+  "checks": {
+    "coverFonts": [
+      "ZCOOL KuaiLe"
+    ],
+    "roamAfterPick": {
+      "pickerVisible": false,
+      "popoverOpen": false,
+      "hasDevBtnInCamBar": false
+    },
+    "gachaOverlay": {
+      "hasOverlayEl": true,
+      "hasTenAnnivText": true,
+      "hasNineLeak": false
+    },
+    "f3DebugVisible": true
+  },
+  "screenshots": [
+    "D:\\zuqiuxiaojiang\\lyu-mengyang-3d-book\\lr-world\\qa\\01_cover.png",
+    "D:\\zuqiuxiaojiang\\lyu-mengyang-3d-book\\lr-world\\qa\\02_entrance_pick5.png",
+    "D:\\zuqiuxiaojiang\\lyu-mengyang-3d-book\\lr-world\\qa\\03_roam_after_pick.png",
+    "D:\\zuqiuxiaojiang\\lyu-mengyang-3d-book\\lr-world\\qa\\04_gacha_and_2034.png",
+    "D:\\zuqiuxiaojiang\\lyu-mengyang-3d-book\\lr-world\\qa\\05_brand_and_dream.png",
+    "D:\\zuqiuxiaojiang\\lyu-mengyang-3d-book\\lr-world\\qa\\06_overview_f3.png"
+  ],
+  "pageErrors": [],
+  "consoleErrors": []
+}

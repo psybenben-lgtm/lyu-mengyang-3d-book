@@ -52,7 +52,7 @@ function circleRing(cx, cy, r, n = 24) {
   ]);
 }
 
-// 1. 九周年小皇冠「9」字足球与橄榄枝涂鸦
+// 1. 十周年小皇冠「10」字足球与橄榄枝涂鸦
 export function makeAnniv10Decal() {
   const c = document.createElement('canvas');
   c.width = 420; c.height = 320;
@@ -62,7 +62,7 @@ export function makeAnniv10Decal() {
   for (const side of [-1, 1]) {
     const arcPts = Array.from({ length: 14 }, (_, i) => {
       const a = Math.PI * 0.5 + side * (0.22 + (i / 13) * 1.95);
-      return [210 + Math.cos(a) * 132, 168 + Math.sin(a) * 102];
+      return [210 + Math.cos(a) * 136, 168 + Math.sin(a) * 102];
     });
     roughLine(ctx, arcPts, { color: '#6DA96C', width: 5, passes: 3, seed: side + 10 });
     arcPts.forEach(([lx, ly], idx) => {
@@ -73,21 +73,31 @@ export function makeAnniv10Decal() {
   }
 
   // 顶部黄色小皇冠
-  const crown = [[164, 96], [174, 52], [196, 76], [210, 44], [224, 76], [246, 52], [256, 96], [164, 96]];
-  crayonFillPoly(ctx, crown, '246, 198, 82', 0.86, 31);
+  const crown = [[162, 96], [172, 52], [195, 76], [210, 42], [225, 76], [248, 52], [258, 96], [162, 96]];
+  crayonFillPoly(ctx, crown, '246, 198, 82', 0.88, 31);
   roughLine(ctx, subdivide(crown, 8), { color: '#5A4632', width: 4.5, passes: 3, seed: 32 });
 
-  // 中央手绘「9」+ 迷你小足球与「TH」徽标
-  crayonFillCircle(ctx, 186, 152, 34, '232, 112, 92', 0.36, 34);
-  roughLine(ctx, circleRing(186, 152, 32, 22), { color: '#DF6450', width: 10, passes: 3, seed: 35 });
-  const tail9 = subdivide([[216, 158], [214, 198], [194, 222], [166, 222]], 8);
-  roughLine(ctx, tail9, { color: '#DF6450', width: 10, passes: 3, jitter: 1.4, seed: 36 });
-  // 右侧迷你足球点缀
-  crayonFillCircle(ctx, 254, 178, 22, '134, 182, 232', 0.48, 37);
-  roughLine(ctx, circleRing(254, 178, 22, 18), { color: '#455A78', width: 5.5, passes: 2, seed: 38 });
-  crayonFillCircle(ctx, 254, 178, 8, '72, 76, 84', 0.85, 39);
+  // 中央手绘蜡笔风「10」
+  // 数字「1」：带俏皮小起笔与稳固底横
+  const oneHook = subdivide([[134, 146], [154, 126], [154, 218]], 8);
+  roughLine(ctx, oneHook, { color: '#DF6450', width: 12, passes: 3, jitter: 1.4, seed: 34 });
+  roughLine(ctx, subdivide([[134, 218], [174, 218]], 8), { color: '#DF6450', width: 10, passes: 3, jitter: 1.2, seed: 35 });
 
-  crayonGrain(ctx, c.width, c.height, 0.22, 40);
+  // 数字「0」：饱满圆润的手绘椭圆，内部嵌一颗小足球
+  const zeroOval = Array.from({ length: 25 }, (_, i) => {
+    const a = (i / 24) * Math.PI * 2;
+    return [222 + Math.cos(a) * 34, 172 + Math.sin(a) * 44];
+  });
+  crayonFillCircle(ctx, 222, 172, 36, '232, 112, 92', 0.28, 36);
+  roughLine(ctx, zeroOval, { color: '#DF6450', width: 12, passes: 3, jitter: 1.3, seed: 37 });
+
+  // 右下侧迷你小足球点缀
+  crayonFillCircle(ctx, 278, 200, 20, '246, 244, 238', 0.92, 38);
+  crayonFillCircle(ctx, 278, 200, 20, '134, 182, 232', 0.36, 39);
+  roughLine(ctx, circleRing(278, 200, 20, 18), { color: '#455A78', width: 5, passes: 2, seed: 40 });
+  crayonFillCircle(ctx, 278, 200, 7, '72, 76, 84', 0.88, 41);
+
+  crayonGrain(ctx, c.width, c.height, 0.22, 42);
   return { tex: canvasTexture(c), aspect: c.width / c.height };
 }
 
@@ -324,7 +334,7 @@ export function makeHallGrandTitleDecal() {
   ctx.font = `400 108px ${FONT}`;
   const lines = [
     { text: '中国足球小将 ·', x: 495, y: 162 },
-    { text: '· 九周年线上展馆', x: 525, y: 298 },
+    { text: '· 十周年线上展馆', x: 525, y: 298 },
   ];
   lines.forEach((ln, idx) => {
     for (let p = 0; p < 4; p++) {
@@ -343,7 +353,7 @@ export function makeHallGrandTitleDecal() {
   return { tex: canvasTexture(c), aspect: c.width / c.height };
 }
 
-// 11. 地面导览手绘路标：通往九年大事记起点
+// 11. 地面导览手绘路标：通往十年大事记起点
 export function makeChronicleGuideSignDecal() {
   const c = document.createElement('canvas');
   c.width = 560; c.height = 220;
@@ -360,7 +370,7 @@ export function makeChronicleGuideSignDecal() {
   ctx.fillStyle = '#38322E';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText('九周年大事记', 180, 92);
+  ctx.fillText('十周年大事记', 180, 92);
   ctx.font = `400 26px ${FONT}`;
   ctx.fillStyle = '#6E645B';
   ctx.fillText('2017–2026 · 游园集章兑抽卡 ↗', 182, 146);

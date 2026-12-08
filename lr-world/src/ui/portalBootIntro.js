@@ -596,7 +596,7 @@ export function createPortalBootIntro({ onComplete } = {}) {
       titleEl.textContent = '💫 咦？这是哪里？';
       titleEl.style.opacity = String(veilAlpha);
     } else {
-      titleEl.textContent = '🎉 准备出发，一起探索九周年主题乐园！';
+      titleEl.textContent = '🎉 准备出发，一起探索十周年主题乐园！';
       titleEl.style.opacity = String(veilAlpha * 0.92);
     }
 

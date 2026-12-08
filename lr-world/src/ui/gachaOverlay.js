@@ -242,7 +242,7 @@ export const MIXED_GACHA_CARDS = [
 ];
 
 export const GACHA_POOLS = {
-  mixed: { id: 'mixed', label: '九周年星光混池', cards: MIXED_GACHA_CARDS },
+  mixed: { id: 'mixed', label: '十周年星光混池', cards: MIXED_GACHA_CARDS },
 };
 
 function clamp01(x) { return Math.max(0, Math.min(1, x)); }
@@ -345,7 +345,7 @@ function makeCardBackTex() {
   ctx.fillText('足球小将', 0, 4);
   ctx.fillStyle = '#FCD34D';
   ctx.font = 'italic 800 18px sans-serif';
-  ctx.fillText('9TH MIXED POOL', 0, 36);
+  ctx.fillText('10TH MIXED POOL', 0, 36);
   ctx.restore();
 
   const t = new THREE.CanvasTexture(c);
@@ -802,7 +802,7 @@ export function createGachaSystemUI({
       </div>
       <div class="gacha-closeup-bottom">
         <div class="gacha-closeup-row">
-          <button class="gc-draw-cta" id="gc-open-packs" type="button">✨ 拆开九周年星光卡包</button>
+          <button class="gc-draw-cta" id="gc-open-packs" type="button">✨ 拆开十周年星光卡包</button>
           <button class="gc-pill" id="gc-btn-pedestal" type="button">🏛 卡面展示台 (<b id="gc-col-count">0</b>/${MIXED_GACHA_CARDS.length})</button>
           <button class="gc-pill" id="gc-btn-exit-bottom" type="button" style="background:#FFF3F0;border-color:#D95448;color:#C94435;">✕ 退出抽卡台</button>
         </div>
@@ -1405,7 +1405,7 @@ export function createGachaSystemUI({
     ctx.strokeStyle = 'rgba(255, 248, 224, 0.45)';
     ctx.lineWidth = 2;
     ctx.strokeRect(38, 38, 404, 602);
-    // 中央九周年金色徽章圆环
+    // 中央十周年金色徽章圆环
     ctx.save();
     ctx.translate(240, 315);
     const rg = ctx.createRadialGradient(0, 0, 18, 0, 0, 128);
@@ -1423,7 +1423,7 @@ export function createGachaSystemUI({
     ctx.fillText('⚽', 0, -24);
     ctx.fillStyle = '#F6D365';
     ctx.font = `bold 32px ${FONT}`;
-    ctx.fillText('9TH', 0, 34);
+    ctx.fillText('10TH', 0, 34);
     ctx.restore();
     ctx.fillStyle = '#FFFDF8';
     ctx.font = `bold 34px ${FONT}`;
@@ -1434,7 +1434,7 @@ export function createGachaSystemUI({
     ctx.fillText('STAR COLLECTOR EDITION', 240, 528);
     ctx.fillStyle = 'rgba(224, 242, 254, 0.72)';
     ctx.font = `16px ${FONT}`;
-    ctx.fillText('九周年真人球星典藏卡背', 240, 574);
+    ctx.fillText('十周年真人球星典藏卡背', 240, 574);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 8;

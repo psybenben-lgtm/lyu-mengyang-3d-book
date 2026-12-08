@@ -96,69 +96,88 @@ function createBoutiqueTree(kind = 'round', scale = 1.0, seed = 1) {
   return g;
 }
 
-export function buildParkScenery(scene, railCurve) {
+export function buildParkScenery(scene, railCurve, manifest = null) {
   const root = new THREE.Group();
   root.name = 'ParkScenery';
   const rand = rng(7749);
 
   // =========================================================================
-  // 1. 严格避让表（所有展区、九站轨线、手绘主路网均不得长树）
+  // 1. 严格避让表（动态吸收 manifest 全部展区 + 南口西南侧镜头视线锥清空！）
   // =========================================================================
   const exclusions = [
-    [0, 0, 10.8],        // 星光广场
-    [-10.2, 22.8, 7.2],  // 入园站
-    [-10.8, 27.6, 7.6],  // 入园站与入园大道
-    [17.4, -11.4, 7.6],  // 意大利夺冠
-    [27.4, -14.8, 5.6],  // 2026·06 拉玛西亚
-    [29.8, -7.6, 6.2],   // 2026·08 杭州选拔
-    [19.2, -2.5, 7.6],   // Brava 球场
-    [30.0, 3.8, 5.8],    // 2026·09 西班牙人
-    [24.8, 10.6, 7.4],   // 2026·10 日本两冠
-    [10.0, -12.8, 4.8],  // 2026 荣耀区地面标题净空
-    [20.4, -18.2, 4.4],  // 2025 黄潜地面标题净空
-    [11.8, -22.4, 4.2],  // 2024 荷兰地面标题净空
-    [-11.5, -3.2, 4.6],  // 更衣室（缩小）
-    [-21.2, 4.5, 13.5],  // 2034 成长看台
-    [-29.0, -9.5, 6.2],  // 2017·08 一纸招募
-    [-22.6, -18.8, 6.8], // 2018·12 清华签约
-    [-12.6, -24.8, 6.6], // 2018·08 德国星空杯
-    [-0.5, -28.6, 6.0],  // 2023·04 达姆首站
-    [12.6, -26.8, 5.8],  // 2024 荷兰战绩区
-    [24.4, -21.2, 5.8],  // 2025 黄潜启航站
-    [17.5, 18.0, 9.6],   // 同行者大道·品牌VI
-    [3.5, 25.5, 9.6],    // 造梦空间
+    [0, 0, 10.2],        // 星光广场
+    [-9.6, 23.6, 8.2],   // 南门与 6u×4.5u 选人广场
+    [-10.9, 30.2, 6.2],  // 南口平铺木板平交道口
+    [9.2, -11.6, 4.4],   // 2026 荣耀区地面标题净空
   ];
+  if (manifest?.stages) {
+    for (const st of manifest.stages) {
+      if (st.id === 'expedition') continue;
+      const r = st.footprint
+        ? Math.hypot(st.footprint.w * 0.5, st.footprint.d * 0.5) + 1.8
+        : 6.2;
+      exclusions.push([st.x, st.z, r]);
+    }
+  }
+  if (manifest?.outfitStations) {
+    for (const os of manifest.outfitStations) {
+      exclusions.push([os.x, os.z, 4.4]);
+    }
+  }
+
+  // 西南跟拍镜头（Pitch 52° / Yaw -32°）从 (-0.530, +0.848) 方向俯瞰南门选人广场：
+  // 彻底清理落在此视线锥内的一切树木、绿篱、灯杆与旗杆，确保入口跟拍 100% 清透零遮挡！
+  const entCfg = manifest?.stages?.find((s) => s.id === 'entrance');
+  const sightOriginX = entCfg?.x ?? -8.8;
+  const sightOriginZ = entCfg?.z ?? 21.8;
+  const camDirX = -0.530;
+  const camDirZ = 0.848;
+  function isInEntranceSightCone(x, z, extraPad = 0) {
+    const dx = x - sightOriginX;
+    const dz = z - sightOriginZ;
+    const along = dx * camDirX + dz * camDirZ; // > 0 表示位于南门西南镜头方向前侧
+    if (along < -1.5 || along > 34.0) return false;
+    const perp = Math.abs(dx * camDirZ - dz * camDirX);
+    const halfWidth = 6.2 + Math.max(0, along) * 0.34 + extraPad;
+    return perp < halfWidth;
+  }
 
   const railSamples = railCurve ? railCurve.getSpacedPoints(220) : [];
   const roadCurves = getMainRoadCurves();
   const roadSamples = roadCurves.flatMap((rc) => rc.curve.getSpacedPoints(48));
 
   function isClearForInnerCluster(x, z, extraMargin = 0) {
-    if (Math.hypot(x, z) > 49.0) return false;
+    if (Math.hypot(x, z) > 44.5) return false;
+    if (isInEntranceSightCone(x, z, extraMargin)) return false;
     if (exclusions.some(([ex, ez, r]) => Math.hypot(x - ex, z - ez) < r + extraMargin)) return false;
-    if (railSamples.some((p) => Math.hypot(x - p.x, z - p.z) < 2.6 + extraMargin)) return false;
-    if (roadSamples.some((p) => Math.hypot(x - p.x, z - p.z) < 2.2 + extraMargin)) return false;
+    if (railSamples.some((p) => Math.hypot(x - p.x, z - p.z) < 2.5 + extraMargin)) return false;
+    if (roadSamples.some((p) => Math.hypot(x - p.x, z - p.z) < 2.1 + extraMargin)) return false;
     return true;
   }
 
   // =========================================================================
-  // 2. InstancedMesh 批次生成：全域森林围合（替代圆盘边界）+ 内部成团树木群落
+  // 2. InstancedMesh 批次生成：全域森林围合 + 内部成团树木群落（收紧贴合 V10 铁轨）
   // =========================================================================
   const hedgeRecords = [];
   const trunkRecords = [];
   const crownRecords = [];
 
   const hedgePalette = [0x85A572, 0x96B584, 0xA9C495];
-  const isEntryGap = (angDeg) => angDeg >= 100 && angDeg <= 122;
+  // 扩大西南入口开口，杜绝任何外圈大树遮挡南门跟拍镜头
+  const isEntryGap = (angDeg) => angDeg >= 92 && angDeg <= 138;
 
-  // (A) 铁轨外缘连续起伏的软胶绿篱与林缘第一排（R ≈ 41.2..43.4）
-  for (let i = 0; i < 136; i++) {
-    const angDeg = (i / 136) * 360;
+  const railRx = manifest?.railway?.rx ?? 35.8;
+  const railRz = manifest?.railway?.rz ?? 32.2;
+
+  // (A) 铁轨外缘连续起伏的软胶绿篱与林缘第一排
+  for (let i = 0; i < 128; i++) {
+    const angDeg = (i / 128) * 360;
     if (isEntryGap(angDeg)) continue;
     const rad = THREE.MathUtils.degToRad(angDeg);
-    const rr = 42.0 + Math.sin(i * 1.7) * 0.8 + (rand() - 0.5) * 0.6;
-    const x = Math.cos(rad) * rr;
-    const z = Math.sin(rad) * rr * 0.94;
+    const rrOff = 3.0 + Math.sin(i * 1.7) * 0.7 + (rand() - 0.5) * 0.5;
+    const x = Math.cos(rad) * (railRx + rrOff);
+    const z = Math.sin(rad) * (railRz + rrOff);
+    if (isInEntranceSightCone(x, z, 1.0)) continue;
     if (exclusions.some(([ex, ez, r]) => Math.hypot(x - ex, z - ez) < r)) continue;
     hedgeRecords.push({
       x,
@@ -170,19 +189,20 @@ export function buildParkScenery(scene, railCurve) {
     });
   }
 
-  // (B) 外圈双层林带（R ≈ 44..56，在体育场四周形成自然起伏的游乐园森林背景）
+  // (B) 外圈双层林带（紧贴 V10 铁轨外缘收边）
   for (let layer = 0; layer < 2; layer++) {
-    const count = layer === 0 ? 104 : 92;
-    const baseR = layer === 0 ? 45.4 : 50.5;
+    const count = layer === 0 ? 96 : 86;
+    const offR = layer === 0 ? 6.2 : 10.6;
     for (let i = 0; i < count; i++) {
       const angDeg = (i / count) * 360 + layer * 2.1;
       if (isEntryGap(angDeg)) continue;
       const rad = THREE.MathUtils.degToRad(angDeg);
-      const rr = baseR + Math.sin(i * 2.3 + layer) * 1.4 + (rand() - 0.5) * 1.1;
-      const x = Math.cos(rad) * rr;
-      const z = Math.sin(rad) * rr * 0.93;
+      const jitter = Math.sin(i * 2.3 + layer) * 1.2 + (rand() - 0.5) * 1.0;
+      const x = Math.cos(rad) * (railRx + offR + jitter);
+      const z = Math.sin(rad) * (railRz + offR + jitter);
+      if (isInEntranceSightCone(x, z, 1.2)) continue;
       if (exclusions.some(([ex, ez, r]) => Math.hypot(x - ex, z - ez) < r)) continue;
-      const sc = (layer === 0 ? 0.92 : 1.08) + rand() * 0.52;
+      const sc = (layer === 0 ? 0.92 : 1.08) + rand() * 0.50;
       trunkRecords.push({ x, z, h: 1.08 * sc, r: 0.14 * sc });
       const c1 = hedgePalette[(i + layer + Math.floor(rand() * 2)) % hedgePalette.length];
       crownRecords.push({ x, y: 1.42 * sc, z, rx: 0.82 * sc, ry: 0.76 * sc, rz: 0.80 * sc, col: c1 });
@@ -206,18 +226,17 @@ export function buildParkScenery(scene, railCurve) {
     }
   }
 
-  // (C) 各大展区交界缝隙「4~9 棵成团树木群落软隔离」（严禁单棵乱撒）
+  // (C) 各大展区交界缝隙与背侧自然收边树团（含品牌区/军工造梦区背侧收边树簇）
   const clusterSpecs = [
-    { cx: -10.8, cz: -12.6, count: 5, spread: 2.6 }, // 广场与清华/北站西北角缝隙
-    { cx: 12.2,  cz: 11.4,  count: 5, spread: 2.4 }, // 荣耀区与同行者大道缝隙
-    { cx: 31.8,  cz: 15.2,  count: 5, spread: 2.8 }, // 日本两冠东南侧与铁路之间
-    { cx: 11.8,  cz: 23.6,  count: 5, spread: 2.5 }, // 同行者大道与造梦空间之间
-    { cx: -18.8, cz: 23.2,  count: 5, spread: 2.8 }, // 入园站西翼群落
-    { cx: -3.2,  cz: 20.6,  count: 4, spread: 2.2 }, // 入园站东侧与造梦空间缓冲
-    { cx: -27.2, cz: -7.4,  count: 5, spread: 2.5 }, // 2034 看台北翼密林
-    { cx: -25.8, cz: 16.4,  count: 5, spread: 2.6 }, // 2034 看台南翼密林
-    { cx: -7.8,  cz: 36.2,  count: 5, spread: 2.8 }, // 南入口东旁缓冲林团
-    { cx: -21.8, cz: 30.5,  count: 5, spread: 2.8 }, // 西南草坡与铁路之间
+    { cx: -11.4, cz: -14.2, count: 5, spread: 2.3 }, // 广场与清华/北站西北角缝隙
+    { cx: 11.4,  cz: 10.6,  count: 5, spread: 2.2 }, // 荣耀区与同行者大道缝隙
+    { cx: 28.6,  cz: 14.2,  count: 5, spread: 2.4 }, // 日本两冠东南侧与铁路之间
+    { cx: 10.6,  cz: 20.6,  count: 5, spread: 2.2 }, // 同行者大道与造梦空间之间
+    { cx: 21.8,  cz: 20.8,  count: 5, spread: 2.3 }, // 品牌区东南背侧自然收边树簇
+    { cx: 4.8,   cz: 27.6,  count: 5, spread: 2.2 }, // 造梦区南侧背侧自然收边树簇
+    { cx: -24.2, cz: -4.8,  count: 4, spread: 2.1 }, // 2034 看台北翼密林
+    { cx: -24.0, cz: 14.8,  count: 5, spread: 2.4 }, // 2034 看台南翼密林
+    { cx: -2.2,  cz: 16.4,  count: 4, spread: 1.9 }, // 入园东侧与造梦空间缓冲
   ];
 
   clusterSpecs.forEach((cl, ci) => {
@@ -307,11 +326,10 @@ export function buildParkScenery(scene, railCurve) {
   //    全部经过场景避让检测，杜绝与任何展区模型穿模！
   // =========================================================================
   const ginkgoPositions = [
-    [-27.8, -16.8, 0.92],
-    [-26.2, -24.0, 0.98],
-    [-19.2, -27.2, 0.90],
-    [-16.4, -14.8, 0.86],
-    [-19.6, -12.6, 0.82],
+    [-24.2, -16.2, 0.90],
+    [-22.8, -22.2, 0.94],
+    [-16.4, -23.8, 0.88],
+    [-14.6, -14.6, 0.84],
   ];
   ginkgoPositions.forEach(([x, z, s], i) => {
     if (!isClearForInnerCluster(x, z)) return;
@@ -321,11 +339,12 @@ export function buildParkScenery(scene, railCurve) {
     root.add(t);
   });
 
+  // 樱花树严禁落在西南入口视线锥内，仅在南门北侧与中央广场两翼点缀
   const sakuraPositions = [
-    [-15.6, 29.2, 0.92], // 入园站左侧淡粉春树
-    [-6.2,  29.2, 0.86], // 入园站右侧淡粉春树
-    [8.2,   8.8,  0.84], // 中央广场东南缘点缀
-    [-8.6,  7.4,  0.82], // 中央广场西南缘点缀
+    [-13.8, 17.8, 0.88], // 南门西北侧背衬樱花
+    [-3.6,  19.2, 0.86], // 南门东北侧背衬樱花
+    [7.8,   8.2,  0.84], // 中央广场东南缘点缀
+    [-8.0,  7.0,  0.82], // 中央广场西南缘点缀
   ];
   sakuraPositions.forEach(([x, z, s], i) => {
     if (!isClearForInnerCluster(x, z)) return;
@@ -354,7 +373,7 @@ export function buildParkScenery(scene, railCurve) {
     { road: 'brand_branch', us: [0.38, 0.72], sides: [-1, 1], zone: 'brand' },
     { road: 'blue_north_east_arc', us: [0.16, 0.34, 0.52, 0.70, 0.86], sides: [-1, 1], zone: 'glory' },
   ];
-  const poleMat = matte(0x6D635A, 0.72);
+  const poleMat = matte(0x6D7E6E, 0.76);
   const globeMat = new THREE.MeshStandardMaterial({
     color: 0xFFF3D1,
     emissive: 0xF5B954,
@@ -362,9 +381,18 @@ export function buildParkScenery(scene, railCurve) {
     roughness: 0.45,
   });
   const capMat = matte(0x5B5149, 0.75);
-  const poleGeo = new THREE.CylinderGeometry(0.04, 0.055, 1.45, 8);
-  const globeGeo = new THREE.SphereGeometry(0.14, 10, 8);
+  const goldMat = matte(0xF3D58C, 0.74);
+  const bannerTex10 = makeSignTex(['10TH'], {
+    w: 96, h: 160, bg: '#E59482', fg: '#FFFDF7', border: '#F3D58C', fs: 32, radius: 14,
+  });
+  const bannerFaceMat = new THREE.MeshBasicMaterial({ map: bannerTex10, side: THREE.DoubleSide, toneMapped: false });
+  const poleGeo = new THREE.CylinderGeometry(0.04, 0.055, 1.50, 8);
+  const globeGeo = new THREE.SphereGeometry(0.145, 10, 8);
   const capGeo = new THREE.ConeGeometry(0.20, 0.14, 10);
+  const lampBaseGeo = roundedBoxGeo(0.28, 0.10, 0.28, 0.04);
+  const collarGeo = new THREE.TorusGeometry(0.06, 0.018, 6, 12);
+  const bannerArmGeo = roundedBoxGeo(0.24, 0.025, 0.025, 0.01);
+  const bannerPlaneGeo = new THREE.PlaneGeometry(0.18, 0.30);
 
   let lampIdx = 0;
   lampRoadPlan.forEach(({ road, us, sides, zone }) => {
@@ -378,16 +406,27 @@ export function buildParkScenery(scene, railCurve) {
       sides.forEach((s) => {
         const lx = p.x + nx * edgeOff * s;
         const lz = p.z + nz * edgeOff * s;
+        if (isInEntranceSightCone(lx, lz, 0.5)) return;
         if (exclusions.some(([ex, ez, r]) => Math.hypot(lx - ex, lz - ez) < Math.min(r, 4.4))) return;
         const g = new THREE.Group();
         g.position.set(lx, 0, lz);
+        g.rotation.y = Math.atan2(nx * s, nz * s);
+        const lBase = new THREE.Mesh(lampBaseGeo, poleMat);
+        lBase.position.y = 0.05;
         const pole = new THREE.Mesh(poleGeo, poleMat);
-        pole.position.y = 0.72;
+        pole.position.y = 0.78;
+        const collar = new THREE.Mesh(collarGeo, goldMat);
+        collar.rotation.x = Math.PI / 2;
+        collar.position.y = 0.56;
         const globe = new THREE.Mesh(globeGeo, globeMat);
-        globe.position.y = 1.48;
+        globe.position.y = 1.56;
         const cap = new THREE.Mesh(capGeo, capMat);
-        cap.position.y = 1.60;
-        g.add(pole, globe, cap);
+        cap.position.y = 1.68;
+        const arm = new THREE.Mesh(bannerArmGeo, poleMat);
+        arm.position.set(0.12, 1.30, 0);
+        const flag = new THREE.Mesh(bannerPlaneGeo, bannerFaceMat);
+        flag.position.set(0.16, 1.12, 0);
+        g.add(lBase, pole, collar, globe, cap, arm, flag);
         root.add(g);
         registerGrowProp(g, zone, (lampIdx % 4) * 0.10);
         lampIdx++;
@@ -433,14 +472,15 @@ export function buildParkScenery(scene, railCurve) {
   });
 
   // =========================================================================
-  // 6. 游乐园小亭子 / 零食补给推车 / 路标指示柱 / 花坛（充实园区微景观氛围）
+  // 6. 游乐园小亭子 / 零食补给推车 / 路标指示柱 / 花坛（全部避开入口视线锥与展区）
   // =========================================================================
   const pavilions = [
-    { x: -11.6, z: 12.6, roofHex: 0xE0675A, trimHex: 0xFAF3E6, rot: 0.32 },
-    { x: 11.4,  z: 11.2, roofHex: 0x3554A8, trimHex: 0xF2C866, rot: -0.45 },
-    { x: -6.4,  z: -14.2, roofHex: 0x7FB7A8, trimHex: 0xFAF3E6, rot: 0.18 },
+    { x: -10.8, z: 12.2, roofHex: 0xE0675A, trimHex: 0xFAF3E6, rot: 0.32 },
+    { x: 10.6,  z: 10.2, roofHex: 0x3554A8, trimHex: 0xF2C866, rot: -0.45 },
+    { x: -5.4,  z: -14.0, roofHex: 0x7FB7A8, trimHex: 0xFAF3E6, rot: 0.18 },
   ];
   pavilions.forEach((pv) => {
+    if (isInEntranceSightCone(pv.x, pv.z, 0.6)) return;
     const g = new THREE.Group();
     g.position.set(pv.x, 0, pv.z);
     g.rotation.y = pv.rot;
@@ -468,12 +508,13 @@ export function buildParkScenery(scene, railCurve) {
     root.add(g);
   });
 
-  // 2 座零食补给小推车
+  // 2 座零食补给小推车（严格避开入口视线）
   const carts = [
-    { x: -13.6, z: 18.6, rot: 0.42, col: 0xE0675A },
-    { x: 13.8,  z: 4.8,  rot: -0.78, col: 0xF2C866 },
+    { x: -12.2, z: 15.6, rot: 0.42, col: 0xE0675A },
+    { x: 12.4,  z: 4.8,  rot: -0.78, col: 0xF2C866 },
   ];
   carts.forEach((ct) => {
+    if (isInEntranceSightCone(ct.x, ct.z, 0.6)) return;
     const g = new THREE.Group();
     g.position.set(ct.x, 0, ct.z);
     g.rotation.y = ct.rot;
@@ -499,13 +540,14 @@ export function buildParkScenery(scene, railCurve) {
     root.add(g);
   });
 
-  // 多组沿路花坛与指示路标
+  // 多组沿路花坛与指示路标（避开入口视线锥）
   const flowerSpecs = [
-    [-6.6, 19.8, 0xF2B6C6], [-13.6, 20.4, 0xF2C866],
-    [13.4, -8.8, 0x9DC3E0], [21.6, 8.8, 0xE0675A],
-    [-16.4, 6.8, 0xF2C866], [8.8, 13.8, 0x7FB7A8],
+    [-4.6, 16.8, 0xF2B6C6], [-11.8, 16.4, 0xF2C866],
+    [11.8, -7.8, 0x9DC3E0], [20.2, 7.6, 0xE0675A],
+    [-14.6, 6.2, 0xF2C866], [8.2, 12.6, 0x7FB7A8],
   ];
   flowerSpecs.forEach(([fx, fz, fCol]) => {
+    if (isInEntranceSightCone(fx, fz, 0.4)) return;
     const fg = new THREE.Group();
     fg.position.set(fx, 0, fz);
     const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.54, 0.28, 14), matte(0xE8DCC4, 0.88));
@@ -548,9 +590,9 @@ export function buildParkScenery(scene, railCurve) {
     root.add(sg);
   });
 
-  // 退让外缘仪仗刀旗（绝不遮挡任何展板或地面标题，随区域导览依次向上伸长）
+  // 退让外缘仪仗刀旗（绝不遮挡任何展板、地面标题或品牌区雕塑，随区域导览依次向上伸长）
   const bannerPairs = [
-    [13.4, 15.8, 0xF2C866, 'brand'], [15.4, 13.8, 0xE0675A, 'brand'],
+    [10.8, 14.4, 0xF2C866, 'brand'], [12.4, 12.2, 0xE0675A, 'brand'],
     [14.2, -19.2, 0x3554A8, 'glory'], [16.8, -19.8, 0xE0675A, 'glory'],
   ];
   bannerPairs.forEach(([bx, bz, bCol, zone], idx) => {
@@ -565,6 +607,87 @@ export function buildParkScenery(scene, railCurve) {
     bg.add(base, pole, cloth);
     root.add(bg);
     registerGrowProp(bg, zone, 0.14 + (idx % 2) * 0.18);
+  });
+
+  // 街景小件升级（源自 StreetscapeKit）：三角彩旗拉绳 + 路边 3 颗彩色迷你足球簇（严格避让南门视线锥）
+  const buntingFlagShape = new THREE.Shape();
+  buntingFlagShape.moveTo(-0.13, 0);
+  buntingFlagShape.lineTo(0.13, 0);
+  buntingFlagShape.lineTo(0, -0.26);
+  buntingFlagShape.closePath();
+  const buntingFlagGeo = new THREE.ExtrudeGeometry(buntingFlagShape, { depth: 0.012, bevelEnabled: false });
+  const buntingPalette = [0xE59482, 0xF3D58C, 0x8AA5CF, 0xA9D2C1, 0xF2BCB2, 0xFBF5E9];
+  const buntingSpecs = [
+    { x: 9.2,  z: 14.8, len: 3.8, rot: -0.58, zone: 'brand' },
+    { x: -3.2, z: 12.6, len: 3.6, rot: 0.36,  zone: 'dream' },
+    { x: 7.4,  z: -8.6, len: 3.8, rot: -0.45, zone: 'glory' },
+  ];
+  buntingSpecs.forEach((bs, bi) => {
+    if (isInEntranceSightCone(bs.x, bs.z, 1.0)) return;
+    const g = new THREE.Group();
+    g.position.set(bs.x, 0, bs.z);
+    g.rotation.y = bs.rot;
+    const half = bs.len * 0.5;
+    const postH = 2.05;
+    [-1, 1].forEach((s) => {
+      const pBase = new THREE.Mesh(roundedBoxGeo(0.28, 0.10, 0.28, 0.04), matte(0xA98260, 0.86));
+      pBase.position.set(s * half, 0.05, 0);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.068, postH, 10), woodMat);
+      post.position.set(s * half, postH * 0.5, 0);
+      const topBall = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 6), goldMat);
+      topBall.position.set(s * half, postH + 0.05, 0);
+      g.add(pBase, post, topBall);
+    });
+    const y0 = postH - 0.12;
+    const curve = new THREE.QuadraticBezierCurve3(
+      new THREE.Vector3(-half, y0, 0),
+      new THREE.Vector3(0, y0 - 0.68, 0),
+      new THREE.Vector3(half, y0, 0)
+    );
+    const rope = new THREE.Mesh(new THREE.TubeGeometry(curve, 20, 0.015, 6, false), matte(0xE6DBC4, 0.88));
+    g.add(rope);
+    const nFlags = 8;
+    for (let i = 0; i < nFlags; i++) {
+      const u = (i + 0.5) / nFlags;
+      const pt = curve.getPoint(u);
+      const tan = curve.getTangent(u);
+      const fl = new THREE.Mesh(buntingFlagGeo, matte(buntingPalette[(i + bi) % buntingPalette.length], 0.84));
+      fl.position.copy(pt);
+      fl.rotation.z = Math.atan2(tan.y, tan.x);
+      g.add(fl);
+    }
+    root.add(g);
+    registerGrowProp(g, bs.zone, 0.18 + bi * 0.08);
+  });
+
+  // 路边彩色迷你小足球草簇（避开南门视线与道路中心）
+  const ballClusters = [
+    { x: 6.2,  z: 8.6 },
+    { x: -8.6, z: 10.6 },
+    { x: 9.8,  z: 18.8 },
+  ];
+  const miniBallGeo = new THREE.SphereGeometry(0.16, 12, 10);
+  const miniTuftGeo = new THREE.SphereGeometry(0.11, 8, 6);
+  ballClusters.forEach(({ x, z }) => {
+    if (isInEntranceSightCone(x, z, 0.8)) return;
+    if (exclusions.some(([ex, ez, r]) => Math.hypot(x - ex, z - ez) < Math.min(r, 4.0))) return;
+    const cg = new THREE.Group();
+    cg.position.set(x, 0, z);
+    [[-0.22, 0.18], [0.46, -0.08], [0.16, -0.32]].forEach(([tx, tz], ti) => {
+      const tuft = new THREE.Mesh(miniTuftGeo, matte(ti % 2 ? 0x8DB07A : 0xA4BE8E, 0.86));
+      tuft.scale.set(1.1, 0.65, 1.1);
+      tuft.position.set(tx, 0.04, tz);
+      cg.add(tuft);
+    });
+    [[0, 0, 0xFAF3E6, 0x5A73A2], [0.38, 0.14, 0xFAF3E6, 0xDC6B56], [0.15, -0.30, 0xF3D58C, 0x8AA5CF]].forEach(([bx, bz, cMain, cBelt]) => {
+      const b = new THREE.Mesh(miniBallGeo, matte(cMain, 0.82));
+      b.position.set(bx, 0.16, bz);
+      const belt = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.025, 6, 14), matte(cBelt, 0.82));
+      belt.position.set(bx, 0.16, bz);
+      belt.rotation.set(0.6, 0.4, 0);
+      cg.add(b, belt);
+    });
+    root.add(cg);
   });
 
   root.revealZoneProps = (zoneId) => {

@@ -134,6 +134,18 @@ export class PlayerStore {
     }
   }
 
+  getStarterCharacter() {
+    return this.profile?.starterCharId || null;
+  }
+
+  async setStarterCharacter(charId) {
+    if (!this.profile) await this.init();
+    this.profile.starterCharId = charId || 'lyu';
+    await this.adapter.saveProfile(this.profile);
+    this.emit();
+    return this.profile.starterCharId;
+  }
+
   async incrementStat(key, delta = 1) {
     if (!this.profile) await this.init();
     this.profile.stats[key] = (this.profile.stats[key] || 0) + delta;
