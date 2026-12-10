@@ -1,0 +1,477 @@
+{
+  "version": "10.5.0",
+  "seaBay": {
+    "cx": 45.2,
+    "cz": 35.8,
+    "bayRadius": 20
+  },
+  "stages": [
+    {
+      "id": "entrance",
+      "x": -7.2,
+      "z": 21.4,
+      "rotDeg": 20,
+      "scale": 1,
+      "focusRadius": 6.2,
+      "cam": {
+        "pitchDeg": 47,
+        "yawDeg": -32,
+        "zoom": 1.04,
+        "blend": 0.45
+      }
+    },
+    {
+      "id": "gacha",
+      "x": 0,
+      "z": 0,
+      "rotDeg": 0,
+      "scale": 1,
+      "focusRadius": 7.5,
+      "cam": {
+        "pitchDeg": 45,
+        "yawDeg": -30,
+        "zoom": 1.05,
+        "blend": 0.52
+      }
+    },
+    {
+      "id": "expedition",
+      "x": 0,
+      "z": -28,
+      "rotDeg": 0,
+      "scale": 1,
+      "focusRadius": 6,
+      "cam": {
+        "pitchDeg": 44,
+        "yawDeg": -32,
+        "zoom": 1.02,
+        "blend": 0.46
+      }
+    },
+    {
+      "id": "recruit_origin",
+      "x": -18.7,
+      "z": 17.8,
+      "rotDeg": -139,
+      "scale": 0.86,
+      "focusRadius": 5.8,
+      "cam": {
+        "pitchDeg": 45,
+        "yawDeg": -30,
+        "zoom": 1.24,
+        "blend": 0.62
+      }
+    },
+    {
+      "id": "star_movement",
+      "x": -24.3,
+      "z": 11,
+      "rotDeg": -119,
+      "scale": 0.9,
+      "focusRadius": 6,
+      "cam": {
+        "pitchDeg": 42,
+        "yawDeg": -30,
+        "zoom": 1.2,
+        "blend": 0.6
+      }
+    },
+    {
+      "id": "tsinghua",
+      "x": -27,
+      "z": 2.9,
+      "rotDeg": -98,
+      "scale": 0.9,
+      "focusRadius": 6.2,
+      "cam": {
+        "pitchDeg": 43,
+        "yawDeg": -26,
+        "zoom": 1.22,
+        "blend": 0.6
+      }
+    },
+    {
+      "id": "vienna_cup",
+      "x": -26.5,
+      "z": -5.4,
+      "rotDeg": -76,
+      "scale": 0.8,
+      "focusRadius": 5.8,
+      "cam": {
+        "pitchDeg": 43,
+        "yawDeg": -28,
+        "zoom": 1.12,
+        "blend": 0.62
+      }
+    },
+    {
+      "id": "kohler_cup",
+      "x": -22.3,
+      "z": -13.4,
+      "rotDeg": -54,
+      "scale": 0.78,
+      "focusRadius": 5.8,
+      "cam": {
+        "pitchDeg": 43,
+        "yawDeg": -28,
+        "zoom": 1.12,
+        "blend": 0.62
+      }
+    },
+    {
+      "id": "taodu_cup",
+      "x": -15.8,
+      "z": -20,
+      "rotDeg": -33,
+      "scale": 0.58,
+      "focusRadius": 6.2,
+      "cam": {
+        "pitchDeg": 38,
+        "yawDeg": -24,
+        "zoom": 1.12,
+        "blend": 0.68
+      }
+    },
+    {
+      "id": "holland_2024",
+      "x": 3.4,
+      "z": -24.4,
+      "rotDeg": 6,
+      "scale": 0.92,
+      "focusRadius": 6.2,
+      "cam": {
+        "pitchDeg": 44,
+        "yawDeg": -24,
+        "zoom": 1.08,
+        "blend": 0.6
+      }
+    },
+    {
+      "id": "villarreal_2025",
+      "x": 12.9,
+      "z": -21.6,
+      "rotDeg": 26,
+      "scale": 0.92,
+      "focusRadius": 6.2,
+      "cam": {
+        "pitchDeg": 44,
+        "yawDeg": -28,
+        "zoom": 1.08,
+        "blend": 0.6
+      }
+    },
+    {
+      "id": "italy_flip",
+      "x": 20.1,
+      "z": -15.5,
+      "rotDeg": 47,
+      "scale": 0.92,
+      "focusRadius": 6.5,
+      "cam": {
+        "pitchDeg": 40,
+        "yawDeg": -30,
+        "zoom": 1.08,
+        "blend": 0.58
+      }
+    },
+    {
+      "id": "hangzhou_tryout",
+      "x": 26.9,
+      "z": -0.4,
+      "rotDeg": 89,
+      "scale": 0.84,
+      "focusRadius": 6,
+      "cam": {
+        "pitchDeg": 43,
+        "yawDeg": -28,
+        "zoom": 1.12,
+        "blend": 0.6
+      }
+    },
+    {
+      "id": "pitch",
+      "x": 25.8,
+      "z": 7.9,
+      "rotDeg": 111,
+      "scale": 0.86,
+      "focusRadius": 6.2,
+      "cam": {
+        "pitchDeg": 45,
+        "yawDeg": -80,
+        "zoom": 1.09,
+        "blend": 0.62
+      }
+    },
+    {
+      "id": "porta_festa",
+      "x": 11,
+      "z": 22.1,
+      "rotDeg": 158,
+      "scale": 0.84,
+      "focusRadius": 6.2,
+      "cam": {
+        "pitchDeg": 42,
+        "yawDeg": -28,
+        "zoom": 1.1,
+        "blend": 0.6
+      }
+    },
+    {
+      "id": "locker",
+      "x": -10.8,
+      "z": -12.8,
+      "rotDeg": 35,
+      "scale": 0.62,
+      "focusRadius": 4.8,
+      "cam": {
+        "pitchDeg": 44,
+        "yawDeg": -38,
+        "zoom": 1.12,
+        "blend": 0.64
+      }
+    },
+    {
+      "id": "stadium_2034",
+      "x": -15.6,
+      "z": 1.4,
+      "rotDeg": 6,
+      "scale": 0.76,
+      "focusRadius": 10.8,
+      "cam": {
+        "pitchDeg": 38,
+        "yawDeg": -26,
+        "zoom": 0.82,
+        "blend": 0.72
+      }
+    },
+    {
+      "id": "brand_reserved",
+      "x": 12.1,
+      "z": -8.8,
+      "rotDeg": 59,
+      "scale": 1.48,
+      "focusRadius": 8.2,
+      "cam": {
+        "pitchDeg": 45,
+        "yawDeg": -32,
+        "zoom": 0.92,
+        "blend": 0.52
+      }
+    },
+    {
+      "id": "dream_space",
+      "x": 11.6,
+      "z": 10.6,
+      "rotDeg": -38,
+      "scale": 1,
+      "focusRadius": 8.4,
+      "cam": {
+        "pitchDeg": 45,
+        "yawDeg": -34,
+        "zoom": 0.92,
+        "blend": 0.54
+      }
+    }
+  ],
+  "outfitStations": [
+    {
+      "id": "damm",
+      "x": -6.7,
+      "z": -23.8,
+      "rotDeg": -13
+    },
+    {
+      "id": "villarreal",
+      "x": 9.6,
+      "z": -17.3,
+      "rotDeg": 26
+    },
+    {
+      "id": "lamasia",
+      "x": 25.5,
+      "z": -8.7,
+      "rotDeg": 67
+    },
+    {
+      "id": "espanyol",
+      "x": 21.9,
+      "z": 14.6,
+      "rotDeg": 129
+    }
+  ],
+  "standees": [
+    {
+      "id": "stand_flag_e",
+      "x": 22.8,
+      "z": 7.2,
+      "rotDeg": 0,
+      "scale": 1
+    },
+    {
+      "id": "stand_boots_e",
+      "x": 15.8,
+      "z": -5.2,
+      "rotDeg": 0,
+      "scale": 1
+    },
+    {
+      "id": "stand_trophy_w",
+      "x": -8.6,
+      "z": 2.2,
+      "rotDeg": 0,
+      "scale": 1
+    },
+    {
+      "id": "stand_bottle_l",
+      "x": -11.4,
+      "z": -9.8,
+      "rotDeg": 0,
+      "scale": 1
+    },
+    {
+      "id": "stand_scarf_n",
+      "x": -15.6,
+      "z": -15.2,
+      "rotDeg": 0,
+      "scale": 1
+    },
+    {
+      "id": "stand_trophy_i",
+      "x": 17.8,
+      "z": -12.4,
+      "rotDeg": 0,
+      "scale": 1
+    },
+    {
+      "id": "stand_flag_ent",
+      "x": -3.8,
+      "z": 18,
+      "rotDeg": 0,
+      "scale": 1
+    }
+  ],
+  "decals": [
+    {
+      "id": "dec_ticket",
+      "x": -5.4,
+      "z": 16.2,
+      "rotDeg": -12,
+      "scale": 1
+    },
+    {
+      "id": "dec_star_ent",
+      "x": -4.6,
+      "z": 18.2,
+      "rotDeg": 18,
+      "scale": 1
+    },
+    {
+      "id": "dec_sun",
+      "x": -5.6,
+      "z": -5.2,
+      "rotDeg": 10,
+      "scale": 1
+    },
+    {
+      "id": "dec_cloud",
+      "x": -4.4,
+      "z": -6.2,
+      "rotDeg": -5,
+      "scale": 1
+    },
+    {
+      "id": "dec_ball_hub",
+      "x": 4.6,
+      "z": 5,
+      "rotDeg": -18,
+      "scale": 1
+    },
+    {
+      "id": "dec_ch_paw1",
+      "x": -1.8,
+      "z": -13.2,
+      "rotDeg": -22,
+      "scale": 1
+    },
+    {
+      "id": "dec_ch_paw2",
+      "x": -1.2,
+      "z": -14.8,
+      "rotDeg": -16,
+      "scale": 1
+    },
+    {
+      "id": "dec_ch_paw3",
+      "x": -1,
+      "z": -16.4,
+      "rotDeg": -24,
+      "scale": 1
+    },
+    {
+      "id": "dec_cheer",
+      "x": 8.6,
+      "z": -4.8,
+      "rotDeg": -12,
+      "scale": 1
+    },
+    {
+      "id": "dec_tactics",
+      "x": 9.2,
+      "z": 3.4,
+      "rotDeg": -8,
+      "scale": 1
+    },
+    {
+      "id": "dec_twins",
+      "x": -7.8,
+      "z": 5.2,
+      "rotDeg": 7,
+      "scale": 1
+    },
+    {
+      "id": "dec_whistle",
+      "x": -6.8,
+      "z": -2.2,
+      "rotDeg": -18,
+      "scale": 1
+    },
+    {
+      "id": "dec_slalom",
+      "x": 7.4,
+      "z": 8.2,
+      "rotDeg": -36,
+      "scale": 1
+    },
+    {
+      "id": "dec_heart",
+      "x": 0.4,
+      "z": 17.6,
+      "rotDeg": 14,
+      "scale": 1
+    }
+  ],
+  "stations": [],
+  "groundTitles": [
+    {
+      "id": "title_18",
+      "x": 8.5,
+      "z": -2,
+      "rotDeg": 26,
+      "scale": 1
+    }
+  ],
+  "sceneryProps": [],
+  "customProps": [
+    {
+      "id": "ext_mascot_with_ne_01",
+      "type": "external_glb",
+      "fileName": "mascot_with_new_soccer_ball.glb",
+      "url": "./models/studio/ext_mascot_with_ne_01.glb",
+      "title": "ext_mascot_with_ne_01 · 📦 mascot_with_new_soccer_ball.glb",
+      "x": 11.4,
+      "z": -14.2,
+      "rotDeg": 56,
+      "scale": 2.12
+    }
+  ]
+}
