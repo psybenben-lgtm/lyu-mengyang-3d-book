@@ -18,8 +18,12 @@ import { RecruitScene } from './recruitScene.js';
 import { HangzhouTryout } from './hangzhouTryout.js';
 import { PortaFestaScene } from './portaFestaScene.js';
 import { Cup2034Scene } from './cup2034Scene.js';
+import { ViennaCupScene } from './viennaCupScene.js';
+import { KohlerCupScene } from './kohlerCupScene.js';
+import { TaoduCupScene } from './taoduCupScene.js';
 import { AnniversaryStage } from './anniversaryScenes.js';
 import { OutfitShow } from './outfitShow.js';
+import { SeaBayScene } from './seaBayScene.js';
 
 // 各板块工厂定义（按依赖顺序声明，支持通过 ctx.created 访问前置依赖）
 export const STAGE_FACTORIES = [
@@ -164,6 +168,38 @@ export const STAGE_FACTORIES = [
     },
   },
   {
+    id: 'vienna_cup',
+    modular: true,
+    create(cfg, ctx) {
+      return new ViennaCupScene(ctx.scene, ctx.world, cfg.x, cfg.z, {
+        ...cfg,
+        playerStore: ctx.playerStore,
+        onUnlock: () => ctx.getBagUI()?.refreshBagIcon?.(),
+      });
+    },
+  },
+  {
+    id: 'kohler_cup',
+    modular: true,
+    create(cfg, ctx) {
+      return new KohlerCupScene(ctx.scene, ctx.world, cfg.x, cfg.z, {
+        ...cfg,
+        playerStore: ctx.playerStore,
+        onUnlock: () => ctx.getBagUI()?.refreshBagIcon?.(),
+      });
+    },
+  },
+  {
+    id: 'taodu_cup',
+    modular: true,
+    create(cfg, ctx) {
+      return new TaoduCupScene(ctx.scene, ctx.world, {
+        ...cfg,
+        kind: 'taodu_cup',
+      });
+    },
+  },
+  {
     id: 'hangzhou_tryout',
     modular: true,
     create(cfg, ctx) {
@@ -243,15 +279,15 @@ export async function createStageSuite({
     if (def.modular) modularInteractives.push(inst);
   }
 
-  // 2034 杯 7 届立体赛历与成长看台联动挂载
+  // 2034 杯 7 届立体赛历与成长看台联动挂载（跟随看台坐标、朝向与缩圈缩放同步）
   const stadium2034Cfg = cfgs.stadium_2034;
   const cup2034Scene = new Cup2034Scene(scene, world, {
     id: 'cup2034',
     title: '2034杯立体赛历',
-    x: stadium2034Cfg.x + 0.5,
+    x: stadium2034Cfg.x + 0.35,
     z: stadium2034Cfg.z,
-    rotDeg: 0,
-    scale: 0.78,
+    rotDeg: stadium2034Cfg.rotDeg ?? 0,
+    scale: 0.78 * (stadium2034Cfg.scale ?? 1.0),
     buildSpeed: 1.0,
   });
   cup2034Scene.onChapterChange = (ch) => {
@@ -261,7 +297,13 @@ export async function createStageSuite({
   created.cup2034 = cup2034Scene;
   modularInteractives.splice(modularInteractives.indexOf(created.stadium_2034) + 1, 0, cup2034Scene);
 
-  // 球衣变身打卡与微缩舞台背景
+  // 东南军工探索外海与可登船码头（与 paper.js 海岸 SDF 严丝合缝耦合）
+  const seaBayCfg = ctx.manifest.seaBay || {};
+  const seaBayScene = new SeaBayScene(scene, world, seaBayCfg);
+  created.sea_bay = seaBayScene;
+  modularInteractives.push(seaBayScene);
+
+  // 球衣变身打卡与微缩舞台背景（沿铁路方向顺时针旋转摆放）
   const outfitVirtualOwner = { state: 'ready', cx: 0, cz: 0, rotY: 0, scale: 1.0, root: scene };
   const outfitShow = new OutfitShow(
     scene,
@@ -271,13 +313,17 @@ export async function createStageSuite({
 
   const anniversaryBackdrops = (manifest.outfitStations || [])
     .filter((cfg) => cfg.id === 'damm' || cfg.id === 'lamasia' || cfg.id === 'espanyol')
-    .map((cfg) => new AnniversaryStage(scene, world, {
-      id: `bg_${cfg.id}`,
-      kind: cfg.id === 'lamasia' ? 'lamasia' : 'spain',
-      x: cfg.x,
-      z: cfg.z - 2.4,
-      scale: 0.72,
-    }));
+    .map((cfg) => {
+      const ry = THREE.MathUtils.degToRad(-(cfg.rotDeg || 0));
+      return new AnniversaryStage(scene, world, {
+        id: `bg_${cfg.id}`,
+        kind: cfg.id === 'lamasia' ? 'lamasia' : 'spain',
+        x: cfg.x - Math.sin(ry) * 1.15,
+        z: cfg.z - Math.cos(ry) * 1.15,
+        rotDeg: cfg.rotDeg || 0,
+        scale: 0.64,
+      });
+    });
   modularInteractives.push(...anniversaryBackdrops);
 
   await Promise.all([
@@ -285,9 +331,14 @@ export async function createStageSuite({
     ...anniversaryBackdrops.map((st) => st.init?.()),
   ]);
 
-  // 注册进 studio registry
+  // 注册进 studio registry（含换装站点映射，供 ?studio=1 实时拖拽同步）
   for (const [id, inst] of Object.entries(created)) {
     registry.stages.set(id, inst);
+  }
+  registry.outfitStations = new Map();
+  for (const st of outfitShow.stations) {
+    const bd = anniversaryBackdrops.find((b) => b.id === `bg_${st.id}`) || null;
+    registry.outfitStations.set(st.id, { station: st, backdrop: bd });
   }
   if (created.expedition?.dioramaStages) {
     for (const [k, proxy] of created.expedition.dioramaStages.entries()) {
@@ -298,8 +349,9 @@ export async function createStageSuite({
   // 构建标准顺序 allStageEntries（供主循环触发与 F2/F3/QA 检索）
   const orderedIds = [
     'gacha', 'expedition', 'recruit_origin', 'tsinghua', 'star_movement',
+    'vienna_cup', 'kohler_cup', 'taodu_cup',
     'italy_flip', 'hangzhou_tryout', 'pitch', 'porta_festa', 'locker',
-    'entrance', 'stadium_2034', 'cup2034', 'brand_reserved', 'dream_space',
+    'entrance', 'stadium_2034', 'cup2034', 'brand_reserved', 'dream_space', 'sea_bay',
   ];
   const allStageEntries = [];
   for (const id of orderedIds) {
@@ -307,7 +359,16 @@ export async function createStageSuite({
     if (!inst) continue;
     const cfg = id === 'cup2034'
       ? { ...stadium2034Cfg, id: 'cup2034', focusRadius: 10.5 }
-      : cfgs[id];
+      : id === 'sea_bay'
+        ? {
+            id: 'sea_bay',
+            title: '军工外海码头',
+            x: seaBayCfg.dockPos?.[0] ?? 33.5,
+            z: seaBayCfg.dockPos?.[1] ?? 28.8,
+            focusRadius: 7.5,
+            cam: { pitchDeg: 40, yawDeg: -28, zoom: 0.96, blend: 0.45 },
+          }
+        : cfgs[id];
     allStageEntries.push({ cfg, inst });
   }
 

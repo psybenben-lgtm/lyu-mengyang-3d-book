@@ -1,11 +1,11 @@
 // ============================================================================
-// 十年远征列车 · 贴地环园铁路与逐站展开大事件场地（expeditionRailway.js）
+// 十年远征列车 · 贴地环园铁路与外环 16 站大事件（expeditionRailway.js）
 // 核心升级：
-//   1. 全程贴地波形闭合铁轨（无头顶高架桥！南侧入园路口设可爱平交道口木板与红白栏杆）
-//   2. 列车站点与大事件展区空地深度融合：每个北方年份站台旁均预留独立活动草坪，
-//      当前以旧大事记微缩模型占位，2026 冠军港直接衔接意大利空翻与 Brava 点球双主舞台
-//   3. 保留并升级「十周年列车展开动效」：列车鸣笛驶过各站，依次生长展开站台与对应展区，
-//      支持点击站点弹出故事卡片并收集十周年星章兑换抽卡券！
+//   1. 全程贴地波形闭合铁轨（无高架桥！南门 108° + 军工码头 46° 双贴地木板平交道口）
+//   2. 外环 16 座顺时针站点（5 大站 + 11 轻站）均落于铁轨外侧，正面朝向园内，绝不穿内区
+//   3. 5 座大站参考图 1 车站精致细节：暖砖红双层斜顶雨棚、扇贝檐、立体年份牌、复古圆钟、
+//      出发铜铃、行李箱与盆栽、随风实时摆动的彩色三角拉绳彩旗、10 号绿杆暖光路灯
+//   4. 100% 保留原有精美小火车模型与 2024 风车 / 2025 黄潜微缩展区联动
 // ============================================================================
 import * as THREE from 'three';
 import {
@@ -13,115 +13,100 @@ import {
   makeCrayonPadSprite, makePortalArrow, makeMiniCritter, makeMiniTrophy,
   makeFlagMesh, easeOutBack,
 } from './clayHelpers.js';
-import { FONT } from '../textures.js';
+import { canvasTexture, FONT } from '../textures.js';
 import { sfx } from '../audio.js';
 import { getStoryDialogueUI } from '../ui/dialogueBox.js';
 
 const STATION_DEFS = [
   {
-    id: 'st_2017',
-    year: '2017·08',
-    title: '2017·08 始发站 · 一纸招募',
-    thDeg: -162,
-    stageId: 'recruit_origin',
-    prop: 'compact_marker',
-    speaker: '2017·08 始发站 · 一纸招募',
-    speakerColor: '#D95448',
-    storyHtml: '<b>2017 年 8 月</b>，董路在线上发布一纸招募，首批 2009 级中国足球小将跨城集结，十年远征正式启程！站台旁即是「一纸招募」互动展区。',
+    id: 'st_01', num: '01', year: '2017·08', title: '2017·08 一纸招募 · 始发大站',
+    thDeg: 133, stageId: 'recruit_origin', prop: 'origin_2017', tier: 'major',
+    speaker: '01 始发大站 · 2017·08 一纸招募', speakerColor: '#C27460',
+    storyHtml: '<b>2017 年 8 月</b>，董路在线上发布一纸招募，首批 2009 级中国足球小将跨城集结，十年远征正式启程！',
   },
   {
-    id: 'st_2018_12',
-    year: '2018·12',
-    title: '2018·12 · 清华附中签约',
-    thDeg: -138,
-    stageId: 'tsinghua',
-    prop: 'compact_marker',
-    speaker: '2018·12 站台 · 清华附中',
-    speakerColor: '#74508C',
-    storyHtml: '<b>2018 年 12 月 28 日</b>，首批 8 名 2009 级小将签约入读清华附中马约翰班，踏上兼顾学业与足球的体教融合之路！',
-  },
-  {
-    id: 'st_2018_08',
-    year: '2018·08',
-    title: '2018·08 · 德国广域星空杯',
-    thDeg: -114,
-    stageId: 'star_movement',
-    prop: 'compact_marker',
-    speaker: '2018·08 站台 · 德国首冠',
-    speakerColor: '#28478A',
+    id: 'st_02', num: '02', year: '2018·08', title: '2018·08 · 德国星空杯首冠',
+    thDeg: 153, stageId: 'star_movement', prop: 'flag_only', tier: 'light',
+    speaker: '02 站台 · 2018·08 德国星空杯首冠', speakerColor: '#28478A',
     storyHtml: '<b>2018 年 8 月</b>，2009 级远赴德国韦尼格罗德五战全胜，决赛 4:1 再胜多特蒙德梯队，拿下队史首个欧洲冠军！',
   },
   {
-    id: 'st_2019',
-    year: '2019',
-    title: '2019 · 欧洲拉练站',
-    thDeg: -102,
-    prop: 'flag_only',
-    speaker: '2019 站台 · 欧洲历练',
-    speakerColor: '#C9704C',
-    storyHtml: '<b>2019 年</b>小将们持续征战欧洲高水平青少年邀请赛，积累实战经验。',
+    id: 'st_03', num: '03', year: '2018·12', title: '2018·12 · 清华附中签约大站',
+    thDeg: 173, stageId: 'tsinghua', prop: 'compact_marker', tier: 'major',
+    speaker: '03 大站 · 2018·12 清华附中马约翰班', speakerColor: '#74508C',
+    storyHtml: '<b>2018 年 12 月 28 日</b>，首批 8 名 2009 级小将签约入读清华附中马约翰班，踏上体教融合之路！',
   },
   {
-    id: 'st_2020_22',
-    year: '2020–22',
-    title: '2020–2022 · 留白坚守站',
-    thDeg: -95,
-    prop: 'flag_only',
-    speaker: '2020–2022 · 留白坚守',
-    speakerColor: '#7A7268',
-    storyHtml: '<b>2020–2022</b> 三年特殊时期依然在绿茵场日复一日打磨基本功，积蓄爆发力量。',
+    id: 'st_04', num: '04', year: '2019·06', title: '2019·06 · 维也纳奥地利世冠杯',
+    thDeg: -167, stageId: 'vienna_cup', prop: 'flag_only', tier: 'light',
+    speaker: '04 站台 · 2019·06 维也纳奥地利世冠杯', speakerColor: '#D9483B',
+    storyHtml: '<b>2019 年 6 月</b>，14 名中国足球小将远征奥地利维也纳世冠杯 U10 全球总决赛，3:1 逆转利物浦收获冠军组第 5 名！',
   },
   {
-    id: 'st_2023',
-    year: '2023·04',
-    title: '2023·04 · 留洋启程 · 达姆 U14',
-    thDeg: -88,
-    prop: 'compact_marker',
-    speaker: '2023·04 站台 · 达姆 U14',
-    speakerColor: '#D95448',
-    storyHtml: '<b>2023 年 4 月</b>，邝兆镭加盟西班牙达姆 U14，站台旁可体验红白球衣变身！',
+    id: 'st_05', num: '05', year: '2020·10', title: '2020·10 · 科勒全国总冠军',
+    thDeg: -146, stageId: 'kohler_cup', prop: 'flag_only', tier: 'light',
+    speaker: '05 站台 · 2020·10 科勒全国青少年总决赛', speakerColor: '#2E7D4A',
+    storyHtml: '<b>2020 年 10 月</b>上海市民体育公园总决赛，中国足球小将 2:0 战胜对手夺得科勒全国总冠军！',
   },
   {
-    id: 'st_2024',
-    year: '2024',
-    title: '2024 · 荷兰 Marveld 杯',
-    thDeg: -66,
-    prop: 'flag_only',
-    speaker: '2024 站台 · 荷兰风车',
-    speakerColor: '#3B7A69',
-    storyHtml: '<b>2024 年</b>荷兰 Marveld 国际杯 2:0 胜多特蒙德、1:1 战平巴萨，展现中国少年风采。',
+    id: 'st_06', num: '06', year: '2021·10', title: '2021·10 · 陶都杯点球夺冠',
+    thDeg: -125, stageId: 'taodu_cup', prop: 'flag_only', tier: 'light',
+    speaker: '06 站台 · 2021·10 陶都体彩杯点球夺冠', speakerColor: '#B85D3B',
+    storyHtml: '<b>2021 年 10 月</b>江苏宜兴陶都体彩杯决赛点球大战，小将与门将联手以 4:3 战胜恒大虎队捧起冠军奖杯！',
   },
   {
-    id: 'st_2025',
-    year: '2025',
-    title: '2025 · 逐梦西甲 · 黄潜启航',
-    thDeg: -46,
-    prop: 'flag_only',
-    speaker: '2025 站台 · 西甲启航',
-    speakerColor: '#B88435',
-    storyHtml: '<b>2025 年</b>小将梯队接连登陆西班牙高水平青训体系，站台旁可体验黄潜球衣变身！',
+    id: 'st_07', num: '07', year: '2023·04', title: '2023·04 · 达姆 U14 留洋大站',
+    thDeg: -104, prop: 'compact_marker', tier: 'major',
+    speaker: '07 大站 · 2023·04 达姆 U14 留洋', speakerColor: '#D95448',
+    storyHtml: '<b>2023 年 4 月</b>，邝兆镭加盟西班牙达姆 U14。',
   },
   {
-    id: 'st_2026',
-    year: '2026',
-    title: '2026 · 小将的今年荣耀站',
-    thDeg: -14,
-    stageId: 'italy_flip',
-    prop: 'port_terminal',
-    speaker: '2026 · 小将的今年荣耀站',
-    speakerColor: '#3554A8',
-    storyHtml: '<b>2026 小将的今年荣耀！</b>沿时间线直通意大利空翻、Brava 点球、拉玛西亚、杭州女足、西班牙人及日本两天两冠六大事件展区！',
+    id: 'st_08', num: '08', year: '2024·05', title: '2024·05 · 荷兰风车远征',
+    thDeg: -83, prop: 'diorama_2024', tier: 'light',
+    speaker: '08 站台 · 2024 荷兰 Marveld 杯', speakerColor: '#3B7A69',
+    storyHtml: '<b>2024 年 5 月</b>荷兰 Marveld 国际杯 2:0 胜多特蒙德、1:1 战平巴萨，内侧对应荷兰风车展台！',
   },
   {
-    id: 'st_2034',
-    year: '2034',
-    title: '2034 终点站 · 苏州成长看台',
-    thDeg: 173,
-    stageId: 'stadium_2034',
-    prop: 'terminal_2034',
-    speaker: '2034 终点站 · 苏州主场',
-    speakerColor: '#C9704C',
-    storyHtml: '<b>顺时针九站压轴总终点！</b>列车绕过南半环护送奖杯抵达正西 2034 杯成长看台，翻开场前立体赛历，一览七届逐梦历程！',
+    id: 'st_09', num: '09', year: '2025', title: '2025 · 西甲黄潜征程',
+    thDeg: -62, prop: 'diorama_2025', tier: 'light',
+    speaker: '09 站台 · 2025 西甲比利亚雷亚尔', speakerColor: '#B88435',
+    storyHtml: '<b>2025 年</b>小将梯队接连登陆西班牙高水平青训体系。',
+  },
+  {
+    id: 'st_10', num: '10', year: '2026·04', title: '2026·04 · 意大利夺冠空翻大站',
+    thDeg: -41, stageId: 'italy_flip', prop: 'compact_marker', tier: 'major',
+    speaker: '10 大站 · 2026·04 意大利夺冠空翻', speakerColor: '#3554A8',
+    storyHtml: '<b>2026 年 4 月</b>，小将夺得意大利国际邀请赛冠军，金志轩经典空翻点燃内侧意大利广场！',
+  },
+  {
+    id: 'st_11', num: '11', year: '2026·05', title: '2026·05 · 拉玛西亚交流',
+    thDeg: -21, prop: 'flag_only', tier: 'light',
+    speaker: '11 站台 · 2026·05 拉玛西亚交流', speakerColor: '#A8324C',
+    storyHtml: '<b>2026 年 5 月</b>，李昊炎签约巴萨拉玛西亚青训体系，站台内侧可体验拉玛西亚红蓝拱门变身！',
+  },
+  {
+    id: 'st_12', num: '12', year: '2026·06', title: '2026·06 · 杭州女足选拔',
+    thDeg: -1, stageId: 'hangzhou_tryout', prop: 'flag_only', tier: 'light',
+    speaker: '12 站台 · 2026·06 杭州女足选拔', speakerColor: '#C95D48',
+    storyHtml: '<b>2026 年 6 月</b>，中国足球小将杭州女足首批选拔启幕，更多女孩站上绿茵舞台！',
+  },
+  {
+    id: 'st_13', num: '13', year: '2026·07', title: '2026·07 · Brava 点球舞台大站',
+    thDeg: 19, stageId: 'pitch', prop: 'port_terminal', tier: 'major',
+    speaker: '13 大站 · 2026·07 Brava 点球舞台', speakerColor: '#3554A8',
+    storyHtml: '<b>2026 年 7 月</b>，内侧即为 Brava 射门点球舞台，一脚劲射记录高光时刻！',
+  },
+  {
+    id: 'st_14', num: '14', year: '2026·08', title: '2026·08 · 西班牙人梯队',
+    thDeg: 37, prop: 'flag_only', tier: 'light',
+    speaker: '14 站台 · 2026·08 西班牙人梯队', speakerColor: '#2E6CB8',
+    storyHtml: '<b>2026 年 8 月</b>，吕孟洋加盟皇家西班牙人青训，站台内侧支持西班牙人球衣变身体验！',
+  },
+  {
+    id: 'st_15', num: '15', year: '2026·10', title: '2026·10 · 日本 PORTA 双冠终点',
+    thDeg: 66, stageId: 'porta_festa', prop: 'flag_only', tier: 'light',
+    speaker: '15 终点站 · 2026·10 日本 PORTA 双冠', speakerColor: '#C95D48',
+    storyHtml: '<b>2026 年 10 月</b>，2016 级在日本 PORTA FESTA ELITE 两天连夺两冠，绕环十周年旅程在此圆满呼应南门！',
   },
 ];
 
@@ -146,12 +131,13 @@ export class ExpeditionRailway {
     this.buildTime = 0;
 
     this.railwayConfig = {
-      rx: railwayConfig?.rx ?? 35.8,
-      rz: railwayConfig?.rz ?? 32.2,
-      wave: railwayConfig?.wave ?? 0.025,
+      rx: railwayConfig?.rx ?? 32.8,
+      rz: railwayConfig?.rz ?? 30.2,
+      wave: railwayConfig?.wave ?? 0.02,
       bedHalfWidth: railwayConfig?.bedHalfWidth ?? 1.05,
       flat: true,
       crossingDeg: railwayConfig?.crossingDeg ?? 108,
+      pierCrossingDeg: railwayConfig?.pierCrossingDeg ?? 51,
     };
     this.manifestStages = manifestStages || [];
 
@@ -186,6 +172,9 @@ export class ExpeditionRailway {
     this.clickables = [];
     this.spinners = [];
     this.qSprites = [];
+    this.wavingFlags = [];
+    this.clockHands = [];
+    this.bellClappers = [];
     this.portalArrow = null;
     this.portalHit = null;
 
@@ -304,7 +293,7 @@ export class ExpeditionRailway {
         sfx.trainWhistle?.();
       };
       const tourBtn = document.createElement('button');
-      tourBtn.textContent = '✨ 十周年全线巡礼';
+      tourBtn.textContent = '✨ 小将历史全线巡礼';
       tourBtn.style.cssText = `border:1.5px solid #3A322C;background:#3554A8;color:#FFFDF8;border-radius:999px;padding:4px 11px;font-family:${FONT};font-size:12px;cursor:pointer;`;
       tourBtn.onclick = (e) => {
         e.stopPropagation();
@@ -473,45 +462,46 @@ export class ExpeditionRailway {
     ties.frustumCulled = false;
     this.root.add(ties);
 
-    // 4. 南口入园大道交叉处：完全贴地（高 <= 0.08u）的手绘木板平交道口 + 两侧低矮警示桩（绝不立高杆/拱门挡镜头！）
-    const crossCenterDeg = this.railwayConfig.crossingDeg ?? 108;
-    const crossU = this.angleToU(crossCenterDeg);
-    const crossP = this.railCurve.getPointAt(crossU);
-    const crossT = this.railCurve.getTangentAt(crossU).normalize();
-    const crossYaw = Math.atan2(-crossT.z, crossT.x);
-    const crossingGrp = new THREE.Group();
-    crossingGrp.position.set(crossP.x, 0, crossP.z);
-    crossingGrp.rotation.y = crossYaw;
+    // 4. 双平交道口：南口入园大道 (108°) + 军工跨海木栈桥道口 (46°)，均贴地平铺（高 <= 0.08u，0 视线遮挡）
+    const buildFlatCrossing = (deg, plankW = 5.4) => {
+      const crossU = this.angleToU(deg);
+      const crossP = this.railCurve.getPointAt(crossU);
+      const crossT = this.railCurve.getTangentAt(crossU).normalize();
+      const crossYaw = Math.atan2(-crossT.z, crossT.x);
+      const crossingGrp = new THREE.Group();
+      crossingGrp.position.set(crossP.x, 0, crossP.z);
+      crossingGrp.rotation.y = crossYaw;
 
-    // 7 条紧贴铁轨平铺的暖色木板（总高度 0.065u <= 0.08u，与入园大道齐平过渡）
-    const plankMatA = clayMat(0xD8B486, 0.88);
-    const plankMatB = clayMat(0xC9A172, 0.88);
-    const plankW = 5.4;
-    for (let pi = -3; pi <= 3; pi++) {
-      const plank = new THREE.Mesh(
-        roundedBoxGeo(plankW, 0.055, 0.30, 0.018),
-        pi % 2 === 0 ? plankMatA : plankMatB
-      );
-      plank.position.set(0, 0.036, pi * 0.33);
-      crossingGrp.add(plank);
-    }
-    // 两侧低矮圆头警示木桩（高度仅 0.44u，且退至道口左右边缘外，0 视线遮挡）
-    const bollardGeo = new THREE.CylinderGeometry(0.085, 0.105, 0.40, 10);
-    const stripeGeo = new THREE.CylinderGeometry(0.092, 0.092, 0.10, 10);
-    const capGeo = new THREE.SphereGeometry(0.09, 10, 8);
-    const creamMat = clayMat(0xFAF3E6, 0.84);
-    const coralMat = clayMat(0xE0675A, 0.82);
-    const goldMat = clayMat(0xF2C866, 0.78);
-    [[-3.15, -1.35], [3.15, -1.35], [-3.15, 1.35], [3.15, 1.35]].forEach(([bx, bz]) => {
-      const post = new THREE.Mesh(bollardGeo, creamMat);
-      post.position.set(bx, 0.20, bz);
-      const band = new THREE.Mesh(stripeGeo, coralMat);
-      band.position.set(bx, 0.28, bz);
-      const cap = new THREE.Mesh(capGeo, goldMat);
-      cap.position.set(bx, 0.41, bz);
-      crossingGrp.add(post, band, cap);
-    });
-    this.root.add(crossingGrp);
+      const plankMatA = clayMat(0xD8B486, 0.88);
+      const plankMatB = clayMat(0xC9A172, 0.88);
+      for (let pi = -3; pi <= 3; pi++) {
+        const plank = new THREE.Mesh(
+          roundedBoxGeo(plankW, 0.055, 0.30, 0.018),
+          pi % 2 === 0 ? plankMatA : plankMatB
+        );
+        plank.position.set(0, 0.036, pi * 0.33);
+        crossingGrp.add(plank);
+      }
+      const bollardGeo = new THREE.CylinderGeometry(0.08, 0.10, 0.38, 10);
+      const stripeGeo = new THREE.CylinderGeometry(0.088, 0.088, 0.09, 10);
+      const capGeo = new THREE.SphereGeometry(0.085, 10, 8);
+      const creamMat = clayMat(0xFAF3E6, 0.84);
+      const coralMat = clayMat(0xE0675A, 0.82);
+      const goldMat = clayMat(0xF2C866, 0.78);
+      const bxOff = plankW * 0.5 + 0.42;
+      [[-bxOff, -1.35], [bxOff, -1.35], [-bxOff, 1.35], [bxOff, 1.35]].forEach(([bx, bz]) => {
+        const post = new THREE.Mesh(bollardGeo, creamMat);
+        post.position.set(bx, 0.19, bz);
+        const band = new THREE.Mesh(stripeGeo, coralMat);
+        band.position.set(bx, 0.27, bz);
+        const cap = new THREE.Mesh(capGeo, goldMat);
+        cap.position.set(bx, 0.39, bz);
+        crossingGrp.add(post, band, cap);
+      });
+      this.root.add(crossingGrp);
+    };
+    buildFlatCrossing(this.railwayConfig.crossingDeg ?? 108, 5.4);
+    buildFlatCrossing(this.railwayConfig.pierCrossingDeg ?? 46, 3.8);
   }
 
   buildTrain() {
@@ -656,103 +646,378 @@ export class ExpeditionRailway {
     }
   }
 
+  getStationWorldPositions() {
+    return this.stations.map((st) => ({
+      id: st.def.id,
+      x: st.stGrp.position.x,
+      z: st.stGrp.position.z,
+      r: st.isMajor ? 4.8 : 3.2,
+    }));
+  }
+
+  _buildStationClock(bgMat, darkMat, coralMat, trimMat) {
+    const clock = new THREE.Group();
+    const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.06, 20), trimMat);
+    bezel.rotation.x = Math.PI / 2;
+    const cc = document.createElement('canvas');
+    cc.width = 128;
+    cc.height = 128;
+    const ctx = cc.getContext('2d');
+    ctx.fillStyle = '#FBF5E9';
+    ctx.beginPath(); ctx.arc(64, 64, 58, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#5A4638';
+    for (let i = 0; i < 12; i++) {
+      const a = (i * Math.PI) / 6;
+      ctx.beginPath();
+      ctx.arc(64 + Math.cos(a) * 44, 64 + Math.sin(a) * 44, i % 3 ? 2.5 : 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const faceTex = canvasTexture(cc);
+    const face = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.30, 0.30),
+      new THREE.MeshBasicMaterial({ map: faceTex, toneMapped: false })
+    );
+    face.position.z = 0.036;
+    const hh = new THREE.Group();
+    hh.position.z = 0.044;
+    const hHand = new THREE.Mesh(roundedBoxGeo(0.024, 0.09, 0.012, 0.004), darkMat);
+    hHand.position.y = 0.04;
+    hh.add(hHand);
+    const mh = new THREE.Group();
+    mh.position.z = 0.048;
+    const mHand = new THREE.Mesh(roundedBoxGeo(0.016, 0.12, 0.012, 0.004), coralMat);
+    mHand.position.y = 0.055;
+    mh.add(mHand);
+    clock.add(bezel, face, hh, mh);
+    this.clockHands.push({ hh, mh });
+    return clock;
+  }
+
+  _buildWavingBunting(len = 4.6, yHang = 1.92) {
+    const g = new THREE.Group();
+    const half = len * 0.5;
+    const curve = new THREE.QuadraticBezierCurve3(
+      new THREE.Vector3(-half, yHang, 0),
+      new THREE.Vector3(0, yHang - 0.34, 0.06),
+      new THREE.Vector3(half, yHang, 0)
+    );
+    const rope = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.014, 6, false), clayMat(0xE6DBC4, 0.88));
+    g.add(rope);
+    const flagShape = new THREE.Shape();
+    flagShape.moveTo(-0.12, 0);
+    flagShape.lineTo(0.12, 0);
+    flagShape.lineTo(0, -0.24);
+    flagShape.closePath();
+    const flagGeo = new THREE.ExtrudeGeometry(flagShape, { depth: 0.012, bevelEnabled: false });
+    const cols = [0xE59482, 0xF3D58C, 0x8AA5CF, 0xA9D2C1, 0xF2BCB2, 0xFBF5E9];
+    const count = Math.max(5, Math.round(len / 0.42));
+    for (let i = 0; i < count; i++) {
+      const u = (i + 0.5) / count;
+      const pt = curve.getPoint(u);
+      const tan = curve.getTangent(u);
+      const pv = new THREE.Group();
+      pv.position.copy(pt);
+      pv.rotation.z = Math.atan2(tan.y, tan.x);
+      const m = new THREE.Mesh(flagGeo, clayMat(cols[i % cols.length], 0.84));
+      m.position.y = -0.005;
+      pv.add(m);
+      g.add(pv);
+      this.wavingFlags.push({ pv, phase: i * 0.72 + this.wavingFlags.length * 0.3 });
+    }
+    return g;
+  }
+
+  _buildStationLamp10(bannerCol = 0xE59482) {
+    const g = new THREE.Group();
+    const poleMat = clayMat(0x6F8C7A, 0.82);
+    const goldMat = clayMat(0xF3D58C, 0.78);
+    const base = new THREE.Mesh(roundedBoxGeo(0.36, 0.14, 0.36, 0.05), poleMat);
+    base.position.y = 0.07;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 1.55, 10), poleMat);
+    pole.position.y = 0.88;
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.02, 6, 12), goldMat);
+    collar.rotation.x = Math.PI / 2;
+    collar.position.y = 0.65;
+    const globe = new THREE.Mesh(
+      new THREE.SphereGeometry(0.18, 14, 12),
+      new THREE.MeshStandardMaterial({ color: 0xFFF3D2, emissive: 0xFFD98A, emissiveIntensity: 0.78, roughness: 0.55 })
+    );
+    globe.position.y = 1.72;
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.12, 12), poleMat);
+    cap.position.y = 1.88;
+    const arm = new THREE.Mesh(roundedBoxGeo(0.30, 0.03, 0.03, 0.01), poleMat);
+    arm.position.set(0.15, 1.42, 0);
+    const plate = new THREE.Mesh(roundedBoxGeo(0.26, 0.42, 0.03, 0.04), clayMat(bannerCol, 0.84));
+    plate.position.set(0.22, 1.18, 0);
+    const tex10 = makeSignTex(['10', 'TH'], {
+      w: 112, h: 176, bg: '#FBF5E9', fg: '#5A4638', fg2: '#C2604F', border: '#E59482', fs: 62, fs2: 24, radius: 18,
+    });
+    const f1 = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 0.30), new THREE.MeshBasicMaterial({ map: tex10, toneMapped: false }));
+    f1.position.set(0.22, 1.18, 0.019);
+    const f2 = f1.clone();
+    f2.position.z = -0.019;
+    f2.rotation.y = Math.PI;
+    g.add(base, pole, collar, globe, cap, arm, plate, f1, f2);
+    return g;
+  }
+
   buildStations() {
-    const majorIds = new Set(['st_2017', 'st_2018_12', 'st_2018_08', 'st_2023', 'st_2024', 'st_2025', 'st_2026', 'st_2034']);
-    const stationAccentCols = [0xD95448, 0x74508C, 0x28478A, 0xC9704C, 0x7A7268, 0xD95448, 0x3B7A69, 0xC8922A, 0x3554A8, 0xC9704C];
+    const stationAccentCols = [
+      0xC27460, 0xD97B56, 0xC9704C, 0x8C6B52, 0x28478A, 0x74508C, 0xC9704C, 0x7A7268,
+      0xD95448, 0x5B8EC9, 0x3B7A69, 0xB88435, 0x3554A8, 0xA8324C, 0x3554A8, 0xC95D48,
+    ];
+    const brickMat = clayMat(0xC27460, 0.84);
+    const woodMat = clayMat(0xB98C66, 0.86);
+    const woodLightMat = clayMat(0xDDBF98, 0.86);
+    const creamMat = clayMat(0xFBF5E9, 0.85);
+    const milkMat = clayMat(0xD5BA98, 0.85);
+    const darkMat = clayMat(0x5A4638, 0.86);
+    const coralMat = clayMat(0xE59482, 0.84);
+    const butterMat = clayMat(0xF3D58C, 0.82);
 
     STATION_DEFS.forEach((def, idx) => {
       const u = this.angleToU(def.thDeg);
       const p = this.railCurve.getPointAt(u);
       const t = this.railCurve.getTangentAt(u);
       const inward = new THREE.Vector3(-p.x, 0, -p.z).normalize();
+      const outward = inward.clone().negate();
       const accent = stationAccentCols[idx % stationAccentCols.length];
 
-      // 绘本火车站建筑主体（高台+安全线+台阶+striped雨棚+候车长椅+车站名牌+上车呼唤牌）
+      // 全部 16 座车站建于铁轨外侧，局部 +Z 正面朝向铁轨与园内，彻底避免内圈穿模
+      const isMajor = def.tier === 'major';
+      const stOffset = isMajor ? 2.85 : 2.35;
       const stGrp = new THREE.Group();
-      stGrp.position.set(p.x + inward.x * 2.3, 0, p.z + inward.z * 2.3);
+      stGrp.position.set(p.x + outward.x * stOffset, 0, p.z + outward.z * stOffset);
       stGrp.rotation.y = Math.atan2(-t.z, t.x);
 
-      const isTerminal = def.prop === 'port_terminal' || def.prop === 'terminal_2034';
-      const isMajor = majorIds.has(def.id);
-      const platLen = isTerminal ? 5.6 : isMajor ? 4.4 : 3.2;
+      const platLen = isMajor ? 5.4 : 2.9;
+      const platDepth = isMajor ? 2.05 : 1.38;
+      const platZ = isMajor ? -0.55 : -0.32;
 
-      const deck = new THREE.Mesh(roundedBoxGeo(platLen, 0.36, 1.75, 0.08), clayMat(0xFAF3E6, 0.86));
-      deck.position.y = 0.18;
-      // 靠铁轨一侧黄色安全停靠线
-      const safetyLine = new THREE.Mesh(roundedBoxGeo(platLen - 0.14, 0.04, 0.14, 0.02), clayMat(0xF2C866, 0.80));
-      safetyLine.position.set(0, 0.37, -0.72);
-      // 站台内侧迎宾台阶（通向各自展区）
-      const step = new THREE.Mesh(roundedBoxGeo(1.85, 0.16, 0.44, 0.04), clayMat(0xE8D8BA, 0.88));
-      step.position.set(0, 0.08, 0.96);
-      stGrp.add(deck, safetyLine, step);
+      // 木甲板站台 + 黄色安全线 + 台阶
+      const deck = new THREE.Mesh(roundedBoxGeo(platLen, 0.34, platDepth, 0.08), woodMat);
+      deck.position.set(0, 0.17, platZ);
+      const plankStrip = new THREE.Mesh(roundedBoxGeo(platLen - 0.18, 0.04, platDepth - 0.24, 0.03), woodLightMat);
+      plankStrip.position.set(0, 0.35, platZ);
+      const safetyLine = new THREE.Mesh(roundedBoxGeo(platLen - 0.16, 0.045, 0.12, 0.02), butterMat);
+      safetyLine.position.set(0, 0.36, platZ + platDepth * 0.5 - 0.16);
+      stGrp.add(deck, plankStrip, safetyLine);
+
+      // 两侧暖木迎宾台阶
+      [-1, 1].forEach((s) => {
+        const stp = new THREE.Mesh(roundedBoxGeo(0.46, 0.16, 0.96, 0.04), woodLightMat);
+        stp.position.set(s * (platLen * 0.5 + 0.22), 0.08, platZ + 0.15);
+        stGrp.add(stp);
+      });
 
       if (isMajor) {
-        // 四根木柱 + 彩条斜顶候车雨棚 + 暖灯
-        const roofW = platLen * 0.68;
-        const roofCol = isTerminal ? 0xE0675A : accent;
-        [[-roofW * 0.42, -0.46], [roofW * 0.42, -0.46], [-roofW * 0.42, 0.46], [roofW * 0.42, 0.46]].forEach(([px, pz]) => {
-          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.068, 1.68, 8), clayMat(0x8C6B52, 0.86));
-          post.position.set(px, 1.18, pz);
-          stGrp.add(post);
+        // 5 座大站：对标图 1 精致车站（红砖/主题斜顶雨棚、扇贝檐、背墙售票窗海报、立体标题、圆钟、摇铃、长椅、行李箱、飘动彩旗、10号路灯）
+        const roofCol = def.prop === 'origin_2017' ? 0xC27460 : accent;
+        const roofMat = clayMat(roofCol, 0.83);
+        const roofW = platLen - 0.42;
+
+        // 6 根奶咖木立柱 + 砖红底座
+        [-roofW * 0.44, 0, roofW * 0.44].forEach((px) => {
+          [platZ + 0.56, platZ - 0.68].forEach((pz) => {
+            const pBase = new THREE.Mesh(roundedBoxGeo(0.22, 0.12, 0.22, 0.04), brickMat);
+            pBase.position.set(px, 0.42, pz);
+            const post = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.072, 1.85, 12), milkMat);
+            post.position.set(px, 1.32, pz);
+            stGrp.add(pBase, post);
+          });
         });
-        const canopy = new THREE.Mesh(roundedBoxGeo(roofW, 0.18, 1.48, 0.06), clayMat(roofCol, 0.82));
-        canopy.position.set(0, 2.08, 0);
-        const canopyTrim = new THREE.Mesh(roundedBoxGeo(roofW + 0.12, 0.10, 1.56, 0.03), clayMat(0xFAF3E6, 0.84));
-        canopyTrim.position.set(0, 1.98, 0);
-        const lamp = new THREE.Mesh(
-          new THREE.SphereGeometry(0.14, 10, 8),
-          new THREE.MeshStandardMaterial({ color: 0xFFF2C8, emissive: 0xF5D27A, emissiveIntensity: 0.65, roughness: 0.5 })
+
+        // 奶咖与砖红双层斜顶雨棚 + 扇贝波浪檐
+        const eave = new THREE.Mesh(roundedBoxGeo(roofW + 0.32, 0.14, 1.72, 0.06), milkMat);
+        eave.position.set(0, 2.28, platZ - 0.06);
+        const capRoof = new THREE.Mesh(roundedBoxGeo(roofW + 0.06, 0.16, 1.32, 0.07), roofMat);
+        capRoof.position.set(0, 2.42, platZ - 0.10);
+        stGrp.add(eave, capRoof);
+
+        const halfDiscGeo = new THREE.CylinderGeometry(0.13, 0.13, 0.045, 12, 1, false, -Math.PI / 2, Math.PI);
+        halfDiscGeo.rotateX(Math.PI / 2);
+        const nSc = 15;
+        for (let si = 0; si < nSc; si++) {
+          const sc = new THREE.Mesh(halfDiscGeo, si % 2 ? creamMat : roofMat);
+          sc.position.set(-roofW * 0.46 + (si / (nSc - 1)) * roofW * 0.92, 2.18, platZ + 0.78);
+          stGrp.add(sc);
+        }
+
+        // 背墙 + 售票窗 + 十周年海报（仅限十周年主视觉）
+        const backZ = platZ - 0.86;
+        const backWall = new THREE.Mesh(roundedBoxGeo(roofW, 1.85, 0.12, 0.05), clayMat(0xF3E8D3, 0.86));
+        backWall.position.set(0, 1.28, backZ);
+        const wainscot = new THREE.Mesh(roundedBoxGeo(roofW + 0.04, 0.48, 0.15, 0.04), roofMat);
+        wainscot.position.set(0, 0.60, backZ);
+        const winFrame = new THREE.Mesh(roundedBoxGeo(0.86, 0.64, 0.06, 0.05), clayMat(0xA98260, 0.85));
+        winFrame.position.set(-1.32, 1.38, backZ + 0.07);
+        const winGlass = new THREE.Mesh(roundedBoxGeo(0.70, 0.48, 0.04, 0.04), clayMat(0xCFE0E6, 0.72));
+        winGlass.position.set(-1.32, 1.38, backZ + 0.09);
+        const ticketLbl = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.72, 0.18),
+          new THREE.MeshBasicMaterial({ map: makeSignTex(['售票 TICKET'], { w: 280, h: 72, bg: '#F3D58C', fg: '#5A4638', border: '#E59482', fs: 34, radius: 12 }), toneMapped: false })
         );
-        lamp.position.set(0, 1.82, 0);
-        stGrp.add(canopy, canopyTrim, lamp);
-
-        // 站台候车长椅
-        const bench = new THREE.Mesh(roundedBoxGeo(1.15, 0.26, 0.42, 0.05), clayMat(0xC99A6B, 0.86));
-        bench.position.set(0.15, 0.48, 0.34);
-        stGrp.add(bench);
-
-        // 交互式「🚂 乘车/停靠」提示牌（点击直接呼叫或登上列车！）
-        const rideSign = makeSignBoard(['🚂 乘车站台', '点此上车/游览'], {
-          w: 1.35, h: 0.56, postH: 0.48, bg: '#FFF8E2', border: '#E0675A', fg: '#C94D40', fs: 24, fs2: 18,
+        ticketLbl.position.set(-1.32, 1.84, backZ + 0.075);
+        const posterTex = makeSignTex(['十周年 · 时光列车', `${def.year} · 2017→2026`], {
+          w: 260, h: 300, bg: '#EAF1F5', fg: '#3554A8', fg2: '#C27460', border: '#8AA5CF', fs: 32, fs2: 26, radius: 22,
         });
-        rideSign.position.set(-platLen * 0.34, 0.36, 0.48);
-        const rideHit = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.5, 1.1), new THREE.MeshBasicMaterial({ visible: false }));
-        rideHit.position.set(-platLen * 0.34, 0.9, 0.48);
+        const poster = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.64), new THREE.MeshBasicMaterial({ map: posterTex, toneMapped: false }));
+        poster.position.set(1.15, 1.42, backZ + 0.075);
+        stGrp.add(backWall, wainscot, winFrame, winGlass, ticketLbl, poster);
+
+        // 雨棚顶大招牌（年份 + 两侧金星）
+        const roofSign = new THREE.Group();
+        roofSign.position.set(0, 2.84, platZ + 0.05);
+        const rsOut = new THREE.Mesh(roundedBoxGeo(2.26, 0.72, 0.14, 0.16), creamMat);
+        const rsIn = new THREE.Mesh(roundedBoxGeo(2.08, 0.56, 0.16, 0.12), roofMat);
+        const rsFace = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.92, 0.44),
+          new THREE.MeshBasicMaterial({
+            map: makeSignTex([def.year], { w: 360, h: 96, bg: `#${roofCol.toString(16).padStart(6, '0')}`, fg: '#FBF5E9', border: '#F3D58C', fs: 58, radius: 14 }),
+            toneMapped: false,
+          })
+        );
+        rsFace.position.z = 0.088;
+        const rsFaceBack = rsFace.clone();
+        rsFaceBack.position.z = -0.088;
+        rsFaceBack.rotation.y = Math.PI;
+        roofSign.add(rsOut, rsIn, rsFace, rsFaceBack);
+        [-1.24, 1.24].forEach((sx) => {
+          const st = new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 0), butterMat);
+          st.position.set(sx, 0.04, 0.02);
+          roofSign.add(st);
+        });
+        stGrp.add(roofSign);
+
+        // 悬挂站名牌 + 复古圆钟 + 随风飘动三角彩旗
+        const hangBoard = new THREE.Mesh(roundedBoxGeo(1.56, 0.28, 0.05, 0.06), creamMat);
+        hangBoard.position.set(-1.35, 1.96, platZ + 0.64);
+        const hangFace = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.44, 0.23),
+          new THREE.MeshBasicMaterial({
+            map: makeSignTex([def.title.split('·')[1]?.trim() || def.title], { w: 480, h: 86, bg: '#FBF5E9', fg: '#5A4638', border: '#E59482', fs: 34, radius: 12 }),
+            toneMapped: false,
+          })
+        );
+        hangFace.position.set(-1.35, 1.96, platZ + 0.67);
+        stGrp.add(hangBoard, hangFace);
+
+        const clock = this._buildStationClock(creamMat, darkMat, coralMat, roofMat);
+        clock.position.set(0, 1.94, platZ + 0.60);
+        stGrp.add(clock);
+
+        const bunt = this._buildWavingBunting(roofW * 0.94, 1.92);
+        bunt.position.set(0, 0, platZ + 0.58);
+        stGrp.add(bunt);
+
+        // 候车长椅 + 行李箱 + 盆栽 + 老式出发摇铃 + 站旁 10 号暖光路灯
+        const bench = new THREE.Mesh(roundedBoxGeo(1.12, 0.22, 0.38, 0.05), clayMat(0xC99A6B, 0.85));
+        bench.position.set(-0.55, 0.46, platZ + 0.26);
+        const benchBack = new THREE.Mesh(roundedBoxGeo(1.12, 0.26, 0.07, 0.03), clayMat(0x8AA5CF, 0.84));
+        benchBack.position.set(-0.55, 0.66, platZ + 0.10);
+        stGrp.add(bench, benchBack);
+
+        const lug1 = new THREE.Mesh(roundedBoxGeo(0.42, 0.44, 0.20, 0.06), coralMat);
+        lug1.position.set(-1.95, 0.56, platZ + 0.32);
+        const lug2 = new THREE.Mesh(roundedBoxGeo(0.32, 0.28, 0.18, 0.05), clayMat(0xA9D2C1, 0.84));
+        lug2.position.set(-1.92, 0.90, platZ + 0.32);
+        stGrp.add(lug1, lug2);
+
+        const bellPost = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.048, 1.48, 10), clayMat(0x5D6F96, 0.84));
+        bellPost.position.set(2.15, 1.08, platZ + 0.36);
+        const bellArm = new THREE.Mesh(roundedBoxGeo(0.42, 0.05, 0.05, 0.02), clayMat(0x5D6F96, 0.84));
+        bellArm.position.set(1.96, 1.78, platZ + 0.36);
+        const bellPivot = new THREE.Group();
+        bellPivot.position.set(1.80, 1.75, platZ + 0.36);
+        const bellBody = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.26, 14), clayMat(0xE6BE6E, 0.72));
+        bellBody.position.y = -0.14;
+        bellPivot.add(bellBody);
+        this.bellClappers.push(bellPivot);
+        stGrp.add(bellPost, bellArm, bellPivot);
+
+        const lamp10 = this._buildStationLamp10(roofCol);
+        lamp10.position.set(platLen * 0.5 + 0.55, 0, platZ + 0.35);
+        stGrp.add(lamp10);
+
+        // 上车指示小牌
+        const rideSign = makeSignBoard(['🚂 乘车站台', '点击上车游览'], {
+          w: 1.25, h: 0.52, postH: 0.44, bg: '#FFF8E2', border: '#E0675A', fg: '#C94D40', fs: 24, fs2: 18,
+        });
+        rideSign.position.set(1.42, 0.34, platZ + 0.46);
+        const rideHit = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.5, 1.2), new THREE.MeshBasicMaterial({ visible: false }));
+        rideHit.position.set(1.42, 0.9, platZ + 0.46);
         rideHit.userData.rideStationIdx = idx;
         stGrp.add(rideSign, rideHit);
         this.clickables.push(rideHit);
+      } else {
+        // 11 座轻站：简洁木台 + 轻量小棚/站牌 + 短彩旗 + 盆栽
+        const postL = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.052, 1.48, 8), milkMat);
+        postL.position.set(-0.92, 1.06, platZ - 0.16);
+        const postR = postL.clone();
+        postR.position.x = 0.92;
+        const smallRoof = new THREE.Mesh(roundedBoxGeo(2.15, 0.12, 1.08, 0.05), clayMat(accent, 0.83));
+        smallRoof.position.set(0, 1.84, platZ - 0.12);
+        const smallTrim = new THREE.Mesh(roundedBoxGeo(2.24, 0.06, 1.14, 0.03), creamMat);
+        smallTrim.position.set(0, 1.76, platZ - 0.12);
+        const sb = makeSignBoard([def.year, def.title.split('·')[1]?.trim() || '远征站'], {
+          w: 1.65, h: 0.62, postH: 0.52, border: def.speakerColor || '#3554A8',
+          fg: def.speakerColor || '#2C3E70', fs: 28, fs2: 18,
+        });
+        sb.position.set(0.38, 0.34, platZ + 0.06);
+        const miniBunt = this._buildWavingBunting(1.75, 1.66);
+        miniBunt.position.set(0, 0, platZ + 0.34);
+        stGrp.add(postL, postR, smallRoof, smallTrim, sb, miniBunt);
       }
 
-      const sb = makeSignBoard([def.year, def.title.split('·')[1]?.trim() || '远征站'], {
-        w: 1.95, h: 0.74, postH: 0.74, border: def.speakerColor || '#3554A8',
-        fg: def.speakerColor || '#2C3E70', fs: 32, fs2: 20,
-      });
-      sb.position.set(platLen * 0.34, 0.36, 0.42);
-      stGrp.add(sb);
+      // 站台编号指示立柱 (#01 ~ #16) + 跨轨木质过街连廊（连接外站台与内侧平行事件区）
+      const numBadge = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.46, 0.46),
+        new THREE.MeshBasicMaterial({
+          map: makeSignTex([def.num || String(idx + 1).padStart(2, '0')], {
+            w: 128, h: 128, bg: '#FFF7E2', fg: `#${accent.toString(16).padStart(6, '0')}`, border: `#${accent.toString(16).padStart(6, '0')}`, fs: 64, radius: 60,
+          }),
+          toneMapped: false, transparent: true, alphaTest: 0.05,
+        })
+      );
+      numBadge.position.set(-(platLen * 0.5 + 0.36), 1.08, platZ + 0.48);
+      const numBack = numBadge.clone();
+      numBack.rotation.y = Math.PI;
+      const numPost = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.044, 0.92, 8), milkMat);
+      numPost.position.set(-(platLen * 0.5 + 0.36), 0.46, platZ + 0.48);
+      stGrp.add(numPost, numBadge, numBack);
 
-      const master = makeMiniCritter(idx % 2 ? 'bear' : 'greybear', accent, 0.52);
-      master.position.set(-platLen * 0.16, 0.36, -0.18);
+      // 贴地木质过轨接驳道板：连接外环站台与铁轨内侧平行事件区
+      const crossDistStart = stOffset - platZ - platDepth * 0.5;
+      for (let cs = 0; cs < 5; cs++) {
+        const zC = platZ + platDepth * 0.5 + 0.25 + cs * 0.72;
+        if (Math.abs(zC - stOffset) < 0.75) continue;
+        const plank = new THREE.Mesh(roundedBoxGeo(1.42, 0.032, 0.36, 0.015), cs % 2 ? woodMat : woodLightMat);
+        plank.position.set(0, 0.018, zC);
+        stGrp.add(plank);
+      }
+      void crossDistStart;
+
+      // 站长小熊/小灰熊
+      const master = makeMiniCritter(idx % 2 ? 'bear' : 'greybear', accent, 0.48);
+      master.position.set(isMajor ? 0.58 : -0.68, 0.34, platZ + 0.28);
       stGrp.add(master);
 
-      // 站台内侧事件展区锚点（2024 荷兰风车战绩 + 2025 黄潜潜水艇优先对齐 bookManifest 坐标）
-      const inwardDist = def.id === 'st_2024' ? 6.2 : (def.id === 'st_2025' ? 6.0 : 5.2);
-      const linkedManifestStage = def.id === 'st_2024'
+      // 内侧平行铁轨事件区位置计算（优先对齐 manifestStages 中的对应展区，否则生成预留里程碑展位）
+      const linkedManifestStage = def.prop === 'diorama_2024'
         ? this.manifestStages.find((s) => s.id === 'holland_2024')
-        : (def.id === 'st_2025' ? this.manifestStages.find((s) => s.id === 'villarreal_2025') : null);
-      const areaX = linkedManifestStage ? linkedManifestStage.x : (p.x + inward.x * inwardDist);
-      const areaZ = linkedManifestStage ? linkedManifestStage.z : (p.z + inward.z * inwardDist);
+        : (def.prop === 'diorama_2025' ? this.manifestStages.find((s) => s.id === 'villarreal_2025') : null);
+      const areaX = linkedManifestStage ? linkedManifestStage.x : (p.x + inward.x * 5.6);
+      const areaZ = linkedManifestStage ? linkedManifestStage.z : (p.z + inward.z * 5.6);
       const eventGroup = new THREE.Group();
       eventGroup.position.set(areaX, 0, areaZ);
       eventGroup.rotation.y = linkedManifestStage
         ? THREE.MathUtils.degToRad(-(linkedManifestStage.rotDeg || 0))
-        : ((def.id === 'st_2024' || def.id === 'st_2025')
-          ? Math.atan2(inward.x, inward.z)
-          : Math.atan2(-inward.x, -inward.z));
+        : Math.atan2(inward.x, inward.z);
       const clearingPad = null;
 
-      if (def.id === 'st_2024' || def.id === 'st_2025') {
+      if (def.prop === 'diorama_2024' || def.prop === 'diorama_2025') {
         if (!this.dioramaStages) this.dioramaStages = new Map();
-        const stageKey = def.id === 'st_2024' ? 'holland_2024' : 'villarreal_2025';
+        const stageKey = def.prop === 'diorama_2024' ? 'holland_2024' : 'villarreal_2025';
         const proxy = {
           root: eventGroup,
           cx: areaX,
@@ -769,8 +1034,7 @@ export class ExpeditionRailway {
         this.dioramaStages.set(stageKey, proxy);
       }
 
-      if (def.id === 'st_2024') {
-        // 2024 荷兰 Marveld 杯 · 可旋转红砖风车 + 郁金香花槽 + 2:0 多特 / 1:1 巴萨 战绩板
+      if (def.prop === 'diorama_2024') {
         const mound = new THREE.Mesh(roundedBoxGeo(4.8, 0.16, 3.6, 0.10), clayMat(0x8FBA7C, 0.88));
         mound.position.y = 0.08;
         const millBody = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.72, 1.85, 12), clayMat(0xC9704C, 0.85));
@@ -797,7 +1061,6 @@ export class ExpeditionRailway {
         board.position.set(0.95, 0.16, -0.25);
         const mascot = makeMiniCritter('cat', 0xE0675A, 0.58);
         mascot.position.set(0.95, 0.16, 0.82);
-        // 精致风车门窗与郁金香花槽细节
         const millDoor = new THREE.Mesh(roundedBoxGeo(0.38, 0.58, 0.10, 0.04), clayMat(0x5E3E2A, 0.85));
         millDoor.position.set(-1.05, 0.45, 0.16);
         const millWin = new THREE.Mesh(roundedBoxGeo(0.28, 0.28, 0.08, 0.03), clayMat(0xFFF6DC, 0.72));
@@ -812,8 +1075,7 @@ export class ExpeditionRailway {
           tulipBed.add(stem, bud);
         }
         eventGroup.add(mound, millBody, millRoof, millDoor, millWin, tulipBed, sails, board, mascot);
-      } else if (def.id === 'st_2025') {
-        // 2025 比利亚雷亚尔 · 黄色潜水艇 + 铜色舷窗/浪花圈/潜望镜螺旋桨 + 西甲 #9 公告牌
+      } else if (def.prop === 'diorama_2025') {
         const base = new THREE.Mesh(roundedBoxGeo(4.8, 0.16, 3.6, 0.10), clayMat(0x9DC3E0, 0.86));
         base.position.y = 0.08;
         const subHull = new THREE.Mesh(new THREE.CapsuleGeometry(0.56, 1.35, 8, 16), clayMat(0xFAD542, 0.80));
@@ -825,7 +1087,6 @@ export class ExpeditionRailway {
         periscope.position.set(-0.35, 1.92, -0.2);
         const scopeHead = new THREE.Mesh(roundedBoxGeo(0.22, 0.12, 0.12, 0.03), clayMat(0x2A5290, 0.78));
         scopeHead.position.set(-0.26, 2.18, -0.2);
-        // 3 枚两侧铜框圆形舷窗 + 水面浪花环
         const portholes = new THREE.Group();
         [-0.82, -0.35, 0.12].forEach((px) => {
           [-0.55, 0.55].forEach((pz) => {
@@ -855,57 +1116,67 @@ export class ExpeditionRailway {
         });
         board.position.set(1.25, 0.16, 0.45);
         eventGroup.add(base, subHull, tower, periscope, scopeHead, portholes, wakeRing, prop, board);
-      } else if (def.prop === 'flag_only') {
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.75, 8), clayMat(0xB89368, 0.86));
-        pole.position.set(0, 0.88, 0);
-        const pennant = makeFlagMesh('cn', 0.68, 0.36);
-        pennant.position.set(0.36, 1.52, 0);
-        eventGroup.add(pole, pennant);
-      } else if (def.prop === 'port_terminal') {
-        const gateBoard = makeSignBoard(['2026 小将的今年荣耀', '右侧六大事件 · 沿南环赴 2034 →'], {
-          w: 2.35, h: 0.84, postH: 0.58, border: '#3554A8', fs: 28, fs2: 20,
+      } else if (def.reservedSlot) {
+        // 4 处内环预留事件里程碑展位（长边严格平行铁轨，含编号碑、长椅与可点击展牌）
+        const pad = new THREE.Mesh(roundedBoxGeo(3.9, 0.12, 2.7, 0.08), clayMat(0xEFE3CC, 0.88));
+        pad.position.y = 0.06;
+        const rim = new THREE.Mesh(roundedBoxGeo(3.65, 0.03, 2.45, 0.06), clayMat(accent, 0.86));
+        rim.position.y = 0.125;
+        const stone = makeSignBoard([`${def.num} · ${def.year}`, def.title.split('·')[1]?.trim() || '预留事件位'], {
+          w: 2.15, h: 0.82, postH: 0.44, border: def.speakerColor || '#8C7A68', fg: def.speakerColor || '#5A4638', fs: 26, fs2: 19,
         });
-        gateBoard.position.set(0, 0, -0.4);
-        eventGroup.add(gateBoard);
-      } else if (def.prop === 'terminal_2034') {
-        const trophy = makeMiniTrophy(1.05);
-        trophy.position.set(-0.9, 0.36, 0);
-        const endBoard = makeSignBoard(['2034 终点站', '苏州成长看台 · 压轴主场'], {
-          w: 2.1, h: 0.78, postH: 0.55, border: '#C9704C', fg: '#A34832', fs: 34, fs2: 20,
-        });
-        endBoard.position.set(0.55, 0, -0.35);
-        eventGroup.add(trophy, endBoard);
+        stone.position.set(-0.35, 0.14, -0.35);
+        const miniBench = new THREE.Mesh(roundedBoxGeo(1.08, 0.24, 0.36, 0.04), woodLightMat);
+        miniBench.position.set(1.05, 0.24, 0.35);
+        const lampOrb = new THREE.Mesh(
+          new THREE.SphereGeometry(0.14, 10, 8),
+          new THREE.MeshStandardMaterial({ color: 0xFFF3C8, emissive: 0xFFD98A, emissiveIntensity: 0.65, roughness: 0.5 })
+        );
+        lampOrb.position.set(-1.35, 0.95, 0.55);
+        const lampCol = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.045, 0.72, 8), clayMat(0x526A58, 0.86));
+        lampCol.position.set(-1.35, 0.48, 0.55);
+        const slotHit = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.5, 2.4), new THREE.MeshBasicMaterial({ visible: false }));
+        slotHit.position.y = 0.75;
+        slotHit.userData.stationIdx = idx;
+        this.clickables.push(slotHit);
+        eventGroup.add(pad, rim, stone, miniBench, lampCol, lampOrb, slotHit);
       }
 
-      // 站台旁悬浮闪光收集星星图标（提示玩家交互收集十周年星章兑换抽卡券！）
       if (isMajor) {
         const orb = new THREE.Mesh(
-          new THREE.OctahedronGeometry(0.24, 0),
+          new THREE.OctahedronGeometry(0.22, 0),
           new THREE.MeshStandardMaterial({ color: 0xFFD84D, emissive: 0xF59E0B, emissiveIntensity: 0.52, roughness: 0.35 })
         );
-        orb.position.set(0, 2.55, 0);
+        orb.position.set(0, 3.25, platZ);
         stGrp.add(orb);
-        this.starOrbs.push({ orb, year: def.year, idx });
+        this.starOrbs.push({ orb, year: def.year, idx, baseY: 3.25 });
       }
 
-      // 默认展开站台与基础设施（避免整片空旷，保证远近都有精致火车站可看可坐！）
       eventGroup.visible = true;
       eventGroup.scale.setScalar(1);
       stGrp.visible = true;
       stGrp.scale.setScalar(1);
 
       const hit = new THREE.Mesh(
-        new THREE.CylinderGeometry(3.2, 3.2, 2.6, 12),
+        new THREE.CylinderGeometry(2.8, 2.8, 2.6, 12),
         new THREE.MeshBasicMaterial({ visible: false })
       );
-      hit.position.set(areaX, 1.2, areaZ);
+      hit.position.set(stGrp.position.x, 1.2, stGrp.position.z);
       hit.userData.stationIdx = idx;
       this.root.add(hit);
       this.clickables.push(hit);
 
+      const stId = `station_${String(idx + 1).padStart(2, '0')}`;
+      const stRotDeg = Math.round(-THREE.MathUtils.radToDeg(stGrp.rotation.y));
+      stGrp.traverse((o) => {
+        o.userData.studioRef = { cat: 'stations', id: stId };
+      });
+
       this.root.add(stGrp);
       this.root.add(eventGroup);
       this.stations.push({
+        id: stId,
+        title: `${stId} · ${def.year} ${def.title.split('·')[1]?.trim() || def.title}`,
         def,
         idx,
         u,
@@ -915,6 +1186,10 @@ export class ExpeditionRailway {
         stGrp,
         eventGroup,
         clearingPad,
+        hit,
+        initX: Number(stGrp.position.x.toFixed(2)),
+        initZ: Number(stGrp.position.z.toFixed(2)),
+        initRotDeg: stRotDeg,
         built: true,
         popT: 1,
       });
@@ -1101,6 +1376,16 @@ export class ExpeditionRailway {
     this.windmills.forEach((w) => { w.rotation.z -= dt * 1.45; });
     this.subPropellers.forEach((p) => { p.rotation.x += dt * 4.5; });
     this.qSprites.forEach((q, i) => { q.position.y = 2.55 + Math.sin(this.time * 2.4 + i) * 0.16; });
+    this.wavingFlags.forEach((f) => {
+      f.pv.rotation.x = Math.sin(this.time * 2.2 + f.phase) * 0.24 + Math.sin(this.time * 3.8 + f.phase * 1.3) * 0.08 + 0.08;
+    });
+    this.clockHands.forEach((ch, ci) => {
+      ch.mh.rotation.z = -(this.time * 0.42 + ci * 0.5);
+      ch.hh.rotation.z = -(this.time * 0.035 + ci * 0.5);
+    });
+    this.bellClappers.forEach((bc, bi) => {
+      bc.rotation.z = Math.sin(this.time * 1.8 + bi * 1.1) * (this.train.dwellTimer > 0.1 ? 0.22 : 0.04);
+    });
 
     // 未收集星章的漂浮金星提示
     const inv = this.playerStore?.profile?.inventory || [];
@@ -1109,7 +1394,7 @@ export class ExpeditionRailway {
       so.orb.visible = !has;
       if (so.orb.visible) {
         so.orb.rotation.y += dt * 2.4;
-        so.orb.position.y = 2.55 + Math.sin(this.time * 3.0 + k) * 0.14;
+        so.orb.position.y = (so.baseY || 3.25) + Math.sin(this.time * 3.0 + k) * 0.14;
       }
     });
 
@@ -1137,7 +1422,7 @@ export class ExpeditionRailway {
           if (diff <= 0.015 || diff > 0.65) {
             this.unfoldStation(targetSt, false);
             this.showTourBanner(`🚂 抵达「${targetSt.def.title}」`);
-            if (targetSt.def.id === 'st_2026') {
+            if (targetSt.def.id === 'st_14' || targetSt.def.id === 'st_11') {
               this.italyFlipScene?.triggerBuild?.();
               this.pitchScene?.triggerBuild?.();
             }

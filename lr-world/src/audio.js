@@ -283,4 +283,105 @@ export const sfx = {
       tone('triangle', 1760, null, 0.22, 0.03, d + 0.02);
     });
   },
+  taoduApplause(level, duration = 1.2) {
+    for (let i = 0; i < Math.ceil(duration * 15); i++) {
+      const delay = i / 15 + Math.random() * 0.045;
+      const swell = 0.40 + 0.60 * Math.sin(Math.PI * Math.min(1, delay / duration));
+      noise(0.075, level * swell * 0.68, 1450 + (i % 5) * 220, 0.65, delay);
+      noise(0.046, level * swell * 0.31, 2350, 0.7, delay + 0.019);
+    }
+  },
+  supporterDrum() {
+    [0, 0.22, 0.48].forEach((delay, i) => {
+      tone('sine', i === 2 ? 143 : 119, 54, 0.18, 0.16, delay);
+      noise(0.085, 0.09, 960, 0.75, delay);
+    });
+  },
 };
+
+let stadiumBed;
+const standsUrls = [
+  new URL('./assets/taodu/goal.ogg', import.meta.url),
+  new URL('./assets/taodu/ovation.ogg', import.meta.url),
+];
+const standsBuffers = [];
+let standsLoading = false;
+let standsVoice;
+
+function loadStands() {
+  if (standsLoading) return;
+  standsLoading = true;
+  Promise.all(
+    standsUrls.map(async (url, i) => {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error('stadium audio');
+      standsBuffers[i] = await ctx.decodeAudioData(await response.arrayBuffer());
+    })
+  ).catch(() => {
+    standsLoading = false;
+  });
+}
+
+export function fadeTaoduCheer() {
+  if (!standsVoice || !ctx) return;
+  const { source, gain } = standsVoice;
+  gain.gain.setTargetAtTime(0, ctx.currentTime, 0.037);
+  source.stop(ctx.currentTime + 0.17);
+  standsVoice = null;
+}
+
+export function taoduCheer(level, champions = false) {
+  if (!ctx || !enabled) return;
+  const buffer = standsBuffers[champions ? 1 : 0];
+  if (!buffer) {
+    sfx.taoduApplause(level);
+    return;
+  }
+  fadeTaoduCheer();
+  const source = ctx.createBufferSource();
+  const gain = ctx.createGain();
+  source.buffer = buffer;
+  gain.gain.value = level;
+  source.connect(gain);
+  gain.connect(master);
+  source.onended = () => {
+    source.disconnect();
+    gain.disconnect();
+    if (standsVoice?.source === source) standsVoice = null;
+  };
+  source.start();
+  standsVoice = { source, gain };
+}
+
+export function taoduAmbience(active, intensity = 0) {
+  if (!ctx || (!stadiumBed && (!active || !enabled))) return;
+  if (active && enabled && !standsLoading) loadStands();
+  if (!active) fadeTaoduCheer();
+  if (!stadiumBed) {
+    const length = ctx.sampleRate * 2;
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const samples = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) {
+      samples[i] = (Math.random() * 2 - 1) * (0.77 + 0.23 * Math.sin((i / length) * Math.PI * 4));
+    }
+    const source = ctx.createBufferSource();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    source.buffer = buffer;
+    source.loop = true;
+    filter.type = 'bandpass';
+    filter.frequency.value = 690;
+    filter.Q.value = 0.72;
+    gain.gain.value = 0;
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(master);
+    source.start();
+    stadiumBed = { gain, target: 0 };
+  }
+  const target = active && enabled ? 0.035 + 0.045 * intensity : 0;
+  if (stadiumBed.target !== target) {
+    stadiumBed.target = target;
+    stadiumBed.gain.gain.setTargetAtTime(target, ctx.currentTime, 0.18);
+  }
+}

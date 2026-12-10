@@ -3,10 +3,13 @@ const clamp=x=>Math.max(0,Math.min(1,x));
 const ease=x=>{const u=clamp(x);return u*u*(3-2*u);};
 const pulse=(x,a,b)=>Math.sin(Math.PI*ease((x-a)/(b-a)));
 
+const NOOP_BONE={rotation:{x:0,y:0,z:0,set(){}}};
 export function preparePerformer(p){
-  const rig=p.root.getObjectByProperty('isSkinnedMesh',true).skeleton;
-  p.torso=rig.getBoneByName('Torso');p.hips=rig.getBoneByName('Hips');
-  p.limbs.forEach((joint,i)=>joint.hand=rig.getBoneByName(i?'HandR':'HandL'));
+  const skinned=p.root.getObjectByProperty('isSkinnedMesh',true);
+  const rig=skinned?.skeleton;
+  p.torso=rig?.getBoneByName('Torso')||NOOP_BONE;
+  p.hips=rig?.getBoneByName('Hips')||NOOP_BONE;
+  p.limbs.forEach((joint,i)=>{joint.hand=rig?.getBoneByName(i?'HandR':'HandL')||NOOP_BONE;});
 }
 function reach(p,side,raise,bend,forward=0){
   const arm=p.limbs[side],s=arm.side;

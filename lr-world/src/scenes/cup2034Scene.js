@@ -34,16 +34,16 @@ const placements=[
   {board:[-1.18,-1.89],goal:[3.07,-1.61],cup:[3.53,1.06],ball:[-1.51,1.03]},
   {board:[-2.30,-1.93],penaltyBoard:[-.32,-1.85],goal:[2.88,-1.69],spot:[1.0,.94],ball:[1.0,.94]},
   {board:[-.65,-2.01],goal:[2.80,-1.67],cup:[3.17,1.63],ball:[-2.15,1.01]},
-  {board:[-2.34,-2.13],stadium:[-2.05,-.16],desk:[1.06,1.18],logo:[3.46,-.22]},
-  {board:[2.16,-2.28],crowd:[-1.27,-1.55],goal:[2.52,.97],medal:[-.91,1.37]},
+  {board:[-2.34,-2.13],desk:[0.05,1.08],logo:[3.46,-.22]},
+  {board:[2.16,-2.28],goal:[2.52,.97],medal:[-.91,1.37]},
   {board:[-.47,-2.15],goal:[3.22,-1.61],cup:[2.31,1.62],ball:[-.93,1.16]},
-  {board:[-3.21,-2.32],crowd:[-1.95,-1.28],rome:[1.86,1.17],scarf:[-.64,1.34]},
+  {board:[-3.21,-2.32],rome:[1.86,1.17],scarf:[-.64,1.34]},
 ];
 const poses=[
   [[-2.24,1.22,1.1],[.14,-.22,-.44]],
   [[.46,1.37,1.72],[2.88,-1.45,.05]],
   [[-2.69,.99,1.10],[.43,.65,.74]],
-  [[.03,.73,.85],[2.03,.81,-.67]],
+  [[-1.95,.72,.75],[1.95,.72,-.75]],
   [[-2.54,.58,-.08],[.58,.52,.20]],
   [[-2.51,.94,.74],[-1.34,1.00,1.32],[.70,-.35,-.62]],
   [[-.64,1.34,.12],[3.26,.57,-.72]],
@@ -74,7 +74,7 @@ export class Cup2034Scene extends AnniversaryStage {
     this.pages=[];this.memories=new Map();
     this.art=makeProps(this.set);
     this.fx=createCupEffects(this.set);
-    this.actors=await Promise.all(['v1','v2','v1'].map((v,i)=>player(this.set,v,[1.40,1.30,1.25][i])));
+    this.actors=await Promise.all(['lyu','lion','rabbit'].map((v,i)=>player(this.set,v,[1.12,1.10,1.08][i])));
     this.actors.forEach((actor,i)=>{preparePerformer(actor);this.art.props[actorKeys[i]]=actor.root;});
     this.popProps=new Map();
     const props={...this.art.props,tactics:this.art.tactics};
@@ -120,12 +120,12 @@ export class Cup2034Scene extends AnniversaryStage {
     }
     props.goal.scale.setScalar(1.23);props.cup.scale.setScalar(1.22);
     if(index===1)props.board.scale.setScalar(.91);
-    if(index===3){props.board.scale.setScalar(.86);props.stadium.scale.setScalar(1.53);props.desk.scale.setScalar(1.29);props.logo.scale.setScalar(1.22);}
+    if(index===3){props.board.scale.setScalar(.86);props.desk.scale.setScalar(1.29);props.logo.scale.setScalar(1.22);}
     this.art.eastWing.visible=index===6;
     if(index===4||index===6){
-      if(index===4){props.goal.scale.setScalar(1.06);props.crowd.scale.setScalar(1.33);props.medal.scale.setScalar(1.32);}
+      if(index===4){props.goal.scale.setScalar(1.06);props.medal.scale.setScalar(1.32);}
       if(index===6){
-        props.crowd.scale.setScalar(1.06);props.board.position.y=floor+.76;props.rome.scale.setScalar(1.29);
+        props.board.position.y=floor+.76;props.rome.scale.setScalar(1.29);
       }
     }
     for(const [key,part] of this.popProps){
@@ -159,8 +159,8 @@ export class Cup2034Scene extends AnniversaryStage {
     this.clickables.push(this.book.left,this.book.right);
     const obstacles=[
       ['board','cup',[-3.1,-2.37,1.10]],['board','penaltyBoard',[-4.4,-.55,.75]],
-      ['board','cup',[4.67,.93,.43]],['stadium','desk','logo'],
-      ['crowd','board','medal'],['board','cup',[-4.34,-1.48,1.0]],['crowd','board','rome'],
+      ['board','cup',[4.67,.93,.43]],['board','desk','logo'],
+      [[-3.95,-1.25,.85],'board','medal'],['board','cup',[-4.34,-1.48,1.0]],[[-4.35,-.25,.95],'board','rome'],
     ][index];
     obstacles.forEach((obstacle,i)=>{
       const point=Array.isArray(obstacle)?obstacle:[...this.anchors[obstacle],({stadium:1.3,desk:.82,crowd:1.23,board:.77})[obstacle]||.42];
@@ -486,9 +486,12 @@ export class Cup2034Scene extends AnniversaryStage {
           l.material.emissive.setHex(0xffcd73);l.material.emissiveIntensity=lit*1.18;});
         this.art.board.caption('从主入口开始，苏州奥体场馆灯光依次亮起');break;
       case 'wave':case 'roar':
-        this.art.crowd(this.time,arc*(a==='roar'?1.35:1)+this.energy*.7,Math.min(1,arc*(a==='roar'?.95:.50)+this.energy*.30));
-        if(a==='roar')this.burst(-1.42,1.65,-1.21,arc,t);
-        this.art.board.caption(a==='wave'?'欢呼声从看台一端传向另一端':'三万多名观众为场上的少年欢呼');break;
+        poses[this.selected].forEach(([x,z,yaw],i)=>{
+          const hop=Math.abs(Math.sin(t*10+i*1.1))*0.24*arc;
+          this.actor(i,x,z,yaw,hop,0,0,.35+1.5*arc);
+        });
+        this.burst(this.target.position.x,1.55,this.target.position.z,arc*(a==='roar'?1.2:0.9),t);
+        this.art.board.caption(a==='wave'?'全场欢呼庆祝！2034杯迈入万人决赛之夜':'三万多名观众为场上的少年欢呼');break;
       case 'bronze':
         props.medal.rotation.y=TAU*ease(p);props.medal.position.y=floor+arc*.27;
         this.burst(props.medal.position.x,1.04,props.medal.position.z,arc*.65,t);
@@ -534,8 +537,7 @@ export class Cup2034Scene extends AnniversaryStage {
       const reveal=Math.sin(Math.PI*clamp(this.intro/1.38));
       this.art.crowd(t,.20*reveal,.66*reveal);
     }
-    if(props.stadium.visible){
-      stadiumLights.forEach(l=>{l.material.emissive.setHex(0xffcd73);l.material.emissiveIntensity=this.lit?1.18:.10;});
+    if(props.desk.visible){
       table.document.scale.x=Math.max(.02,ramp(this.intro,0,.78));table.inkStroke.scale.x=this.signed?1:.001;
       table.pen.position.set(.46,.83,.22);
     }

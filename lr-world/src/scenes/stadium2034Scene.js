@@ -71,7 +71,7 @@ export class Stadium2034Scene {
   }
 
   get standSpot() {
-    const local = new THREE.Vector3(9.0, 0, -0.4).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.rotY);
+    const local = new THREE.Vector3(5.2 * this.scale, 0, 2.2 * this.scale).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.rotY);
     return new THREE.Vector3(this.cx + local.x, 0, this.cz + local.z);
   }
 
@@ -148,8 +148,8 @@ export class Stadium2034Scene {
     const baseTerrace = new THREE.Mesh(this.makeArcGeo(5.45, 6.12, 0.34, A0, A1), clayMat(0xEFE3CE, 0.88));
     reg(baseTerrace, 2021, 0);
 
-    // 2022：东北角训练标志桶 + 助威大鼓与复古收音机（避开东侧赛历书）
-    const props22 = reg(new THREE.Group(), 2022, 1);
+    // 2024：东北角训练标志桶 + 助威大鼓与复古收音机（2021–2023 保持低环底座形态）
+    const props22 = reg(new THREE.Group(), 2024, 1);
     this.cheerDrum = buildCheerDrumAndRadioProp();
     this.cheerDrum.position.set(6.45, 0, -3.75);
     this.cheerDrum.rotation.y = -0.58;
@@ -176,7 +176,7 @@ export class Stadium2034Scene {
       [7.40, 8.05, 2.58],
     ];
     const segs = [
-      [0, 140, 220, 2023],
+      [0, 140, 220, 2024],
       [0, A0,  140, 2024],
       [0, 220, A1,  2024],
       [1, 140, 220, 2024],
@@ -464,9 +464,9 @@ export class Stadium2034Scene {
     if (act === 'cheer_drum') {
       this.triggerStadiumWave();
       getStoryDialogueUI().showDialogue({
-        speaker: '2034 杯 · 助威大鼓与复古收音机',
+        speaker: '2034 杯 · 助威大鼓',
         speakerColor: '#DC6B56',
-        html: '咚咚咚！敲响助威大鼓、打开复古收音机——全看台观众瞬间掀起 <b>2034 杯墨西哥人浪</b> 为中国足球小将加油！',
+        html: '敲响助威大鼓，全看台观众瞬间掀起 <b>2034 杯人浪</b> 为小将加油。',
         hint: '点击继续漫步 ▼',
       });
       return true;
@@ -475,18 +475,18 @@ export class Stadium2034Scene {
       this.turnstiles?.userData?.spinAll?.();
       sfx.pop?.(2);
       getStoryDialogueUI().showDialogue({
-        speaker: '2034 杯 · 东侧三通道检票口',
+        speaker: '2034 杯 · 东侧检票口',
         speakerColor: '#5470A8',
-        html: '嘀——检票通过！欢迎步入 <b>2034 杯苏州主场</b>，走近场内翻动《2034杯赛历书》，见证七届荣耀与会长大的马蹄形看台！',
+        html: '检票通过！走进场内翻动《2034杯赛历书》，即可按年份查看 2034 杯成长看台。',
         hint: '点击继续漫步 ▼',
       });
       return true;
     }
     this.triggerStadiumWave();
     getStoryDialogueUI().showDialogue({
-      speaker: '2034 杯 · 会长大的苏州主场',
+      speaker: '2034 杯 · 苏州成长看台',
       speakerColor: '#C9704C',
-      html: '翻动内场<b>《2034杯赛历书》</b>即可按年份见证看台平稳成长：<b>2021–2022</b> 年起步，<b>2023→2026</b> 年四阶马蹄形大看台拔地而起，长成 <b>3 万人+</b> 苏州奥体主场！',
+      html: '翻动场前<b>《2034杯赛历书》</b>即可按年份见证看台扩建：2021–2023 底座起步，2024 年起展开多层苏州奥体主场看台。',
       hint: '点击继续漫步 ▼',
     });
     return true;

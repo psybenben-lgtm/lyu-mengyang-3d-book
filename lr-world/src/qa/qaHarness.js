@@ -67,6 +67,8 @@ export async function runQAHarness(qaMode, ctx) {
     stages, cfgs, bagUI, miniMap, topTools, gachaUI,
     portalBootIntro, dribbleSystem, playerStore, tutorialEl,
     MAP_LIMIT_X, MAP_LIMIT_Z, walkRadius,
+    seaBayScene, perspCam, handleEnterBoat, setBoatSailingNow, plazaPerimeterProps,
+    homeIslandScene, enterHomeIsland, exitHomeIsland,
     enterGachaCloseup, fitItalyCamera, syncCameraProjection, applyCameraTransform,
     getState, setState, f3Debug, openStarterPicker,
   } = ctx;
@@ -81,6 +83,7 @@ export async function runQAHarness(qaMode, ctx) {
     italy_flip: italyFlipScene,
   } = stages;
   const pitchCfg = cfgs.pitch;
+  window.__QA_STAGES__ = stages;
 
   let qaFreeze = false;
 
@@ -90,6 +93,7 @@ export async function runQAHarness(qaMode, ctx) {
   setGroundTurfBlend(paper, 1);
   setHubWorldVisible(true);
   parkSceneryRoot.revealAllProps?.(true);
+  plazaPerimeterProps?.update?.(1.6);
   gachaScene.forceBuilt();
   world.setStandeesVisible(true);
   playableRoster.forEach((ch) => {
@@ -148,7 +152,7 @@ export async function runQAHarness(qaMode, ctx) {
 
     const report = [];
     for (const { cfg, inst } of allStageEntries) {
-      if (cfg.id === 'expedition' || cfg.id === 'cup2034') continue;
+      if (cfg.id === 'expedition' || cfg.id === 'cup2034' || cfg.id === 'sea_bay') continue;
       const rootObj = inst.root || inst.group;
       let localW = 0; let localD = 0; let localH = 0; let minY = 0; let maxY = 0;
       if (rootObj) {
@@ -180,8 +184,8 @@ export async function runQAHarness(qaMode, ctx) {
     f3Debug?.setEnabled?.(true);
     camRig.curPitch = camRig.goalPitch = 68;
     camRig.curYaw = camRig.goalYaw = -32;
-    camRig.curZoom = camRig.goalZoom = window.innerWidth < 680 ? 0.115 : 0.132;
-    camRig.curTarget.set(0.0, 0.45, -1.5);
+    camRig.curZoom = camRig.goalZoom = window.innerWidth < 680 ? 0.090 : 0.102;
+    camRig.curTarget.set(6.5, 0.45, 4.5);
     camRig.goalTarget.copy(camRig.curTarget);
   } else if (qaMode === 'entrance_pick5') {
     setState({ appState: 'roam', tutorialShown: true });
@@ -213,8 +217,8 @@ export async function runQAHarness(qaMode, ctx) {
     f3Debug?.update?.();
     camRig.curPitch = camRig.goalPitch = 68;
     camRig.curYaw = camRig.goalYaw = -32;
-    camRig.curZoom = camRig.goalZoom = window.innerWidth < 680 ? 0.118 : 0.135;
-    camRig.curTarget.set(0.0, 0.45, -1.5);
+    camRig.curZoom = camRig.goalZoom = window.innerWidth < 680 ? 0.090 : 0.102;
+    camRig.curTarget.set(6.5, 0.45, 4.5);
     camRig.goalTarget.copy(camRig.curTarget);
   } else if (qaMode === 'gacha_and_2034') {
     setState({ appState: 'roam', tutorialShown: true });
@@ -256,13 +260,13 @@ export async function runQAHarness(qaMode, ctx) {
     const bz = cfgs.brand_reserved.z;
     const dx = cfgs.dream_space.x;
     const dz = cfgs.dream_space.z;
-    lyu.setPosition((bx + dx) * 0.5, (bz + dz) * 0.5 + 1.5);
+    lyu.setPosition((bx + dx) * 0.5, (bz + dz) * 0.5 + 0.8);
     lyu.faceTowards(0.2, 0.9);
     lyu.update(0.05, false, 0, THREE.MathUtils.degToRad(-32));
     camRig.curPitch = camRig.goalPitch = 48;
     camRig.curYaw = camRig.goalYaw = -32;
-    camRig.curZoom = camRig.goalZoom = 0.50;
-    camRig.curTarget.set((bx + dx) * 0.5, 0.5, (bz + dz) * 0.5 - 0.5);
+    camRig.curZoom = camRig.goalZoom = 0.44;
+    camRig.curTarget.set((bx + dx) * 0.5, 0.5, (bz + dz) * 0.5);
     camRig.goalTarget.copy(camRig.curTarget);
   } else if (qaMode === 'tutorial') {
     setState({ appState: 'tutorial', tutorialShown: true });
@@ -747,6 +751,90 @@ export async function runQAHarness(qaMode, ctx) {
     camRig.curZoom = camRig.goalZoom = ccam.zoom;
     camRig.curTarget.copy(ccam.target);
     camRig.goalTarget.copy(ccam.target);
+  } else if (qaMode === 'sea_bay_pier') {
+    setState({ appState: 'roam', tutorialShown: true });
+    qaFreeze = true;
+    bagUI.setVisible(true);
+    miniMap.setVisible(true);
+    topTools.setVisible(true);
+    for (const { inst } of allStageEntries) {
+      inst.forceBuilt?.();
+      inst.update?.(0.15, lyu);
+    }
+    if (seaBayScene) {
+      for (let k = 0; k < 18; k++) seaBayScene.update(0.10);
+      const sp = seaBayScene.dockPosW;
+      lyu.setPosition(sp.x, sp.z);
+      lyu.faceTowards(seaBayScene.cx - sp.x, seaBayScene.cz - sp.z);
+      lyu.playGesture('wave', 2.0);
+      lyu.update(0.05, false, 0, THREE.MathUtils.degToRad(-30));
+    }
+    camRig.curPitch = camRig.goalPitch = 42;
+    camRig.curYaw = camRig.goalYaw = -30;
+    camRig.curZoom = camRig.goalZoom = 0.36;
+    camRig.curTarget.set(36.0, 0.45, 32.0);
+    camRig.goalTarget.copy(camRig.curTarget);
+  } else if (qaMode === 'boat_fp') {
+    setState({ appState: 'roam', tutorialShown: true });
+    qaFreeze = true;
+    bagUI.setVisible(false);
+    miniMap.setVisible(true);
+    topTools.setVisible(true);
+    for (const { inst } of allStageEntries) {
+      inst.forceBuilt?.();
+      inst.update?.(0.15, lyu);
+    }
+    if (seaBayScene && perspCam) {
+      handleEnterBoat?.('fp');
+      setBoatSailingNow?.(true);
+      seaBayScene.setBoatInput({ throttle: 0.95, steer: 0.04 });
+      for (let k = 0; k < 20; k++) seaBayScene.update(0.08);
+      lyu.root.visible = false;
+      const bp = seaBayScene.getFirstPersonPose();
+      const cy = Math.cos(bp.pitch);
+      const lx = Math.sin(bp.yaw) * cy;
+      const ly = Math.sin(bp.pitch);
+      const lz = Math.cos(bp.yaw) * cy;
+      perspCam.aspect = window.innerWidth / Math.max(1, window.innerHeight);
+      perspCam.updateProjectionMatrix();
+      perspCam.position.copy(bp.pos);
+      perspCam.lookAt(bp.pos.x + lx * 16.0, bp.pos.y + ly * 16.0, bp.pos.z + lz * 16.0);
+    }
+  } else if (qaMode === 'origin_station') {
+    setState({ appState: 'roam', tutorialShown: true });
+    qaFreeze = true;
+    bagUI.setVisible(true);
+    miniMap.setVisible(true);
+    topTools.setVisible(true);
+    for (const { inst } of allStageEntries) {
+      inst.forceBuilt?.();
+      inst.update?.(0.15, lyu);
+    }
+    expeditionRailway.setTrainToAngle?.(133);
+    expeditionRailway.update(0.25, lyu);
+    const st0 = expeditionRailway.stations?.[0];
+    const sx = st0?.areaX ?? -25.8;
+    const sz = st0?.areaZ ?? 24.4;
+    lyu.setPosition(sx + 4.4, sz - 4.0);
+    lyu.faceTowards(-3.4, 3.2);
+    lyu.playGesture('wave', 2.0);
+    lyu.update(0.05, false, 0, THREE.MathUtils.degToRad(-32));
+    camRig.curPitch = camRig.goalPitch = 42;
+    camRig.curYaw = camRig.goalYaw = -32;
+    camRig.curZoom = camRig.goalZoom = 0.62;
+    camRig.curTarget.set(sx + 2.8, 0.85, sz - 2.4);
+    camRig.goalTarget.copy(camRig.curTarget);
+  } else if (qaMode === 'home_island') {
+    setState({ appState: 'roam', tutorialShown: true });
+    qaFreeze = true;
+    enterHomeIsland?.({ buildMode: true, immediate: true });
+    homeIslandScene?.update?.(1.2);
+    lyu.update(0.05, false, 0, THREE.MathUtils.degToRad(-32));
+    camRig.curPitch = camRig.goalPitch = 46;
+    camRig.curYaw = camRig.goalYaw = -32;
+    camRig.curZoom = camRig.goalZoom = 0.72;
+    camRig.curTarget.set(0, 0.5, -0.4);
+    camRig.goalTarget.copy(camRig.curTarget);
   }
 
   return { qaFreeze };

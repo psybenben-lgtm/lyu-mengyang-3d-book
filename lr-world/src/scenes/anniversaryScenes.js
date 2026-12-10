@@ -45,6 +45,7 @@ function makeStageCrayonPatch(kind) {
     spain:           { ...sandPal, seed: 303 },
     lamasia:         { ...sandPal, seed: 304 },
     porta_festa:     { ...sandPal, seed: 462 },
+    taodu_cup:       { ...sandPal, seed: 711 },
     cup2034:         { ...sandPal, seed: 2034 },
     hangzhou_tryout: { ...sandPal, seed: 824 },
   };
@@ -589,6 +590,7 @@ export class AnniversaryStage {
     patchMesh.rotation.x = -Math.PI / 2;
     patchMesh.position.y = 0.003;
     patchMesh.renderOrder = this.patchRenderOrder ?? 3;
+    patchMesh.userData.isCrayonPad = true;
     this.root.add(patchMesh);
 
     const underShadow = new THREE.Mesh(
@@ -601,6 +603,7 @@ export class AnniversaryStage {
     underShadow.rotation.x = -Math.PI / 2;
     underShadow.position.set(-0.2, 0.006, 0.15);
     underShadow.renderOrder = 4;
+    underShadow.userData.isCrayonPad = true;
     this.underShadow = underShadow;
     this.root.add(underShadow);
 
@@ -871,9 +874,9 @@ export class AnniversaryStage {
       trophySpin = 0.32;
       sfx.chime(3);
       getStoryDialogueUI().showDialogue({
-        speaker: '意式金杯解说',
+        speaker: '意大利冠军奖杯',
         speakerColor: '#D89A32',
-        html: '这座闪闪发光的<b class="hl">意大利冠军奖杯</b>记录了小将们披荆斩棘的远征！别忘了去北边园区看 <b class="hl">2026 孟新艺后空翻</b> 哦~',
+        html: '这座<b class="hl">意大利冠军奖杯</b>记录了小将们的远征，北边园区还有 2026 空翻舞台。',
         hint: '点击继续 ▼',
       });
     });
@@ -905,7 +908,7 @@ export class AnniversaryStage {
       getStoryDialogueUI().showDialogue({
         speaker: '空翻小橘猫',
         speakerColor: '#E57F3E',
-        html: '呼呼——看我一个<b class="hl">360° 空中大回环</b>！进球之后和队友一起空翻庆祝最开心啦，桌上还有刚烤好的意式披萨！',
+        html: '看我一个 <b class="hl">360° 空中大回环</b>！进球后和队友空翻庆祝，旁边桌上还有热气腾腾的意式披萨。',
         hint: '点击继续 ▼',
       });
     });

@@ -797,7 +797,7 @@ export function createGachaSystemUI({
   root.innerHTML = `
     <div class="gacha-closeup-hud" id="gacha-closeup-hud">
       <div class="gacha-closeup-top">
-        <button class="gc-pill" id="gc-btn-back-roam" type="button">← 返回绿茵展馆</button>
+        <button class="gc-pill" id="gc-btn-back-roam" type="button">← 返回探索乐园</button>
         <span class="gc-pill" style="cursor:default">🎟 抽卡券 <b id="gc-tickets-num">2</b> · ✨星尘 <b id="gc-stardust-num">0</b>/2</span>
       </div>
       <div class="gacha-closeup-bottom">

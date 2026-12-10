@@ -109,7 +109,9 @@ export function createWorldLabelsUI({ camera, getCamera, zones = [], isVisible, 
 
     const w = window.innerWidth;
     const h = window.innerHeight;
-    void playerPos;
+    const refPos = playerPos || activeCam.position;
+    const MAX_VISIBLE = 3;
+    const visibleCandidates = [];
 
     for (const it of items) {
       const { z, el, vec } = it;
@@ -122,15 +124,23 @@ export function createWorldLabelsUI({ camera, getCamera, zones = [], isVisible, 
         el.style.display = 'none';
         continue;
       }
-      const sx = (vec.x * 0.5 + 0.5) * w;
-      const sy = (-vec.y * 0.5 + 0.5) * h;
-
-      el.classList.add('is-overview');
-      el.classList.remove('is-nearest');
-      el.style.display = 'inline-flex';
-      el.style.opacity = '0.96';
-      el.style.transform = `translate(-50%, -100%) translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0)`;
+      const dist = Math.hypot((z.x || 0) - (refPos.x || 0), (z.z || 0) - (refPos.z || 0));
+      visibleCandidates.push({ it, dist, sx: (vec.x * 0.5 + 0.5) * w, sy: (-vec.y * 0.5 + 0.5) * h });
     }
+
+    visibleCandidates.sort((a, b) => a.dist - b.dist);
+    visibleCandidates.forEach(({ it, sx, sy }, idx) => {
+      const { el } = it;
+      if (idx >= MAX_VISIBLE) {
+        el.style.display = 'none';
+        return;
+      }
+      el.classList.add('is-overview');
+      el.classList.toggle('is-nearest', idx === 0);
+      el.style.display = 'inline-flex';
+      el.style.opacity = idx === 0 ? '0.98' : '0.90';
+      el.style.transform = `translate(-50%, -100%) translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0)`;
+    });
   }
 
   return {

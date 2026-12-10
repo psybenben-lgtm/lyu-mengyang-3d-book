@@ -185,6 +185,7 @@ export class EntranceScene {
     this.signArrowBot = null;
     this.signDisc = null;
     this.serialPlateFace = null;
+    this.wavingBunting = [];
 
     // 两侧立柱碰撞圈（对齐归一化后的拱门柱位置）
     const S = SCALE_SPEC.IMPORT_110_TO_125;
@@ -280,7 +281,7 @@ export class EntranceScene {
     frameOut.position.set(0, 2.82, 0.28);
     const frameIn = new THREE.Mesh(roundedBoxGeo(3.42, 0.74, 0.12, 0.12), clayMat(PAL.cream, 0.85));
     frameIn.position.set(0, 2.82, 0.34);
-    const signTex = makeSignTex(['中国足球小将 · 十周年探索乐园', 'WELCOME TO 10TH ANNIVERSARY PARK'], {
+    const signTex = makeSignTex(['欢迎来到小将星球', 'WELCOME TO 10TH ANNIVERSARY PARK'], {
       w: 1024, h: 204, bg: '#F4EBD8', fg: '#5A4638', fg2: '#C86D5A', border: '#E59482', fs: 58, fs2: 28, radius: 42,
     });
     const signFace = new THREE.Mesh(
@@ -652,6 +653,136 @@ export class EntranceScene {
     normalizedRoot.add(switchHit);
     this.clickables.push(switchHit);
 
+    // 6. 图 1 同款克制门庭装饰（两侧奶油白栅栏花箱、10 号绿杆暖光路灯、飘动小彩旗与团队围巾迎宾长椅）
+    const hedgePostGeo = new THREE.CylinderGeometry(0.055, 0.06, 0.44, 10);
+    const hedgePostCapGeo = new THREE.SphereGeometry(0.068, 10, 8);
+    const makeWingFenceHedge = (len = 0.78) => {
+      const hg = new THREE.Group();
+      const box = new THREE.Mesh(roundedBoxGeo(len, 0.34, 0.44, 0.08), clayMat(PAL.woodLight, 0.86));
+      box.position.y = 0.17;
+      hg.add(box);
+      [-len * 0.46, 0, len * 0.46].forEach((px) => {
+        const p = new THREE.Mesh(hedgePostGeo, clayMat(PAL.creamWhite, 0.85));
+        p.position.set(px, 0.22, 0.24);
+        const cap = new THREE.Mesh(hedgePostCapGeo, clayMat(PAL.creamWhite, 0.85));
+        cap.position.set(px, 0.46, 0.24);
+        hg.add(p, cap);
+      });
+      const rail = new THREE.Mesh(roundedBoxGeo(len * 0.96, 0.06, 0.06, 0.02), clayMat(PAL.creamWhite, 0.85));
+      rail.position.set(0, 0.31, 0.24);
+      hg.add(rail);
+      [[-0.20, 0.44, 0.02, 0.22], [0.06, 0.48, -0.04, 0.25], [0.24, 0.41, 0.06, 0.19]].forEach(([fx, fy, fz, fr], fi) => {
+        const b = new THREE.Mesh(new THREE.SphereGeometry(fr, 10, 8), clayMat(fi % 2 ? PAL.sage : PAL.leaf, 0.86));
+        b.position.set(fx, fy, fz);
+        hg.add(b);
+      });
+      addFlower(hg, -0.14, 0.64, 0.06, PAL.pink);
+      addFlower(hg, 0.14, 0.66, -0.02, PAL.butter);
+      return hg;
+    };
+
+    [[-3.22, -1.24, 0.12], [3.22, -1.24, -0.12]].forEach(([hx, hz, rot]) => {
+      const fh = makeWingFenceHedge(0.84);
+      fh.position.set(hx, 0, hz);
+      fh.rotation.y = rot;
+      fh.userData.growStep = 2;
+      fh.userData.growMode = 'pop';
+      normalizedRoot.add(fh);
+    });
+
+    const makeWingLamp10 = () => {
+      const lg = new THREE.Group();
+      const greenMat = clayMat(0x526A58, 0.86);
+      const warmMat = new THREE.MeshStandardMaterial({
+        color: 0xFFF3C8, emissive: 0xFFE699, emissiveIntensity: 0.72, roughness: 0.45,
+      });
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.13, 0.16, 10), greenMat);
+      base.position.y = 0.08;
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.052, 1.88, 10), greenMat);
+      pole.position.y = 1.06;
+      const globe = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), warmMat);
+      globe.position.y = 2.08;
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.19, 0.12, 12), clayMat(PAL.creamWhite, 0.84));
+      cap.position.y = 2.22;
+      const badgePlate = new THREE.Mesh(roundedBoxGeo(0.25, 0.31, 0.032, 0.015), greenMat);
+      badgePlate.position.set(0.16, 1.50, 0);
+      const badgeTex = makeSignTex(['10'], { w: 120, h: 148, bg: '#FFF7E2', fg: '#C95D48', border: '#526A58', fs: 72, radius: 16 });
+      const badgeMat = new THREE.MeshBasicMaterial({ map: badgeTex, toneMapped: false });
+      const badgeF = new THREE.Mesh(new THREE.PlaneGeometry(0.21, 0.27), badgeMat);
+      badgeF.position.set(0.16, 1.50, 0.019);
+      const badgeB = badgeF.clone();
+      badgeB.position.z = -0.019;
+      badgeB.rotation.y = Math.PI;
+      lg.add(base, pole, globe, cap, badgePlate, badgeF, badgeB);
+      return lg;
+    };
+
+    const wingLampPositions = [
+      { x: -3.45, z: 0.92 },
+      { x: 3.45,  z: 0.72 },
+    ];
+    wingLampPositions.forEach((lp) => {
+      const lamp = makeWingLamp10();
+      lamp.position.set(lp.x, 0, lp.z);
+      lamp.userData.growStep = 3;
+      lamp.userData.growMode = 'rise';
+      normalizedRoot.add(lamp);
+    });
+
+    // 从拱门柱端拉向两侧 10 号路灯的随风摆动彩旗（高挂空中，丝毫不遮挡下方 5 人选区）
+    const flagShape = new THREE.Shape();
+    flagShape.moveTo(-0.075, 0);
+    flagShape.lineTo(0.075, 0);
+    flagShape.lineTo(0, -0.17);
+    flagShape.closePath();
+    const wingFlagGeo = new THREE.ShapeGeometry(flagShape);
+    const wingFlagCols = [PAL.coral, PAL.butter, PAL.blueSoft, PAL.mint, PAL.pink];
+    [
+      [new THREE.Vector3(-1.92, 2.15, -1.28), new THREE.Vector3(-3.45, 1.98, 0.92)],
+      [new THREE.Vector3(1.92, 2.15, -1.28), new THREE.Vector3(3.45, 1.98, 0.72)],
+    ].forEach(([pA, pB], bi) => {
+      const bg = new THREE.Group();
+      const mid = new THREE.Vector3().lerpVectors(pA, pB, 0.5);
+      mid.y -= 0.22;
+      const curve = new THREE.CatmullRomCurve3([pA, mid, pB]);
+      bg.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 14, 0.012, 6, false), clayMat(PAL.creamWhite, 0.86)));
+      for (let i = 0; i < 6; i++) {
+        const fl = new THREE.Mesh(
+          wingFlagGeo,
+          new THREE.MeshStandardMaterial({ color: wingFlagCols[(i + bi) % wingFlagCols.length], roughness: 0.82, side: THREE.DoubleSide })
+        );
+        fl.position.copy(curve.getPoint((i + 0.5) / 6));
+        fl.rotation.y = Math.atan2(pB.x - pA.x, pB.z - pA.z) + Math.PI * 0.5;
+        bg.add(fl);
+        this.wavingBunting.push({ mesh: fl, phase: i * 0.7 + bi });
+      }
+      bg.userData.growStep = 3;
+      bg.userData.growMode = 'pop';
+      normalizedRoot.add(bg);
+    });
+
+    // 右侧小木椅（搭红金小队围巾）
+    const benchG = new THREE.Group();
+    benchG.position.set(1.92, 0, -0.22);
+    benchG.rotation.y = -0.18;
+    const bSeat = new THREE.Mesh(roundedBoxGeo(0.92, 0.07, 0.36, 0.025), clayMat(PAL.woodLight, 0.86));
+    bSeat.position.y = 0.30;
+    const bBack = new THREE.Mesh(roundedBoxGeo(0.92, 0.30, 0.06, 0.02), clayMat(PAL.woodLight, 0.86));
+    bBack.position.set(0, 0.48, -0.16);
+    bBack.rotation.x = -0.14;
+    [-0.36, 0.36].forEach((bx) => {
+      const leg = new THREE.Mesh(roundedBoxGeo(0.07, 0.30, 0.32, 0.02), clayMat(0x526A58, 0.86));
+      leg.position.set(bx, 0.15, 0);
+      benchG.add(leg);
+    });
+    const scarf = new THREE.Mesh(roundedBoxGeo(0.32, 0.04, 0.24, 0.015), clayMat(PAL.coral, 0.82));
+    scarf.position.set(0.18, 0.35, 0.02);
+    scarf.rotation.y = 0.35;
+    benchG.add(bSeat, bBack, scarf);
+    benchG.userData.growStep = 3;
+    benchG.userData.growMode = 'pop';
+    normalizedRoot.add(benchG);
+
     // 按 userData.growStep 统一注册至现有 CartridgeAnimator
     registerGrowSteps(this.anim, normalizedRoot, { stepInterval: 0.11, landmarkMaxStep: 1 });
   }
@@ -698,9 +829,9 @@ export class EntranceScene {
           this.serialPlateFace.material.needsUpdate = true;
         }
         getStoryDialogueUI().showDialogue({
-          speaker: '十周年南门签到票亭',
+          speaker: '十周年南门签到亭',
           speakerColor: '#C2604F',
-          html: `滴！签到成功！你的专属十周年纪念编号为 <b>${serial}</b>。<br/>前方穿过双检票闸机即可直达<b>星光抽卡广场</b>与<b>环园远征小火车</b>！`,
+          html: `签到完成，你的十周年纪念编号为 <b>${serial}</b>。穿过检票闸机即可前往星光广场与远征小火车。`,
           hint: '点击继续游园 ▼',
         });
       });
@@ -712,7 +843,7 @@ export class EntranceScene {
       getStoryDialogueUI().showDialogue({
         speaker: '南门导览员 · 十周年探索乐园',
         speakerColor: '#D95448',
-        html: '欢迎来到<b>中国足球小将十周年探索乐园</b>！<br/>直行进入<b>星光广场</b>可射门抽真球星卡；西侧是<b>2034 杯成长看台</b>；北环<b>十年远征列车</b>串联 2017–2026 全部高光里程碑！',
+        html: '欢迎来到<b>中国足球小将十周年小星球</b>！<br/>沿前方走进<b>星光广场</b>可对抽卡台射门抽卡；乘坐左边<b>远征小火车</b>可巡礼小将远征史哦～',
         hint: '点击继续漫步 ▼',
       });
       return true;
@@ -739,6 +870,11 @@ export class EntranceScene {
     }
     if (this.ticketStrip) {
       this.ticketStrip.rotation.x = -0.85 + Math.sin(this.time * 3.0) * 0.08;
+    }
+    if (this.wavingBunting?.length) {
+      for (const wb of this.wavingBunting) {
+        wb.mesh.rotation.x = Math.sin(this.time * 3.8 + wb.phase) * 0.22;
+      }
     }
 
     // 导览路牌弹性晃动

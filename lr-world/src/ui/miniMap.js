@@ -113,13 +113,14 @@ export function createMiniMapUI({ getZones, getPlayerPos, getTrainPose, onSelect
     return [CX + sx * SCALE, CY + sy * SCALE];
   }
 
-  // 五大不规则手绘蜡笔涂抹色块板块（对齐 V10 紧凑布局）
+  // 五大不规则手绘蜡笔涂抹色块板块 + 东南军工外海（对齐 V10.2 缩圈环轨拓扑）
   const SKETCH_ZONES = [
-    { id: 'expedition',     label: '10周年列车及事件', shape: 'crescent', wx: 8.5,   wz: -18.5, fill: 'rgba(232, 214, 168, 0.72)', stroke: 'rgba(184, 149, 82, 0.45)' },
-    { id: 'gacha',          label: '中心抽卡台',      shape: 'blob',     wx: 0.0,   wz: 0.0,   r: 28, seed: 1, fill: 'rgba(246, 224, 172, 0.78)', stroke: 'rgba(200, 155, 75, 0.45)' },
-    { id: 'stadium_2034',   label: '2034赛场',        shape: 'blob',     wx: -19.2, wz: 3.6,   r: 33, seed: 2, fill: 'rgba(241, 200, 184, 0.78)', stroke: 'rgba(201, 112, 76, 0.45)' },
-    { id: 'brand_reserved', label: '品牌',            shape: 'blob',     wx: 16.4,  wz: 16.8,  r: 26, seed: 3, fill: 'rgba(225, 229, 186, 0.78)', stroke: 'rgba(142, 153, 82, 0.45)' },
-    { id: 'dream_space',    label: '造梦',            shape: 'blob',     wx: 3.4,   wz: 21.4,  r: 24, seed: 4, fill: 'rgba(196, 224, 238, 0.78)', stroke: 'rgba(98, 151, 181, 0.45)' },
+    { id: 'expedition',     label: '10周年列车及事件', shape: 'crescent', wx: 6.5,   wz: -19.5, fill: 'rgba(232, 214, 168, 0.72)', stroke: 'rgba(184, 149, 82, 0.45)' },
+    { id: 'gacha',          label: '中心抽卡台',      shape: 'blob',     wx: 0.0,   wz: 0.0,   r: 25, seed: 1, fill: 'rgba(246, 224, 172, 0.78)', stroke: 'rgba(200, 155, 75, 0.45)' },
+    { id: 'stadium_2034',   label: '2034赛场',        shape: 'blob',     wx: -15.6, wz: 1.4,   r: 28, seed: 2, fill: 'rgba(241, 200, 184, 0.78)', stroke: 'rgba(201, 112, 76, 0.45)' },
+    { id: 'brand_reserved', label: '同行者',          shape: 'blob',     wx: 11.8,  wz: -8.6,  r: 24, seed: 3, fill: 'rgba(225, 229, 186, 0.78)', stroke: 'rgba(142, 153, 82, 0.45)' },
+    { id: 'dream_space',    label: '造梦营地',        shape: 'blob',     wx: 11.6,  wz: 10.6,  r: 24, seed: 4, fill: 'rgba(196, 224, 238, 0.78)', stroke: 'rgba(98, 151, 181, 0.45)' },
+    { id: 'sea_bay',        label: '出海码头',        shape: 'blob',     wx: 45.2,  wz: 35.8,  r: 40, seed: 5, fill: 'rgba(116, 198, 222, 0.76)', stroke: 'rgba(66, 142, 178, 0.56)' },
   ];
 
   let visible = false;
@@ -180,19 +181,29 @@ export function createMiniMapUI({ getZones, getPlayerPos, getTrainPose, onSelect
     ctx.strokeRect(18, 18, W - 36, H - 36);
     ctx.restore();
 
-    // 3. 环园铁路柔和虚线轨圈
+    // 3. 环园铁路柔和虚线轨圈 + 造梦区至外海木栈桥
     ctx.save();
     ctx.beginPath();
     for (let i = 0; i <= 72; i++) {
       const th = (i / 72) * Math.PI * 2;
-      const wave = 1 + 0.025 * Math.sin(3 * th);
-      const [mx, my] = worldToMap(35.8 * Math.cos(th) * wave, 32.2 * Math.sin(th) * wave);
+      const wave = 1 + 0.02 * Math.sin(3 * th);
+      const [mx, my] = worldToMap(32.8 * Math.cos(th) * wave, 30.2 * Math.sin(th) * wave);
       if (i === 0) ctx.moveTo(mx, my); else ctx.lineTo(mx, my);
     }
     ctx.closePath();
     ctx.strokeStyle = 'rgba(138, 114, 88, 0.46)';
     ctx.lineWidth = 2.4;
     ctx.setLineDash([7, 5]);
+    ctx.stroke();
+
+    const [p0x, p0y] = worldToMap(16.2, 16.8);
+    const [p1x, p1y] = worldToMap(28.4, 34.9);
+    ctx.setLineDash([]);
+    ctx.strokeStyle = '#9D7348';
+    ctx.lineWidth = 4.2;
+    ctx.beginPath();
+    ctx.moveTo(p0x, p0y);
+    ctx.lineTo(p1x, p1y);
     ctx.stroke();
     ctx.restore();
 
@@ -201,8 +212,8 @@ export function createMiniMapUI({ getZones, getPlayerPos, getTrainPose, onSelect
     for (const z of SKETCH_ZONES) {
       if (z.shape === 'crescent') {
         const pts = [
-          [-23, -15], [-16, -24], [-4, -29], [10, -28], [22, -21],
-          [29, -8], [28, 6], [19, 8], [17, -6], [11, -15], [-2, -18], [-15, -12],
+          [-22, -12], [-15, -22], [-3, -26], [10, -25], [20, -18],
+          [25, -6], [24, 6], [16, 6], [14, -6], [8, -14], [-3, -16], [-14, -10],
         ].map(([wx, wz]) => worldToMap(wx, wz));
         ctx.save();
         ctx.beginPath();
@@ -216,7 +227,7 @@ export function createMiniMapUI({ getZones, getPlayerPos, getTrainPose, onSelect
         ctx.stroke();
         ctx.restore();
 
-        const [lx, ly] = worldToMap(6.5, -21.5);
+        const [lx, ly] = worldToMap(4.0, -19.5);
         ctx.fillStyle = '#4A3D2E';
         ctx.font = `bold 15px ${FONT}`;
         ctx.textAlign = 'center';
@@ -254,7 +265,7 @@ export function createMiniMapUI({ getZones, getPlayerPos, getTrainPose, onSelect
     }
 
     // 5. 西南入园小三角形标记（草图底部入口）
-    const [ex, ey] = worldToMap(-14.5, 44.5);
+    const [ex, ey] = worldToMap(-10.5, 36.5);
     ctx.save();
     ctx.translate(ex, ey);
     ctx.beginPath();
@@ -268,7 +279,7 @@ export function createMiniMapUI({ getZones, getPlayerPos, getTrainPose, onSelect
     ctx.strokeStyle = '#4D3D31';
     ctx.stroke();
     ctx.restore();
-    hitZones.push({ id: 'entrance', label: '入园欢迎站', wx: -10.2, wz: 22.8, mx: ex, my: ey, hitR: 22 });
+    hitZones.push({ id: 'entrance', label: '入园欢迎站', wx: -7.2, wz: 21.4, mx: ex, my: ey, hitR: 22 });
 
     // 6. 沿轨道实时奔跑的小火车图标 + 3 道动感小光丝
     const train = getTrainPose?.();
@@ -340,15 +351,22 @@ export function createMiniMapUI({ getZones, getPlayerPos, getTrainPose, onSelect
       let curName = '漫步游园草坪';
       let minD = 18;
       const namedSpots = [
-        ['中心抽卡台', 0, 0, 12],
-        ['2034 成长看台', -25.5, 4.5, 13],
-        ['小将的今年荣耀', 21.5, -5.0, 15],
-        ['2018·12 清华签约', -17.5, -21.5, 9],
-        ['2018·08 德国星空杯', -7.2, -26.5, 9],
-        ['2017·08 一纸招募', -26.2, -13.8, 9],
-        ['同行者大道 · 品牌', 17.5, 18.0, 11],
-        ['全民造梦空间', 3.5, 25.5, 11],
-        ['入园欢迎站', -10.2, 22.8, 9],
+        ['中心抽卡台', 0, 0, 11],
+        ['2034 成长看台', -15.6, 1.4, 12],
+        ['同行者 · 奖杯打卡长廊', 11.8, -8.6, 10],
+        ['军工造梦大营地', 11.6, 10.6, 10],
+        ['军工外海码头', 28.4, 34.9, 12],
+        ['2017·08 一纸招募', -18.7, 17.8, 6.5],
+        ['2018·08 德国星空杯', -24.3, 11.0, 6.5],
+        ['2018·12 清华附中签约', -27.0, 2.9, 6.5],
+        ['2019·06 奥地利维也纳世冠杯', -26.5, -5.4, 6.5],
+        ['2020·10 科勒全国总冠军', -22.3, -13.4, 6.5],
+        ['2021·10 陶都杯点球夺冠', -15.8, -20.0, 6.5],
+        ['2023·04 达姆 U14', -6.7, -23.8, 6.5],
+        ['2024·05 荷兰风车远征', 3.4, -24.4, 6.5],
+        ['2025 比利亚雷亚尔', 12.9, -21.6, 6.5],
+        ['2026·04–10 东环荣耀站', 22.5, 6.0, 12],
+        ['入园欢迎站', -7.2, 21.4, 9],
       ];
       for (const [label, sx, sz, rad] of namedSpots) {
         const d = Math.hypot(p.x - sx, p.z - sz);

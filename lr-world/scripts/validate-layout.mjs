@@ -213,6 +213,35 @@ if (!rail || typeof rail.rx !== 'number' || typeof rail.rz !== 'number') {
       );
     }
   }
+
+  // ---------- Check ⑥: 东南海湾与铁轨及所有展区净距 ----------
+  const sea = DEFAULT_MANIFEST.seaBay;
+  if (sea) {
+    const seaReq = (rail.bedHalfWidth ?? 1.05) + 1.8;
+    const baySDF = (wx, wz) => {
+      const dx = wx - sea.cx;
+      const dz = wz - sea.cz;
+      const a = Math.atan2(dz, dx);
+      const wob = Math.sin(a * 3.0 + 0.6) * 1.15 + Math.cos(a * 5.0 - 0.9) * 0.55 + Math.sin(a * 2.0 - 0.8) * 1.25;
+      return Math.hypot(dx, dz) - (sea.bayRadius + wob);
+    };
+    let minSeaRailSDF = Infinity;
+    for (const [rx, rz] of railPts) {
+      const d = baySDF(rx, rz);
+      if (d < minSeaRailSDF) minSeaRailSDF = d;
+    }
+    if (minSeaRailSDF < seaReq) {
+      errors.push(`[SEA_RAIL_CLEARANCE] seaBay shoreline min SDF to rail = ${minSeaRailSDF.toFixed(2)}u < required ${seaReq.toFixed(2)}u`);
+    }
+    for (const blk of blocks) {
+      for (const [cx, cz] of blk.corners) {
+        const d = baySDF(cx, cz);
+        if (d < 2.0) {
+          errors.push(`[SEA_BLOCK_CLEARANCE] ${blk.id} corner SDF to seaBay = ${d.toFixed(2)}u < 2.0u`);
+        }
+      }
+    }
+  }
 }
 
 // ---------- Check ③: 全部板块位于 walkRadius 内 ----------

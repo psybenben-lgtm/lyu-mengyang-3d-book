@@ -248,9 +248,9 @@ export class StarMovementScene {
     }
     h.add(this.cupGroup);
 
-    // 6. 真实绑骨 3D 头球攻门主角（邝兆镭）+ 队友欢呼小将（替代粗糙原始胶囊体）
+    // 6. 真实 3D 头球攻门主角 + 两名不同造型队友欢呼小将（去重）
     try {
-      this.headerRig = await player(h, 'v1', 0.96);
+      this.headerRig = await player(h, 'lyu', 0.86);
       pose(this.headerRig, -0.25, -0.35, -0.24, -0.15, 0.06, 0.3, 0.55, 0);
       this.headerPlayer = this.headerRig.root;
       this.headerPlayer.userData.basePos = this.headerPlayer.position.clone();
@@ -261,9 +261,10 @@ export class StarMovementScene {
       this.clickables.push(headHit);
 
       const tCoords = [[0.78, 0.48, -0.35], [-0.55, 0.92, 0.32]];
+      const mateModels = ['lion', 'rabbit'];
       for (let i = 0; i < tCoords.length; i++) {
         const [tx, tz, yaw] = tCoords[i];
-        const rig = await player(h, i === 0 ? 'v2' : 'v1', 0.88);
+        const rig = await player(h, mateModels[i], 0.80);
         pose(rig, tx, tz, -0.24, yaw, 0, 0.2, 0.7, 0);
         rig.root.userData.rig = rig;
         rig.root.userData.basePos = rig.root.position.clone();
@@ -374,10 +375,10 @@ export class StarMovementScene {
       sfx.kick?.();
       this.checkAward();
       getStoryDialogueUI().showDialogue({
-        speaker: '2018·08 德国广域星空杯决赛（XJ-006）',
+        speaker: '2018·08 · 德国广域星空杯决赛',
         speakerColor: '#28478A',
-        html: '<b>最后时刻角球开出！</b> 邝兆镭禁区内高高跃起甩头攻门，皮球直窜网窝，<b>4 : 1 锁定胜局</b>！中国足球小将 2009 级五战全胜拿下队史首个欧洲冠军！<br>🏆 <i>Slogan：角球头球锁定胜局，欧洲赛场捧起冠军！</i>',
-        hint: this.cupDone ? '🎉 已完成本区全部体验，欧洲首冠徽章藏品已解锁！' : '提示：再点击冠军奖杯，召唤金色星光环绕奖杯！',
+        html: '最后时刻角球开出，邝兆镭高高跃起甩头破门，<b>4 : 1 锁定胜局</b>！2009 级小将五战全胜拿下队史首个欧洲冠军。',
+        hint: this.cupDone ? '本区欧洲首冠徽章已收录 ✓' : '点击冠军奖杯，可点亮金色星光',
       });
       return true;
     }
@@ -391,8 +392,8 @@ export class StarMovementScene {
       getStoryDialogueUI().showDialogue({
         speaker: 'Star Movement 欧洲首冠奖杯',
         speakerColor: '#D98B2A',
-        html: '金色星光环绕冠军奖杯旋转！<b>2018年8月25日至26日</b>，德国韦尼格罗德广域星空杯，小将们小组赛 2:1、决赛 4:1 两胜多特蒙德梯队，五战全胜荣耀归国！',
-        hint: this.ballDone ? '🎉 已完成本区全部体验，欧洲首冠徽章藏品已解锁！' : '提示：点击角球点上的足球，可观看角球头球 4:1 制胜动画！',
+        html: '2018 年 8 月 25–26 日德国韦尼格罗德，小将们两胜多特蒙德梯队，五战全胜捧回德国广域星空杯冠军。',
+        hint: this.ballDone ? '本区欧洲首冠徽章已收录 ✓' : '点击角球点上的足球，可观看头球 4:1 破门',
       });
       return true;
     }
@@ -402,18 +403,18 @@ export class StarMovementScene {
       sfx.cheer?.();
       sfx.confettiPop?.();
       getStoryDialogueUI().showDialogue({
-        speaker: '冠军大巴与全队夺冠庆祝',
+        speaker: '冠军大巴 · 全队欢庆',
         speakerColor: '#D94E44',
-        html: '小将们在<b>冠军球队大巴</b>旁欢呼跃起、张开双臂环绕庆贺！队员们用五场全胜把中国少年的名字刻在德国星空杯历史榜上。',
-        hint: '提示：点击角球足球体验头球破门，点击奖杯点亮星光！',
+        html: '小将们在冠军球队大巴旁欢呼庆贺，五场全胜把中国少年的名字留在了德国星空杯赛场。',
+        hint: '点击足球或奖杯可触发更多互动',
       });
       return true;
     }
 
     getStoryDialogueUI().showDialogue({
-      speaker: '2018·08 · 德国广域星空杯夺冠（XJ-006）',
+      speaker: '2018·08 · 德国广域星空杯夺冠',
       speakerColor: '#28478A',
-      html: '<b>时间</b>：2018年8月25–26日 ｜ <b>地点</b>：德国韦尼格罗德。<br><b>画面说明</b>：红白蓝冠军球队大巴停在球场边，左前方角球点停着待开的足球，球门前是准备跃起头球的邝兆镭与队友，右侧金色星空杯奖杯闪烁流光。<br>👉 点击<b>足球</b>重演角球头球 4:1，点击<b>奖杯或大巴</b>开启夺冠庆祝！',
+      html: '2018 年 8 月于德国韦尼格罗德举办的广域星空杯，中国足球小将五战全胜拿下欧洲首冠。<br>点击<b>足球</b>重演角球头球，点击<b>奖杯或大巴</b>开启全队庆祝。',
       hint: '点击继续游览 ▼',
     });
     return true;

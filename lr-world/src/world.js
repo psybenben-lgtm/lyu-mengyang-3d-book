@@ -76,7 +76,7 @@ export class World {
     holder.add(m);
     m.renderOrder = opts.order ?? (decalOrder++);
     this.scene.add(holder);
-    const d = { holder, mesh: m, x, z, baseWidth: width, react: opts.react ?? true, radius: opts.radius ?? width * 0.6, wig: 0, baseRot: holder.rotation.y, inside: false };
+    const d = { holder, mesh: m, x, z, baseWidth: width, react: opts.react ?? true, radius: opts.radius ?? width * 0.6, wig: 0, baseRot: holder.rotation.y, baseScale: 1.0, hidden: false, inside: false };
     this.decals.push(d);
     return d;
   }
@@ -127,19 +127,31 @@ export class World {
     sh.renderOrder = 7;
     g.add(sh);
     this.scene.add(g);
-    const s = { group: g, pivot, x, z, height, baseHeight: height, bounce: 0, inside: false, radius: opts.radius ?? 1.1 };
+    const baseColliderR = Math.max(0.25, w * 0.32);
+    let collider = null;
+    if (opts.collide !== false) {
+      collider = { x, z, r: baseColliderR, enabled: true };
+      this.circles.push(collider);
+    }
+    const s = {
+      group: g, pivot, x, z, height, baseHeight: height, bounce: 0, inside: false,
+      radius: opts.radius ?? 1.1, collider, baseColliderR, rotOffset: 0, baseScale: 1.0,
+      camYaw: this.camYaw || 0, hidden: false,
+    };
     this.standees.push(s);
-    if (opts.collide !== false) this.circles.push({ x, z, r: Math.max(0.25, w * 0.32), enabled: true });
     return s;
   }
 
   setCamYaw(yaw) {
     this.camYaw = yaw;
-    for (const s of this.standees) s.group.rotation.y = yaw;
+    for (const s of this.standees) {
+      s.camYaw = yaw;
+      s.group.rotation.y = yaw + (s.rotOffset || 0);
+    }
   }
 
   setStandeesVisible(v) {
-    for (const s of this.standees) s.group.visible = v;
+    for (const s of this.standees) s.group.visible = v && !s.hidden;
   }
 
   // ---------- 猫爪印 / 小球鞋脚印 ----------
@@ -195,8 +207,8 @@ export class World {
         d.wig = Math.max(0, d.wig - dt * 1.4);
         const k = d.wig;
         d.holder.rotation.y = d.baseRot + Math.sin(this.time * 28) * 0.05 * k;
-        const s = 1 + Math.sin(k * Math.PI) * 0.06;
-        d.holder.scale.set(s, 1, s);
+        const sc = (d.baseScale || 1) * (1 + Math.sin(k * Math.PI) * 0.06);
+        d.holder.scale.set(sc, 1, sc);
       }
     }
     // 纸牌靠近时弹一下

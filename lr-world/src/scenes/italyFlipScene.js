@@ -347,28 +347,44 @@ function makeHushArm(actor) {
   };
 }
 
+const ZERO_BONE = () => ({ rotation: { x: 0, y: 0, z: 0, set() {} }, quaternion: new THREE.Quaternion() });
+
 class TournamentPlayer extends RedPlayer {
   async load(url) {
     await super.load(url);
-    const mesh = this.model.getObjectByProperty('isSkinnedMesh',true);
-    for (const bone of mesh.skeleton.bones) this.parts[bone.name] = bone;
-    this.limbs = ['L','R'].map((suffix,index) => ({
+    const mesh = this.model.getObjectByProperty('isSkinnedMesh', true);
+    if (mesh?.skeleton) {
+      for (const bone of mesh.skeleton.bones) this.parts[bone.name] = bone;
+    }
+    this.isMascot = !this.parts.ForearmL;
+    this.limbs = ['L', 'R'].map((suffix, index) => ({
       side: index === 0 ? 1 : -1,
-      arm: this.parts['Arm'+suffix], elbow: this.parts['Forearm'+suffix], wrist: this.parts['Hand'+suffix],
-      thigh: this.parts['Leg'+suffix], shin: this.parts['Shin'+suffix], foot: this.parts['Foot'+suffix],
+      arm: this.parts['Arm' + suffix] || ZERO_BONE(),
+      elbow: this.parts['Forearm' + suffix] || ZERO_BONE(),
+      wrist: this.parts['Hand' + suffix] || ZERO_BONE(),
+      thigh: this.parts['Leg' + suffix] || ZERO_BONE(),
+      shin: this.parts['Shin' + suffix] || ZERO_BONE(),
+      foot: this.parts['Foot' + suffix] || ZERO_BONE(),
     }));
   }
 
   update(dt, moving, speedNorm, camYaw) {
-    super.update(dt,moving,speedNorm,camYaw);
-    for (const {arm,side,elbow,wrist,thigh,shin,foot} of this.limbs) {
-      // The Tripo meshes have outstretched arms. Lower them at rest and swing them forward at the shoulder.
+    super.update(dt, moving, speedNorm, camYaw);
+    for (const { arm, side, elbow, wrist, thigh, shin, foot } of this.limbs) {
       const swing = arm.rotation.x;
-      arm.rotation.set(0.42*swing,side*0.78*swing,-side*(0.55+Math.min(0,swing)*0.62),'YXZ');
-      elbow.rotation.set(0,-side*(0.12+this.walkW*0.24),0);
-      wrist.quaternion.identity();
-      shin.rotation.x = Math.max(0,thigh.rotation.x)*0.63;
-      foot.rotation.x = -0.31*shin.rotation.x;
+      if (this.isMascot) {
+        arm.rotation.set(-0.78 * swing, 0, side * (0.08 + Math.max(0, swing) * 0.25), 'XZY');
+        wrist.rotation.x = -0.08 * this.walkW;
+        thigh.rotation.x = -thigh.rotation.x * 0.82;
+        foot.rotation.x = Math.max(0, -thigh.rotation.x) * 0.34;
+      } else {
+        // The Tripo meshes have outstretched arms. Lower them at rest and swing them forward at the shoulder.
+        arm.rotation.set(0.42 * swing, side * 0.78 * swing, -side * (0.55 + Math.min(0, swing) * 0.62), 'YXZ');
+        elbow.rotation.set(0, -side * (0.12 + this.walkW * 0.24), 0);
+        wrist.quaternion.identity();
+        shin.rotation.x = Math.max(0, thigh.rotation.x) * 0.63;
+        foot.rotation.x = -0.31 * shin.rotation.x;
+      }
     }
   }
 }
@@ -456,12 +472,12 @@ export class ItalyFlipScene {
     const actors = this.regGroup('2014 teammates', [0, 0, 0], 0.77, 0.62, 'settle');
     this.meng = new TournamentPlayer(actors);
     this.jinzi = new TournamentPlayer(actors);
-    await Promise.all([[this.meng, 'v1'], [this.jinzi, 'v2']].map(async ([actor, version]) => {
-      await actor.load(`./models/sigismondi-player-${version}.glb`);
+    await Promise.all([[this.meng, './models/brava-lion.glb'], [this.jinzi, './models/sigismondi-player-v2.glb']].map(async ([actor, url]) => {
+      await actor.load(url);
       actor.setMainProtagonist(false);
       actor.root.visible = true;
       actor.model.traverse((part) => {
-        if (part.isMesh) part.material.emissiveIntensity = 0.13;
+        if (part.isMesh && part.material) part.material.emissiveIntensity = actor.isMascot ? 0.28 : 0.13;
       });
     }));
     this.meng.root.name = '孟新艺';
@@ -777,8 +793,13 @@ export class ItalyFlipScene {
     const armUp = Math.sin(clamp01((t - 0.10) / 0.29) * Math.PI) * 1.88;
     const tuck = Math.pow(flight, 1.6);
     const armAngle = -0.52+armUp*0.83+0.26*land;
-    ArmL.rotation.set(-0.35*tuck,-0.60*tuck,armAngle);
-    ArmR.rotation.set(-0.35*tuck,0.60*tuck,-armAngle);
+    if (actor.isMascot) {
+      ArmL.rotation.set(-0.65 * tuck - armUp * 0.55, 0, 0.14 + armUp * 0.22);
+      ArmR.rotation.set(-0.65 * tuck - armUp * 0.55, 0, -(0.14 + armUp * 0.22));
+    } else {
+      ArmL.rotation.set(-0.35*tuck,-0.60*tuck,armAngle);
+      ArmR.rotation.set(-0.35*tuck,0.60*tuck,-armAngle);
+    }
     for (const {elbow,side,shin,foot} of actor.limbs) {
       elbow.rotation.y = -side*(0.12+0.77*tuck);
       shin.rotation.x = 1.12*tuck+0.32*land;

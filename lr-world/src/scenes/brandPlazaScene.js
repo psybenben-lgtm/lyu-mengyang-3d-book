@@ -1,39 +1,97 @@
 // ============================================================================
-// 同行者大道 · 十周年品牌 VI 展区（brandPlazaScene.js）
-// 拆件融合自 12.7 品牌区域参考：
-//   - 彻底去除 11.8×11.8 方形大底板与面向主路的封闭硬围栏！自然落于 districtGrounds 暖沙软垫
-//   - 4 座可交互快闪品牌摊位（能量水站 / 营养加油箱 / 科技拍照框 / 绿茵装备亭）
-//   - 2017–2026 踩亮音阶陪伴石步道（踩踏或点击奏响音阶并联动摊位弹跳！）
-//   - 后侧原木露台（5.4×2.0u）+ 十周年画师木画架（3 张 VI 手稿翻页）+ 正红/青绿软胶双狮雕塑
+// 同行者大道 · 十周年品牌荣誉广场（brandPlazaScene.js）
+// 接入 12.10 优化版 Honor Plaza GLB：
+//   - 隐藏外圈矩形底垫、围栏、角部灯塔与溢出树冠
+//   - 收拢左右奖杯翼廊与品牌展板间距，调窄大道垫并放大中央小狮子雕像
+//   - 仅保留中央小狮子雕像本体点击触发 GLTF active 跳跃动画与彩带礼花，无多余弹窗
 // ============================================================================
 import * as THREE from 'three';
-import {
-  clayMat, roundedBoxGeo, makeSignTex,
-  makeCrayonPadSprite, makePortalArrow, CartridgeAnimator, registerGrowSteps,
-} from './clayHelpers.js';
-import {
-  buildEnergyWaterCartProp, buildNutritionSupplyBoxProp,
-  buildTechPhotoFrameBoothProp, buildGearPopUpKioskProp,
-  buildArtistEaselProp, buildLionMascotProp,
-} from './brand/brandProps.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { makeCrayonPadSprite, makePortalArrow } from './clayHelpers.js';
 import { sfx } from '../audio.js';
-import { getStoryDialogueUI } from '../ui/dialogueBox.js';
 
-const YEARS_META = [
-  { y: '2017', col: 0xF0A091 },
-  { y: '2018', col: 0xF5DD9D },
-  { y: '2019', col: 0xF5DD9D },
-  { y: '2020', col: 0xF5DD9D },
-  { y: '2021', col: 0xF5DD9D },
-  { y: '2022', col: 0xF5DD9D },
-  { y: '2023', col: 0xE9B49A },
-  { y: '2024', col: 0xE9B49A },
-  { y: '2025', col: 0xF2C866 },
-  { y: '2026', col: 0x9DC3E0 },
-];
+const HONOR_PLAZA_URL = './models/brand_honor_plaza.glb';
+const HIDE_NODE_RE = /^(DioramaTableBase|DioramaLawnTop|ClayTree_|OptBatch_opt_fence_white|OptBatch_opt_tower_|OptBatch_opt_glow_flood|DaisyBush_[4567]_)/;
+const WING_NODE_RE = /^(TrophyWing_|Trophy_[LR]|TrophySign|TrophyBunting_)/;
+const SPONSOR_NODE_RE = /^Sponsor_[LR]/;
+const WING_INWARD_DX = 2.35;
+const SPONSOR_INWARD_DX = 0.45;
+const MASCOT_BOOST = 1.32;
+
+function getMeshCenterX(mesh) {
+  const pos = mesh.geometry?.attributes?.position;
+  if (!pos) return 0;
+  if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+  const c = new THREE.Vector3();
+  mesh.geometry.boundingBox.getCenter(c);
+  mesh.updateMatrixWorld(true);
+  c.applyMatrix4(mesh.matrixWorld);
+  return c.x;
+}
+
+function getMeshCenterZ(mesh) {
+  const pos = mesh.geometry?.attributes?.position;
+  if (!pos) return 0;
+  if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+  const c = new THREE.Vector3();
+  mesh.geometry.boundingBox.getCenter(c);
+  mesh.updateMatrixWorld(true);
+  c.applyMatrix4(mesh.matrixWorld);
+  return c.z;
+}
+
+// 调整合批几何体 OptBatch_* 中左右奖杯翼区域与溢出灌木/花丛的 X 坐标
+function adjustOptBatchGeometry(mesh, mode) {
+  const geo = mesh.geometry;
+  const pos = geo?.attributes?.position;
+  if (!pos) return;
+  const index = geo.index;
+  const arr = pos.array;
+
+  const shiftTri = (i0, i1, i2) => {
+    const cx = (arr[i0 * 3] + arr[i1 * 3] + arr[i2 * 3]) / 3;
+    const cy = (arr[i0 * 3 + 1] + arr[i1 * 3 + 1] + arr[i2 * 3 + 1]) / 3;
+    const cz = (arr[i0 * 3 + 2] + arr[i1 * 3 + 2] + arr[i2 * 3 + 2]) / 3;
+
+    if (mode === 'hide_outer' && Math.abs(cx) > 11.2) {
+      for (const idx of [i0, i1, i2]) {
+        arr[idx * 3] = 0; arr[idx * 3 + 1] = 0.01; arr[idx * 3 + 2] = 0;
+      }
+      return;
+    }
+
+    if (mode === 'carpet' && Math.abs(cx) < 2.8 && cz > 1.0) {
+      for (const idx of [i0, i1, i2]) arr[idx * 3] *= 0.86;
+      return;
+    }
+
+    if (Math.abs(cx) > 8.1 && cz > 3.6 && cy < 3.6) {
+      const dx = cx > 0 ? -WING_INWARD_DX : WING_INWARD_DX;
+      for (const idx of [i0, i1, i2]) arr[idx * 3] += dx;
+    } else if (Math.abs(cx) > 11.2 && cz <= 3.6) {
+      for (const idx of [i0, i1, i2]) {
+        arr[idx * 3] = 0; arr[idx * 3 + 1] = 0.01; arr[idx * 3 + 2] = 0;
+      }
+    }
+  };
+
+  if (index) {
+    const idxArr = index.array;
+    for (let i = 0; i + 2 < idxArr.length; i += 3) {
+      shiftTri(idxArr[i], idxArr[i + 1], idxArr[i + 2]);
+    }
+  } else {
+    for (let i = 0; i + 2 < pos.count; i += 3) {
+      shiftTri(i, i + 1, i + 2);
+    }
+  }
+  pos.needsUpdate = true;
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+}
 
 export class BrandPlazaScene {
-  constructor(scene, world, cx = 16.4, cz = 16.8, { rotDeg = -38, scale = 1.0, buildSpeed = 1.0 } = {}) {
+  constructor(scene, world, cx = 12.1, cz = -8.8, { rotDeg = 59, scale = 1.0, buildSpeed = 1.0 } = {}) {
     this.scene = scene;
     this.world = world;
     this.cx = cx;
@@ -41,9 +99,9 @@ export class BrandPlazaScene {
     this.rotY = THREE.MathUtils.degToRad(-rotDeg);
     this.scale = scale;
     this.buildSpeed = buildSpeed;
-    this.state = 'dormant';
+    this.state = 'ready';
     this.time = 0;
-    this.buildTime = 0;
+    this.buildTime = 1.0;
 
     this.root = new THREE.Group();
     this.root.position.set(cx, 0, cz);
@@ -53,314 +111,315 @@ export class BrandPlazaScene {
     this.root.add(this.house);
     this.scene.add(this.root);
 
-    this.anim = new CartridgeAnimator(this);
-    this.tiles = [];
-    this.booths = {};
-    this.easel = null;
-    this.lions = [];
+    this.modelGroup = null;
+    this.mascotGroup = null;
+    this.mixer = null;
+    this.idleAction = null;
+    this.activeAction = null;
+    this.activeRevertT = 0;
+    this.beams = [];
+    this.confetti = [];
+    this.balloons = [];
+    this.flags = [];
     this.clickables = [];
     this.portalArrow = null;
-    this.portalHit = null;
+    this.celebT = 0;
 
     this.colliders = [
-      { x: cx, z: cz, r: 1.55 * scale, enabled: false, lx: 0, lz: -2.45 },
-      { x: cx, z: cz, r: 0.95 * scale, enabled: false, lx: -2.95, lz: 1.85 },
-      { x: cx, z: cz, r: 0.95 * scale, enabled: false, lx: 2.95, lz: 1.75 },
+      { x: cx, z: cz, r: 1.55 * scale, enabled: true, lx: 0, lz: -1.65 },
+      { x: cx, z: cz, r: 0.90 * scale, enabled: true, lx: -2.6, lz: 0.9 },
+      { x: cx, z: cz, r: 0.90 * scale, enabled: true, lx: 2.6, lz: 0.9 },
     ];
     this.colliders.forEach((c) => world?.circles?.push(c));
   }
 
   get standSpot() {
-    const local = new THREE.Vector3(0, 0, 4.4).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.rotY);
+    const local = new THREE.Vector3(0, 0, 4.9 * this.scale).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.rotY);
     return new THREE.Vector3(this.cx + local.x, 0, this.cz + local.z);
   }
 
   get focusTarget() {
-    return new THREE.Vector3(this.cx, 1.3 * this.scale, this.cz);
+    return new THREE.Vector3(this.cx, 1.45 * this.scale, this.cz);
   }
 
   syncColliders(enabled) {
+    const radii = [1.55, 0.90, 0.90];
     this.colliders.forEach((c, idx) => {
       const wp = new THREE.Vector3(c.lx * this.scale, 0, c.lz * this.scale)
         .applyAxisAngle(new THREE.Vector3(0, 1, 0), this.rotY);
       c.x = this.cx + wp.x;
       c.z = this.cz + wp.z;
-      c.r = (idx === 0 ? 1.55 : 0.95) * this.scale;
+      c.r = radii[idx] * this.scale;
       c.enabled = enabled;
     });
   }
 
   async init() {
-    // 柔边暖沙蜡笔软垫（非实体方底板，自动融入 districtGrounds）
-    this.root.add(makeCrayonPadSprite(5.2, '#EFE6D2', 505));
+    this.root.add(makeCrayonPadSprite(6.8, '#EFE6D2', 505));
 
     this.portalArrow = makePortalArrow(1.25);
+    this.portalArrow.visible = false;
     this.root.add(this.portalArrow);
 
-    this.portalHit = new THREE.Mesh(
-      new THREE.CylinderGeometry(2.6, 2.6, 2.2, 16),
-      new THREE.MeshBasicMaterial({ visible: false })
-    );
-    this.portalHit.position.y = 1.0;
-    this.root.add(this.portalHit);
+    let mascotCenterLocal = new THREE.Vector3(0, 1.6, -1.65);
 
-    // 1. 后侧紧凑木露台（5.4 × 2.0u，绝无 >8u 大方底板！）+ 十周年 VI 画架 + 软胶双狮
-    const deckGroup = new THREE.Group();
-    deckGroup.position.set(0, 0, -2.45);
-    deckGroup.userData.growStep = 0;
-    const deckPad = new THREE.Mesh(roundedBoxGeo(5.45, 0.14, 2.05, 0.06), clayMat(0xC59B6D, 0.86));
-    deckPad.position.y = 0.07;
-    const deckStep = new THREE.Mesh(roundedBoxGeo(1.85, 0.08, 0.34, 0.03), clayMat(0xB88E61, 0.86));
-    deckStep.position.set(0, 0.04, 1.15);
-    deckGroup.add(deckPad, deckStep);
-    this.house.add(deckGroup);
+    try {
+      const gltf = await new GLTFLoader().loadAsync(HONOR_PLAZA_URL);
+      const raw = gltf.scene;
+      raw.updateMatrixWorld(true);
 
-    this.easel = buildArtistEaselProp();
-    this.easel.position.set(0, 0.14, -2.62);
-    this.easel.userData.growStep = 1;
-    this.house.add(this.easel);
-    this.clickables.push(this.easel.userData.hitMesh);
-
-    const lionA = buildLionMascotProp('A');
-    lionA.position.set(-1.82, 0.14, -2.35);
-    lionA.rotation.y = 0.28;
-    lionA.userData.growStep = 1;
-    const lionB = buildLionMascotProp('B');
-    lionB.position.set(1.82, 0.14, -2.35);
-    lionB.rotation.y = -0.28;
-    lionB.userData.growStep = 1;
-    this.lions.push(lionA, lionB);
-    this.house.add(lionA, lionB);
-    this.clickables.push(lionA.userData.hitMesh, lionB.userData.hitMesh);
-
-    // 2. 中轴 2017–2026 陪伴石音阶踏石步道（10 块圆润暖石，从正面 +Z 延伸至木露台前）
-    const pathGrp = new THREE.Group();
-    pathGrp.userData.growStep = 2;
-    YEARS_META.forEach((meta, i) => {
-      const x = (i % 2 === 0 ? -0.46 : 0.46);
-      const z = 3.18 - i * 0.47;
-      const mat = new THREE.MeshStandardMaterial({
-        color: meta.col, emissive: 0x000000, roughness: 0.82, metalness: 0.0,
+      // 1. 隐藏外圈矩形底垫/围栏/灯塔/溢出灌木，并定位/放大中央小狮子雕像
+      raw.traverse((obj) => {
+        const name = obj.name || '';
+        if (HIDE_NODE_RE.test(name)) {
+          obj.visible = false;
+          return;
+        }
+        if (name.startsWith('CenterMascotMonument') && !this.mascotGroup) {
+          this.mascotGroup = obj;
+          obj.scale.multiplyScalar(MASCOT_BOOST);
+          obj.position.y = 0.18;
+        }
       });
-      const stone = new THREE.Mesh(roundedBoxGeo(0.76, 0.10, 0.42, 0.045), mat);
-      stone.position.set(x, 0.05, z);
-      const tex = makeSignTex([meta.y], {
-        w: 160, h: 96, bg: '#FFF9EC', fg: '#3A2E24', border: '#D9C39E', fs: 44, radius: 14,
+
+      // 2. 调整路宽与奖杯/展板间距，保持造型紧凑合理
+      raw.updateMatrixWorld(true);
+      raw.traverse((obj) => {
+        if (!obj.isMesh || !obj.visible) return;
+        for (let p = obj.parent; p; p = p.parent) {
+          if (!p.visible) return;
+        }
+
+        const name = obj.name || '';
+        if (name.startsWith('OptBatch_')) {
+          if (/shrub|flower/.test(name)) adjustOptBatchGeometry(obj, 'hide_outer');
+          else if (name.includes('red_carpet')) adjustOptBatchGeometry(obj, 'carpet');
+          else adjustOptBatchGeometry(obj, 'wing_shift');
+        } else if (name.startsWith('CeremonialAvenue') || name.startsWith('AvenueDash')) {
+          obj.scale.x *= 0.86;
+          if (name.startsWith('CeremonialAvenue')) {
+            obj.scale.z *= 0.90;
+            obj.position.z -= 0.9;
+          }
+        } else if (WING_NODE_RE.test(name)) {
+          const cx = getMeshCenterX(obj);
+          if (Math.abs(cx) > 1.0) {
+            obj.position.x += cx > 0 ? -WING_INWARD_DX : WING_INWARD_DX;
+          }
+        } else if (SPONSOR_NODE_RE.test(name)) {
+          const cx = getMeshCenterX(obj);
+          if (Math.abs(cx) > 1.0) {
+            obj.position.x += cx > 0 ? -SPONSOR_INWARD_DX : SPONSOR_INWARD_DX;
+          }
+        } else if (/^Bench_Plaza/.test(name)) {
+          const cx = getMeshCenterX(obj);
+          obj.position.x += cx > 0 ? -0.9 : 0.9;
+          obj.position.z -= 1.0;
+        }
+
+        const old = obj.material;
+        if (name.startsWith('CenterSpotlightBeam_')) {
+          obj.material = new THREE.MeshStandardMaterial({
+            color: old?.color ? old.color.clone() : new THREE.Color(0xFFE79C),
+            emissive: new THREE.Color(0xFFE18E),
+            emissiveIntensity: 0.35,
+            roughness: 0.85,
+            metalness: 0.0,
+            transparent: true,
+            opacity: 0.22,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+          });
+          this.beams.push(obj);
+        } else {
+          if (old?.map) {
+            old.map.colorSpace = THREE.SRGBColorSpace;
+            old.map.anisotropy = 8;
+          }
+          obj.material = new THREE.MeshStandardMaterial({
+            color: old?.color ? old.color.clone() : new THREE.Color(0xffffff),
+            map: old?.map || null,
+            roughness: THREE.MathUtils.clamp(old?.roughness ?? 0.84, 0.80, 0.86),
+            metalness: 0.0,
+            emissive: old?.emissive ? old.emissive.clone() : new THREE.Color(0xfffaf0),
+            emissiveMap: old?.map || null,
+            emissiveIntensity: old?.emissiveIntensity > 0.2 ? 0.45 : (old?.map ? 0.16 : 0.04),
+            side: old?.side ?? THREE.FrontSide,
+          });
+        }
+        obj.castShadow = false;
+        obj.receiveShadow = false;
+        obj.frustumCulled = false;
+
+        if (name.startsWith('Confetti_')) {
+          this.confetti.push({
+            mesh: obj,
+            baseY: obj.position.y,
+            phase: this.confetti.length * 0.47,
+          });
+        } else if (/^(ArchBalloons_|PlazaBalloons_)/.test(name)) {
+          this.balloons.push({
+            mesh: obj,
+            baseY: obj.position.y,
+            phase: this.balloons.length * 0.63,
+          });
+        } else if (/^(RearPlazaBunting_Flag_|TrophyBunting_|Flag_)/.test(name)) {
+          this.flags.push({
+            mesh: obj,
+            baseRotZ: obj.rotation.z,
+            phase: this.flags.length * 0.55,
+          });
+        }
       });
-      const face = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.64, 0.32),
-        new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3 })
+
+      // 3. 绑定 GLB 内置 idle 与 active 跳跃动画
+      if (gltf.animations && gltf.animations.length > 0) {
+        this.mixer = new THREE.AnimationMixer(raw);
+        const idleClip = gltf.animations.find((c) => c.name === 'idle') || gltf.animations[0];
+        const activeClip = gltf.animations.find((c) => c.name === 'active') || gltf.animations[0];
+        this.idleAction = this.mixer.clipAction(idleClip);
+        this.activeAction = this.mixer.clipAction(activeClip);
+        this.idleAction.play();
+      }
+
+      // 4. 基于调整后的可见网格计算真实包围盒并缩放到合理尺度
+      raw.updateMatrixWorld(true);
+      const visBox = new THREE.Box3();
+      const meshBox = new THREE.Box3();
+      raw.traverse((obj) => {
+        if (!obj.isMesh || !obj.visible) return;
+        for (let p = obj; p; p = p.parent) {
+          if (!p.visible) return;
+        }
+        // 排除为裁切溢出灌木设定的 -99 隐藏三角形
+        const pos = obj.geometry?.attributes?.position;
+        if (pos && obj.name?.startsWith('OptBatch_') && /shrub|flower/.test(obj.name)) {
+          return;
+        }
+        meshBox.setFromObject(obj);
+        if (!meshBox.isEmpty()) visBox.union(meshBox);
+      });
+
+      const size = visBox.getSize(new THREE.Vector3());
+      const center = visBox.getCenter(new THREE.Vector3());
+      const targetSpan = 10.6;
+      const fitScale = size.x > 0.1 || size.z > 0.1
+        ? targetSpan / Math.max(size.x, size.z)
+        : 0.31;
+
+      const wrap = new THREE.Group();
+      raw.scale.setScalar(fitScale);
+      raw.position.set(
+        -center.x * fitScale,
+        -visBox.min.y * fitScale + 0.015,
+        -center.z * fitScale,
       );
-      face.rotation.x = -Math.PI / 2;
-      face.position.y = 0.058;
-      face.userData.brandAction = 'stepping_stone';
-      face.userData.stoneIdx = i;
-      stone.add(face);
-      pathGrp.add(stone);
-      this.clickables.push(face);
-      this.tiles.push({ mesh: stone, mat, lit: false, litCol: meta.col, lx: x, lz: z, idx: i, year: meta.y });
-    });
-    this.house.add(pathGrp);
+      wrap.add(raw);
+      this.modelGroup = wrap;
+      this.house.add(wrap);
 
-    // 3. 四座同行者快闪品牌摊位（左右对称敞开迎客，绝无前方封闭围栏）
-    const waterCart = buildEnergyWaterCartProp();
-    waterCart.position.set(-2.90, 0, 1.90);
-    waterCart.rotation.y = 0.48;
-    waterCart.userData.growStep = 3;
+      if (this.mascotGroup) {
+        wrap.updateMatrixWorld(true);
+        const mBox = new THREE.Box3().setFromObject(this.mascotGroup);
+        mascotCenterLocal = mBox.getCenter(new THREE.Vector3());
+      }
+    } catch (err) {
+      console.warn('BrandHonorPlaza GLB load fallback:', err);
+    }
 
-    const nutritionBox = buildNutritionSupplyBoxProp();
-    nutritionBox.position.set(2.90, 0, 1.80);
-    nutritionBox.rotation.y = -0.48;
-    nutritionBox.userData.growStep = 3;
-
-    const photoBooth = buildTechPhotoFrameBoothProp();
-    photoBooth.position.set(-3.05, 0, -0.35);
-    photoBooth.rotation.y = 0.34;
-    photoBooth.userData.growStep = 4;
-
-    const gearKiosk = buildGearPopUpKioskProp();
-    gearKiosk.position.set(3.05, 0, -0.35);
-    gearKiosk.rotation.y = -0.40;
-    gearKiosk.userData.growStep = 4;
-
-    this.booths = { waterCart, nutritionBox, photoBooth, gearKiosk };
-    this.house.add(waterCart, nutritionBox, photoBooth, gearKiosk);
-    this.clickables.push(
-      waterCart.userData.hitMesh,
-      nutritionBox.userData.hitMesh,
-      photoBooth.userData.hitMesh,
-      gearKiosk.userData.hitMesh
+    // 仅在中央小狮子雕像本体上绑定点击跳跃触发体，点击广场其余空白/展板不弹窗
+    const mascotHit = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.42, 1.42, 3.4, 12),
+      new THREE.MeshBasicMaterial({ visible: false }),
     );
+    mascotHit.position.set(mascotCenterLocal.x, 1.7, mascotCenterLocal.z);
+    mascotHit.userData.brandAction = 'mascot_jump';
+    this.house.add(mascotHit);
+    this.clickables.push(mascotHit);
 
-    // 4. 仅在后方两角点缀两只低矮圆角木花箱作自然背衬（绝不遮挡正面视线）
-    const planters = new THREE.Group();
-    planters.userData.growStep = 5;
-    [-3.15, 3.15].forEach((px, idx) => {
-      const pg = new THREE.Group();
-      pg.position.set(px, 0, -3.05);
-      pg.rotation.y = idx === 0 ? 0.35 : -0.35;
-      const box = new THREE.Mesh(roundedBoxGeo(1.18, 0.34, 0.46, 0.06), clayMat(0xDDBF98, 0.86));
-      box.position.y = 0.17;
-      pg.add(box);
-      [-0.32, 0, 0.32].forEach((bx, bi) => {
-        const bush = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), clayMat(bi % 2 ? 0x8DB07A : 0xA4BE8E, 0.86));
-        bush.position.set(bx, 0.42, 0);
-        const fl = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 6), clayMat(bi === 1 ? 0xF2C866 : 0xF2B6C6, 0.80));
-        fl.position.set(bx, 0.62, 0.04);
-        pg.add(bush, fl);
-      });
-      planters.add(pg);
-    });
-    this.house.add(planters);
-
-    registerGrowSteps(this.anim, this.house, { stepInterval: 0.08, landmarkMaxStep: 1 });
-  }
-
-  lightStone(idx) {
-    const t = this.tiles[idx];
-    if (!t) return;
-    t.lit = true;
-    t.mat.color.setHex(t.litCol);
-    t.mat.emissive.setHex(t.litCol);
-    t.mat.emissiveIntensity = 0.32;
-    t.mesh.position.y = 0.08;
-    sfx.tileNote?.(idx);
-    if (idx <= 2) this.booths.waterCart?.userData?.trigger?.();
-    else if (idx <= 5) this.booths.nutritionBox?.userData?.trigger?.();
-    else if (idx <= 7) this.booths.photoBooth?.userData?.trigger?.();
-    else this.booths.gearKiosk?.userData?.trigger?.();
-  }
-
-  lightAllTiles() {
-    this.tiles.forEach((t, i) => {
-      setTimeout(() => this.lightStone(i), i * 85);
-    });
+    this.colliders[0].lx = mascotCenterLocal.x;
+    this.colliders[0].lz = mascotCenterLocal.z;
+    this.syncColliders(true);
   }
 
   triggerBuild() {
-    this.anim.triggerBuild(() => sfx.rise?.());
+    this.state = 'ready';
+    this.buildTime = 1.0;
+    if (this.portalArrow) this.portalArrow.visible = false;
+    this.syncColliders(true);
+    sfx.rise?.();
   }
 
   triggerCollapse() {}
 
   replayBuild(speed = this.buildSpeed) {
     this.buildSpeed = speed;
-    this.state = 'dormant';
     this.triggerBuild();
   }
 
   forceBuilt() {
-    this.anim.forceBuilt();
+    this.state = 'ready';
+    this.buildTime = 1.0;
+    if (this.portalArrow) this.portalArrow.visible = false;
+    this.syncColliders(true);
+  }
+
+  playMascotJump() {
+    this.celebT = 2.0;
+    sfx.cheer?.();
+    if (this.activeAction && this.idleAction) {
+      this.activeAction.reset();
+      this.activeAction.setLoop(THREE.LoopRepeat, 2);
+      this.activeAction.clampWhenFinished = false;
+      this.activeAction.play();
+      this.idleAction.crossFadeTo(this.activeAction, 0.16, false);
+      this.activeRevertT = Math.max(1.8, (this.activeAction.getClip()?.duration || 1.1) * 1.8);
+    }
   }
 
   handleClick(hitObj) {
-    if (this.state === 'dormant') {
-      this.triggerBuild();
+    if (hitObj?.userData?.brandAction === 'mascot_jump') {
+      this.playMascotJump();
       return true;
     }
-    const act = hitObj?.userData?.brandAction;
-    if (act === 'easel') {
-      const title = this.easel?.userData?.nextSketch?.() || '十周年 VI 手稿';
-      sfx.pop?.(2);
-      getStoryDialogueUI().showDialogue({
-        speaker: '十周年画师木画架',
-        speakerColor: '#C88928',
-        html: `已翻至 <b>${title}</b>！点击木画架可循环翻阅 3 套十周年视觉探索手稿。`,
-        hint: '点击继续漫步 ▼',
-      });
-      return true;
-    }
-    if (act === 'lion_a' || act === 'lion_b') {
-      const lion = act === 'lion_a' ? this.lions[0] : this.lions[1];
-      lion?.userData?.triggerHappy?.();
-      sfx.cheer?.();
-      getStoryDialogueUI().showDialogue({
-        speaker: act === 'lion_a' ? '醒狮款 A · 正红吉祥物' : '潮玩款 B · 青绿吉祥物',
-        speakerColor: act === 'lion_a' ? '#D95343' : '#548C7E',
-        html: '小狮子开心地朝你点头摇尾巴！十周年吉祥物双款原型都在同行者大道等你打卡合影。',
-        hint: '点击继续漫步 ▼',
-      });
-      return true;
-    }
-    if (act === 'booth_water') {
-      this.booths.waterCart?.userData?.trigger?.();
-      sfx.pop?.(1);
-      getStoryDialogueUI().showDialogue({
-        speaker: '运动能量补给水站车 · 品牌位 A',
-        speakerColor: '#5B8FAE',
-        html: '为绿茵奔跑的小将送上清凉能量！同行者大道四座快闪摊位已为十周年品牌合作伙伴预留专属展陈空间。',
-        hint: '点击继续漫步 ▼',
-      });
-      return true;
-    }
-    if (act === 'booth_nutrition') {
-      this.booths.nutritionBox?.userData?.trigger?.();
-      sfx.pop?.(2);
-      getStoryDialogueUI().showDialogue({
-        speaker: '青训营养加油箱 · 品牌位 B',
-        speakerColor: '#C88928',
-        html: '牛奶、鲜果与满满元气——守护中国足球小将从 2017 到 2027 茁壮成长！',
-        hint: '点击继续漫步 ▼',
-      });
-      return true;
-    }
-    if (act === 'booth_photo') {
-      this.booths.photoBooth?.userData?.trigger?.();
-      sfx.clack?.(3);
-      getStoryDialogueUI().showDialogue({
-        speaker: '科技影像打卡框 · 品牌位 C',
-        speakerColor: '#4A6B94',
-        html: '咔嚓！三脚架迷你相机闪光定格你在十周年探索乐园的精彩瞬间！',
-        hint: '点击继续漫步 ▼',
-      });
-      return true;
-    }
-    if (act === 'booth_gear') {
-      this.booths.gearKiosk?.userData?.trigger?.();
-      sfx.pop?.(3);
-      getStoryDialogueUI().showDialogue({
-        speaker: '绿茵装备纪念亭 · 品牌位 D',
-        speakerColor: '#638F5A',
-        html: '橱窗里的软胶金靴轻轻旋转——致敬每一位在绿茵场挥洒汗水的小将！',
-        hint: '点击继续漫步 ▼',
-      });
-      return true;
-    }
-    if (act === 'stepping_stone') {
-      this.lightStone(hitObj.userData.stoneIdx ?? 0);
-      return true;
-    }
-
-    this.lightAllTiles();
-    this.lions.forEach((l) => l.userData?.triggerHappy?.());
-    getStoryDialogueUI().showDialogue({
-      speaker: '同行者大道 · 十周年品牌 VI 展区',
-      speakerColor: '#B88435',
-      html: '踩过 <b>2017–2026 陪伴石音阶步道</b>，点亮四座同行者快闪小摊；后方原木露台还有可翻页的 <b>十周年画师木画架</b> 与会摇尾巴的 <b>软胶双狮雕塑</b>！',
-      hint: '点击继续漫步 ▼',
-    });
-    return true;
+    return false;
   }
 
-  update(dt, activeChar) {
+  update(dt) {
     this.time += dt;
     this.root.position.set(this.cx, 0, this.cz);
     this.root.rotation.y = this.rotY;
     this.house.scale.setScalar(this.scale);
     this.syncColliders(this.state === 'building' || this.state === 'ready');
-    this.anim.step(dt, (i) => sfx.pop?.(i));
 
-    Object.values(this.booths).forEach((b) => b?.userData?.update?.(dt, this.time));
-    this.easel?.userData?.update?.(dt, this.time);
-    this.lions.forEach((l) => l?.userData?.update?.(dt, this.time));
-
-    if (activeChar && this.state === 'ready') {
-      const localPos = this.root.worldToLocal(activeChar.position.clone());
-      this.tiles.forEach((t) => {
-        if (!t.lit && Math.hypot(localPos.x - t.lx, localPos.z - t.lz) < 0.65) {
-          this.lightStone(t.idx);
+    if (this.mixer) {
+      this.mixer.update(dt);
+      if (this.activeRevertT > 0) {
+        this.activeRevertT -= dt;
+        if (this.activeRevertT <= 0 && this.idleAction && this.activeAction) {
+          this.idleAction.reset().play();
+          this.activeAction.crossFadeTo(this.idleAction, 0.28, false);
         }
-      });
+      }
+    }
+
+    if (this.celebT > 0) this.celebT = Math.max(0, this.celebT - dt);
+    const pulse = this.celebT > 0 ? Math.sin(this.celebT * 10) * 0.14 * Math.min(1, this.celebT) : 0;
+
+    for (const c of this.confetti) {
+      c.mesh.position.y = c.baseY + Math.sin(this.time * 2.4 + c.phase) * 0.08 + Math.max(0, pulse) * 0.5;
+      c.mesh.rotation.y += dt * 1.4;
+    }
+    for (const b of this.balloons) {
+      b.mesh.position.y = b.baseY + Math.sin(this.time * 1.8 + b.phase) * 0.05;
+    }
+    for (const f of this.flags) {
+      f.mesh.rotation.z = f.baseRotZ + Math.sin(this.time * 3.1 + f.phase) * 0.06;
+    }
+    for (const beam of this.beams) {
+      if (beam.material) {
+        beam.material.opacity = 0.18 + 0.07 * Math.sin(this.time * 2.2) + (this.celebT > 0 ? 0.12 : 0);
+      }
     }
     return null;
   }

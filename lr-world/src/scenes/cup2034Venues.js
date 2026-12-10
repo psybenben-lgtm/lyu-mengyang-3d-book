@@ -232,16 +232,20 @@ export function buildCupVenue(parent,index){
       section('prop',-2.02,2.33);
       rail(fixed,-3.07,-1.0,2.33,wood);break;
     case 4:
-      section('backdrop',-4.50,-.92);
-      terrace(fixed,-4.50,-.92,2.85,4,'#bd7050',ivory);
-      section('backdrop',3.98,-1.20,.13);
-      terrace(fixed,3.98,-1.20,3.05,4,'#c17c57',ivory);
+      for(const s of [-1,1]){
+        section('backdrop',s*5.25,-2.15,s<0?0:.12);
+        flood(fixed,s*5.25,-2.15,2.55,'#9d634d');
+      }
+      section('wing',-4.35,-1.15,.04);
+      banner(fixed,-3.95,-1.25,2.65,1.12,'#a84b40','万人决赛 · 苏州主场');
       section('wing',-4.59,1.41,.04);
       arcGate(fixed,-4.59,1.41,1.70,1.26,'#a85b42',ivory);
       section('prop',4.80,.75,.06);
       drum(fixed,4.80,.75,1.08);drum(fixed,5.49,.28,.78);
       section('backdrop',0,-2.99,.06);
       flags(-1.8,-2.99,7,red,2.05,.59);
+      section('prop',3.65,-1.25,.10);
+      for(let i=0;i<4;i++)cone(fixed,2.95+i*.52,-1.10,i%2?ivory:gold);
       section('wing',4.08,2.16,.13);
       banner(fixed,4.08,2.16,2.18,.74,'#9a553f','苏 州 球 迷');break;
     case 5:
@@ -258,14 +262,41 @@ export function buildCupVenue(parent,index){
       for(let i=0;i<3;i++){const x=3.57+i*.63;beam(fixed,red,[x-.17,0,2.07],[x-.17,.29,2.07],.033);beam(fixed,ivory,[x-.17,.29,2.07],[x+.17,.29,2.07],.033);beam(fixed,red,[x+.17,.29,2.07],[x+.17,0,2.07],.033);}
       section('backdrop',2.60,-3.14);
       banner(fixed,2.60,-3.14,3.05,1.18,'#236665','新建元 2034 杯');break;
-    case 6:
+    case 6: {
+      // 领奖台（3 阶冠军台 + 冠亚季数字牌）代替原内圈小看台
+      section('wing',-4.35,-.25,0);
+      const podium=group(fixed,-4.35,0,-.25);podium.rotation.y=.38;
+      [[0,.34,1.05,.68,'#e8bd82','1'],[-.95,.23,.90,.46,'#7c6c94','2'],[.95,.17,.90,.34,'#937f9e','3']].forEach(([px,py,pw,ph,col,num])=>{
+        soft(podium,col,px,py,0,pw,ph,.96);
+        soft(podium,ivory,px,ph+.02,0,pw+.06,.05,1.00);
+        label(podium,px,py,.495,.46,.28,num,col);
+      });
+      // 右侧新闻采访背板 + 四组舞台聚光灯
+      section('wing',4.45,-.35,.13);
+      const press=group(fixed,4.45,0,-.35);press.rotation.y=-.42;
+      soft(press,'#3c3357',0,.95,0,2.85,1.78,.18);
+      soft(press,gold,0,1.88,0,2.95,.10,.24);
+      label(press,0,1.18,.11,2.55,.42,'2026 第六届 2034杯','#3c3357',ivory);
+      label(press,0,.64,.11,2.30,.32,'三万目光 · 梦想同频','#574b76',gold);
+      // 聚光灯柱 + 地面暖光投射灯
       for(const s of [-1,1]){
-        section('wing',s*4.77,-.29,s<0?0:.13);
-        const side=group(fixed,s*4.77,0,-.29);side.rotation.y=-s*.43;
-        terrace(side,0,-.16,2.45,4,'#63587b','#e8bd82');
-        section('prop',s*3.96,1.46,s<0?0:.10);
-        for(let i=0;i<4;i++){const x=s*(2.80+i*.77),z=1.9-i*.27;beam(fixed,'#846a89',[x,0,z],[x,1.15,z],.047);lantern(fixed,x,1.37,z,i%2?'#ed9a82':'#f8ce85');}
+        section('prop',s*5.25,-2.05,s<0?0:.10);
+        flood(fixed,s*5.25,-2.05,2.50,'#5d4e73');
+        section('prop',s*3.96,1.46,s<0?.04:.14);
+        for(let i=0;i<3;i++){
+          const x=s*(2.95+i*.82),z=1.95-i*.32;
+          beam(fixed,'#463b5e',[x,0,z],[x,.42,z],.05);
+          const can=soft(fixed,'#353050',x,.48,z,.24,.22,.32);can.rotation.y=-s*.45;can.rotation.x=-.35;
+          ell(fixed,'#ffea9f',x-s*.06,.54,z-.10,.09,.09,.04);
+        }
       }
+      // 场边体育广告挡板（左前/右前对称）
+      section('prop',-2.4,2.85,.08);
+      [[-3.6,2.82,'#574b76','2034 CUP · SUZHOU'],[-1.2,2.92,'#7a5d84','十年追光 · 三万同行'],[3.2,2.65,'#574b76','SUZHOU · 2026']].forEach(([bx,bz,col,txt])=>{
+        soft(fixed,col,bx,.24,bz,2.10,.46,.14);
+        soft(fixed,gold,bx,.49,bz,2.14,.05,.16);
+        label(fixed,bx,.24,bz+.08,1.92,.28,txt,col,ivory);
+      });
       section('backdrop',.16,-2.20);
       const halo=piece(fixed,new THREE.TorusGeometry(1.25,.065,10,56),mat(gold),.16,1.58,-2.20);
       halo.scale.y=.91;
@@ -273,6 +304,7 @@ export function buildCupVenue(parent,index){
       label(fixed,.15,2.45,-2.18,2.02,.30,'三 万 目 光','#635477');
       section('backdrop',-4.12,-2.34,.16);
       flags(-4.84,-2.34,3,ivory,2.0,.75);break;
+    }
   }
   batches.forEach(batchFittings);
   return {root,ground,parts,sweep,update(t){for(const f of moving){f.mesh.rotation.y=.19*Math.sin(t*2.7+f.phase);f.mesh.rotation.z=.05*Math.sin(t*3.2+f.phase);}}};

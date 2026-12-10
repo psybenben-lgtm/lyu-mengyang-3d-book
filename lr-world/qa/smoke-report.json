@@ -1,5 +1,5 @@
 {
-  "baseUrl": "http://127.0.0.1:59208",
+  "baseUrl": "http://127.0.0.1:57930",
   "browser": "chrome.exe",
   "measure": [
     {
@@ -28,18 +28,18 @@
       "tier": "M",
       "declared": {
         "w": 4.8,
-        "d": 4.2
+        "d": 4
       },
       "measured": {
-        "w": 4.97,
-        "d": 4.08,
-        "h": 2.18,
-        "minY": -0.032,
-        "maxY": 2.146
+        "w": 4.86,
+        "d": 3.99,
+        "h": 2.13,
+        "minY": -0.031,
+        "maxY": 2.097
       },
       "deviationPct": {
-        "w": 3.5,
-        "d": -2.9
+        "w": 1.3,
+        "d": -0.2
       },
       "floating": false,
       "sunken": false
@@ -48,19 +48,19 @@
       "id": "tsinghua",
       "tier": "M",
       "declared": {
-        "w": 5.4,
-        "d": 4.6
+        "w": 5,
+        "d": 4.2
       },
       "measured": {
-        "w": 6.8,
-        "d": 5.2,
-        "h": 2.7,
+        "w": 6.12,
+        "d": 4.68,
+        "h": 2.43,
         "minY": 0,
-        "maxY": 2.7
+        "maxY": 2.43
       },
       "deviationPct": {
-        "w": 25.9,
-        "d": 13
+        "w": 22.4,
+        "d": 11.4
       },
       "floating": false,
       "sunken": false
@@ -69,19 +69,82 @@
       "id": "star_movement",
       "tier": "M",
       "declared": {
-        "w": 5.4,
-        "d": 4.6
+        "w": 5,
+        "d": 4.2
       },
       "measured": {
-        "w": 6.8,
-        "d": 5.2,
-        "h": 1.65,
+        "w": 6.12,
+        "d": 4.68,
+        "h": 1.48,
         "minY": 0,
-        "maxY": 1.65
+        "maxY": 1.485
       },
       "deviationPct": {
-        "w": 25.9,
-        "d": 13
+        "w": 22.4,
+        "d": 11.4
+      },
+      "floating": false,
+      "sunken": false
+    },
+    {
+      "id": "vienna_cup",
+      "tier": "M",
+      "declared": {
+        "w": 5.2,
+        "d": 3.8
+      },
+      "measured": {
+        "w": 5.12,
+        "d": 3.87,
+        "h": 1.36,
+        "minY": 0.08,
+        "maxY": 1.442
+      },
+      "deviationPct": {
+        "w": -1.5,
+        "d": 1.8
+      },
+      "floating": false,
+      "sunken": false
+    },
+    {
+      "id": "kohler_cup",
+      "tier": "M",
+      "declared": {
+        "w": 5.2,
+        "d": 3.8
+      },
+      "measured": {
+        "w": 5.27,
+        "d": 3.74,
+        "h": 1.4,
+        "minY": 0.08,
+        "maxY": 1.484
+      },
+      "deviationPct": {
+        "w": 1.3,
+        "d": -1.6
+      },
+      "floating": false,
+      "sunken": false
+    },
+    {
+      "id": "taodu_cup",
+      "tier": "M",
+      "declared": {
+        "w": 6.2,
+        "d": 4
+      },
+      "measured": {
+        "w": 6.37,
+        "d": 3.96,
+        "h": 2.63,
+        "minY": 0.015,
+        "maxY": 2.642
+      },
+      "deviationPct": {
+        "w": 2.7,
+        "d": -1
       },
       "floating": false,
       "sunken": false
@@ -90,8 +153,8 @@
       "id": "italy_flip",
       "tier": "M",
       "declared": {
-        "w": 5.6,
-        "d": 5.2
+        "w": 5.4,
+        "d": 4.6
       },
       "measured": {
         "w": 9.83,
@@ -101,8 +164,8 @@
         "maxY": 3.366
       },
       "deviationPct": {
-        "w": 75.5,
-        "d": 66.7
+        "w": 82,
+        "d": 88.5
       },
       "floating": false,
       "sunken": true
@@ -111,19 +174,19 @@
       "id": "hangzhou_tryout",
       "tier": "M",
       "declared": {
-        "w": 5.4,
-        "d": 4.6
+        "w": 5.2,
+        "d": 4.4
       },
       "measured": {
-        "w": 6.4,
-        "d": 5.58,
-        "h": 2.65,
-        "minY": 0.003,
-        "maxY": 2.652
+        "w": 6.08,
+        "d": 3.35,
+        "h": 2.54,
+        "minY": 0.048,
+        "maxY": 2.591
       },
       "deviationPct": {
-        "w": 18.5,
-        "d": 21.3
+        "w": 16.9,
+        "d": -23.9
       },
       "floating": false,
       "sunken": false
@@ -132,8 +195,8 @@
       "id": "pitch",
       "tier": "M",
       "declared": {
-        "w": 6.4,
-        "d": 5.4
+        "w": 6,
+        "d": 4.8
       },
       "measured": {
         "w": 7.4,
@@ -143,8 +206,8 @@
         "maxY": 1.758
       },
       "deviationPct": {
-        "w": 15.6,
-        "d": 34.3
+        "w": 23.3,
+        "d": 51
       },
       "floating": false,
       "sunken": true
@@ -153,19 +216,19 @@
       "id": "porta_festa",
       "tier": "M",
       "declared": {
-        "w": 5.6,
-        "d": 5
+        "w": 5.2,
+        "d": 4.4
       },
       "measured": {
-        "w": 6.4,
-        "d": 5.58,
-        "h": 1.61,
-        "minY": 0.003,
-        "maxY": 1.61
+        "w": 5.29,
+        "d": 3.68,
+        "h": 1.51,
+        "minY": 0.03,
+        "maxY": 1.538
       },
       "deviationPct": {
-        "w": 14.3,
-        "d": 11.6
+        "w": 1.7,
+        "d": -16.4
       },
       "floating": false,
       "sunken": false
@@ -199,14 +262,14 @@
         "d": 4.3
       },
       "measured": {
-        "w": 8.75,
+        "w": 8.9,
         "d": 4.11,
         "h": 4.28,
         "minY": 0,
         "maxY": 4.284
       },
       "deviationPct": {
-        "w": -0.6,
+        "w": 1.1,
         "d": -4.4
       },
       "floating": false,
@@ -216,19 +279,19 @@
       "id": "stadium_2034",
       "tier": "XL",
       "declared": {
-        "w": 16.5,
-        "d": 16.5
+        "w": 12.4,
+        "d": 12.4
       },
       "measured": {
-        "w": 16.41,
-        "d": 16.56,
-        "h": 4.81,
-        "minY": -0.005,
-        "maxY": 4.81
+        "w": 12.47,
+        "d": 12.58,
+        "h": 3.66,
+        "minY": -0.004,
+        "maxY": 3.656
       },
       "deviationPct": {
-        "w": -0.5,
-        "d": 0.4
+        "w": 0.6,
+        "d": 1.5
       },
       "floating": false,
       "sunken": false
@@ -237,19 +300,19 @@
       "id": "brand_reserved",
       "tier": "L",
       "declared": {
-        "w": 8,
-        "d": 7
+        "w": 7.4,
+        "d": 9.2
       },
       "measured": {
-        "w": 7.82,
-        "d": 6.86,
-        "h": 1.99,
-        "minY": -0.003,
-        "maxY": 1.985
+        "w": 7.31,
+        "d": 9.2,
+        "h": 2.35,
+        "minY": 0.015,
+        "maxY": 2.367
       },
       "deviationPct": {
-        "w": -2.2,
-        "d": -2
+        "w": -1.2,
+        "d": 0
       },
       "floating": false,
       "sunken": false
@@ -258,19 +321,19 @@
       "id": "dream_space",
       "tier": "L",
       "declared": {
-        "w": 7.8,
-        "d": 6.4
+        "w": 10.2,
+        "d": 7.4
       },
       "measured": {
-        "w": 7.58,
-        "d": 6.14,
-        "h": 2.98,
-        "minY": -0.019,
+        "w": 9.99,
+        "d": 7.04,
+        "h": 3,
+        "minY": -0.036,
         "maxY": 2.959
       },
       "deviationPct": {
-        "w": -2.8,
-        "d": -4.1
+        "w": -2.1,
+        "d": -4.9
       },
       "floating": false,
       "sunken": false
@@ -290,7 +353,9 @@
       "hasTenAnnivText": true,
       "hasNineLeak": false
     },
-    "f3DebugVisible": true
+    "f3DebugVisible": true,
+    "sailHudVisible": true,
+    "homeHudVisible": true
   },
   "screenshots": [
     "D:\\zuqiuxiaojiang\\lyu-mengyang-3d-book\\lr-world\\qa\\01_cover.png",
@@ -298,7 +363,11 @@
     "D:\\zuqiuxiaojiang\\lyu-mengyang-3d-book\\lr-world\\qa\\03_roam_after_pick.png",
     "D:\\zuqiuxiaojiang\\lyu-mengyang-3d-book\\lr-world\\qa\\04_gacha_and_2034.png",
     "D:\\zuqiuxiaojiang\\lyu-mengyang-3d-book\\lr-world\\qa\\05_brand_and_dream.png",
-    "D:\\zuqiuxiaojiang\\lyu-mengyang-3d-book\\lr-world\\qa\\06_overview_f3.png"
+    "D:\\zuqiuxiaojiang\\lyu-mengyang-3d-book\\lr-world\\qa\\06_overview_f3.png",
+    "D:\\zuqiuxiaojiang\\lyu-mengyang-3d-book\\lr-world\\qa\\07_sea_bay_pier.png",
+    "D:\\zuqiuxiaojiang\\lyu-mengyang-3d-book\\lr-world\\qa\\08_boat_fp.png",
+    "D:\\zuqiuxiaojiang\\lyu-mengyang-3d-book\\lr-world\\qa\\09_origin_station.png",
+    "D:\\zuqiuxiaojiang\\lyu-mengyang-3d-book\\lr-world\\qa\\10_home_island.png"
   ],
   "pageErrors": [],
   "consoleErrors": []

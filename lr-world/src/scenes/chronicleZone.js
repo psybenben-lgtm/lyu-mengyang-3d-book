@@ -636,7 +636,7 @@ export class ChronicleZone {
     this.dialogueUI.showDialogue({
       speaker: '小将讲解员',
       speakerColor: '#E8823E',
-      html: `欢迎来到<b class="hl">十周年大事记游园步道</b>！顺着曲水路线和各位小将聊聊、收集<b class="hl">纪念徽章（${stamps}/8）</b>与 <b class="hl">2026意大利夺冠围巾</b>，就能回中央广场抽球星卡哦（当前券 ×${tickets}）~`,
+      html: `欢迎来到<b class="hl">十周年大事记游园步道</b>！可以顺着曲水路线和各位小将聊聊、收集各项纪念品哦～`,
       buttons: [
         {
           label: '开始探索园区！',

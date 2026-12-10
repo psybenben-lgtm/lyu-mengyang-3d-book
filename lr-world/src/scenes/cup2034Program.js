@@ -21,15 +21,15 @@ export const programme = [
     ],
   }, {
     year: 2024, edition: '落户苏州', title: '总决赛永久落户苏州工业园区', slogan: '扎根苏州，长久赴约',
-    score: '苏 州', scoreLabel: '总决赛永久落户', props: ['desk','stadium','logo'],
+    score: '苏 州', scoreLabel: '总决赛永久落户', props: ['desk','logo'],
     actions: [
-      ['desk','sign','签约仪式'], ['stadium','lights','点亮奥体'], ['logo','timeline','赛事时间线'],
+      ['desk','sign','签约仪式'], ['logo','timeline','赛事时间线'],
     ],
   }, {
     year: 2024, edition: '第四届', title: '决赛现场超过一万人', slogan: '万人赴约，赛场沸腾',
-    score: '10,000+', scoreLabel: '决赛现场观众', props: ['crowd','goal','medal'],
+    score: '10,000+', scoreLabel: '决赛现场观众', props: ['goal','medal'],
     actions: [
-      ['crowd','wave','看台人浪'], ['medal','bronze','转动季军奖牌'], ['goal','info','决赛信息'],
+      ['goal','wave','欢呼庆祝'], ['medal','bronze','转动季军奖牌'], ['goal','info','决赛信息'],
     ],
   }, {
     year: 2025, edition: '第五届', title: '2012/2013 级混编 A 队夺冠', slogan: '锋领少年，大胜夺冠',
@@ -39,9 +39,9 @@ export const programme = [
     ],
   }, {
     year: 2026, edition: '第六届', title: '128 队参赛，决赛到场超三万', slogan: '三万目光，梦想同频',
-    score: '30,000+', scoreLabel: '128 支参赛队', props: ['crowd','rome','one','scarf'],
+    score: '30,000+', scoreLabel: '128 支参赛队', props: ['rome','one','scarf'],
     actions: [
-      ['rome','romeLift','托起罗马奖杯'], ['one','message','少年寄语'], ['crowd','roar','全场欢呼'],
+      ['rome','romeLift','托起罗马奖杯'], ['one','message','少年寄语'], ['rome','roar','全场欢呼'],
     ],
   },
 ];

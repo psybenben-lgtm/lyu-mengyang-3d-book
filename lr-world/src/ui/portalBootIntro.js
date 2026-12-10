@@ -114,7 +114,7 @@ export function createPortalBootIntro({ onComplete } = {}) {
     <div class="portal-boot-veil" id="portal-boot-veil"></div>
     <canvas class="portal-boot-canvas"></canvas>
     <button type="button" class="portal-boot-skip">跳过穿越 ▸</button>
-    <div class="portal-burst-title" id="portal-burst-title">⚽ 欢迎来到中国足球小将的世界！</div>
+    <div class="portal-burst-title" id="portal-burst-title">⚽ 欢迎来到中国足球小将十周年探索乐园！</div>
     <div class="portal-boot-hud">
       <div class="portal-boot-title" id="portal-boot-title">✨ 一阵时空旋风…</div>
     </div>
@@ -596,7 +596,7 @@ export function createPortalBootIntro({ onComplete } = {}) {
       titleEl.textContent = '💫 咦？这是哪里？';
       titleEl.style.opacity = String(veilAlpha);
     } else {
-      titleEl.textContent = '🎉 准备出发，一起探索十周年主题乐园！';
+      titleEl.textContent = '🎉 准备出发，一起逛十周年探索乐园！';
       titleEl.style.opacity = String(veilAlpha * 0.92);
     }
 

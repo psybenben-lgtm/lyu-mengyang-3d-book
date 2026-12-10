@@ -9,7 +9,7 @@
 // ============================================================================
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { downArrowTexture, blobShadowTexture } from './textures.js';
+import { downArrowTexture, blobShadowTexture, canvasTexture, FONT } from './textures.js';
 import {
   SCALE_SPEC, clayMat, roundedBoxGeo, makeCrayonPadSprite,
   CartridgeAnimator, registerGrowSteps,
@@ -295,7 +295,7 @@ export class GachaScene {
     this.crankGroup.add(axle, arm, knob);
     tower.add(this.crankGroup);
 
-    // 磨砂半透明扭蛋舱 + 14 颗翻滚双色胶囊
+    // 磨砂半透明扭蛋舱 + 18 个柔和低对比马卡龙色锯齿卡包在透明舱内自由飘飞翻滚
     const dome = new THREE.Mesh(
       new THREE.SphereGeometry(1.42, 26, 20),
       new THREE.MeshStandardMaterial({
@@ -306,20 +306,107 @@ export class GachaScene {
     dome.position.y = 3.12;
     tower.add(dome);
 
-    const capCols = [0xDC6B56, 0x5A73A2, 0xF2C866, 0x7FB7A8, 0xF2B6C6, 0x9DC3E0];
-    const capTopGeo = new THREE.SphereGeometry(0.26, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2);
-    const capBotGeo = new THREE.SphereGeometry(0.26, 12, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2);
-    const whiteMat = clayMat(0xFAF3E6, 0.82);
-    for (let i = 0; i < 14; i++) {
-      const cg = new THREE.Group();
-      const ang = (i / 14) * Math.PI * 2 * 1.7;
-      const rad = 0.30 + (i % 3) * 0.28;
-      cg.position.set(Math.cos(ang) * rad, 2.38 + (i % 4) * 0.40, Math.sin(ang) * rad);
-      cg.add(new THREE.Mesh(capTopGeo, clayMat(capCols[i % capCols.length], 0.80)), new THREE.Mesh(capBotGeo, whiteMat));
-      cg.userData.base = cg.position.clone();
-      cg.userData.phase = i * 0.9;
-      tower.add(cg);
-      this.capsules.push(cg);
+    const packPalette = [
+      { hex: 0xF3D4C8, css: '#F3D4C8', accent: '#C87E6B', tag: 'STAR' },
+      { hex: 0xD5E4F2, css: '#D5E4F2', accent: '#5D7CA3', tag: '10TH' },
+      { hex: 0xD6E8DB, css: '#D6E8DB', accent: '#5C8A6D', tag: 'TEAM' },
+      { hex: 0xF6E9C0, css: '#F6E9C0', accent: '#B88D3E', tag: 'GOLD' },
+      { hex: 0xE3DAF0, css: '#E3DAF0', accent: '#7D68A1', tag: 'DREAM' },
+      { hex: 0xF4D5DC, css: '#F4D5DC', accent: '#B86A7D', tag: 'HOPE' },
+    ];
+    const packBodyGeo = roundedBoxGeo(0.28, 0.35, 0.078, 0.028);
+    const packFaceGeo = new THREE.PlaneGeometry(0.23, 0.30);
+    // 单体锯齿封边几何体（7 齿连续波浪三角锯齿，复用至全部 18 包）
+    const crimpShape = new THREE.Shape();
+    const teeth = 7;
+    const cw = 0.27;
+    crimpShape.moveTo(-cw / 2, 0);
+    for (let t = 0; t < teeth; t++) {
+      const xMid = -cw / 2 + ((t + 0.5) / teeth) * cw;
+      const xEnd = -cw / 2 + ((t + 1) / teeth) * cw;
+      crimpShape.lineTo(xMid, 0.045);
+      crimpShape.lineTo(xEnd, 0);
+    }
+    crimpShape.lineTo(-cw / 2, 0);
+    const packCrimpGeo = new THREE.ExtrudeGeometry(crimpShape, { depth: 0.022, bevelEnabled: false });
+    packCrimpGeo.translate(0, 0, -0.011);
+
+    const crimpWhiteMat = clayMat(0xFAF4E8, 0.86);
+    const packFaceMats = packPalette.map((p) => {
+      const c = document.createElement('canvas');
+      c.width = 160;
+      c.height = 208;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = p.css;
+      ctx.fillRect(0, 0, 160, 208);
+      // 柔和微格纹与外框
+      ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(10, 10, 140, 188);
+      // 底部小系列条
+      ctx.fillStyle = 'rgba(255,255,255,0.72)';
+      ctx.fillRect(14, 154, 132, 34);
+      // 中心温柔小卡贴 / 小徽章图案
+      ctx.save();
+      ctx.translate(80, 90);
+      ctx.rotate(-0.14);
+      ctx.fillStyle = '#FFFDF7';
+      ctx.strokeStyle = p.accent;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.roundRect(-42, -52, 84, 104, 12);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = p.accent;
+      ctx.beginPath();
+      ctx.arc(0, -8, 20, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#FFFDF7';
+      ctx.font = `bold 18px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('10', 0, -7);
+      ctx.restore();
+      ctx.fillStyle = p.accent;
+      ctx.font = `bold 18px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.fillText(`中国足球小将·${p.tag}`, 80, 176);
+      return new THREE.MeshStandardMaterial({
+        map: canvasTexture(c),
+        roughness: 0.84,
+        metalness: 0.0,
+      });
+    });
+
+    for (let i = 0; i < 18; i++) {
+      const pal = packPalette[i % packPalette.length];
+      const pg = new THREE.Group();
+      const body = new THREE.Mesh(packBodyGeo, clayMat(pal.hex, 0.84));
+      const front = new THREE.Mesh(packFaceGeo, packFaceMats[i % packFaceMats.length]);
+      front.position.z = 0.041;
+      const back = new THREE.Mesh(packFaceGeo, packFaceMats[i % packFaceMats.length]);
+      back.position.z = -0.041;
+      back.rotation.y = Math.PI;
+      const topCrimp = new THREE.Mesh(packCrimpGeo, crimpWhiteMat);
+      topCrimp.position.y = 0.168;
+      const botCrimp = new THREE.Mesh(packCrimpGeo, crimpWhiteMat);
+      botCrimp.position.y = -0.168;
+      botCrimp.rotation.z = Math.PI;
+      pg.add(body, front, back, topCrimp, botCrimp);
+
+      const ang = (i / 18) * Math.PI * 2 * 1.9 + (i % 3) * 0.4;
+      const rad = 0.34 + (i % 4) * 0.19;
+      const baseY = 2.46 + (i % 5) * 0.30;
+      pg.position.set(Math.cos(ang) * rad, baseY, Math.sin(ang) * rad);
+      pg.rotation.set((i % 5 - 2) * 0.28, ang + 0.6, (i % 3 - 1) * 0.32);
+      pg.userData.base = pg.position.clone();
+      pg.userData.orbitR = rad;
+      pg.userData.baseY = baseY;
+      pg.userData.orbitAngle = ang;
+      pg.userData.orbitSpd = (i % 2 === 0 ? 1 : -1) * (0.42 + (i % 4) * 0.12);
+      pg.userData.phase = i * 0.85;
+      tower.add(pg);
+      this.capsules.push(pg);
     }
 
     // 塔顶红金皇冠底座 + 环绕金星 + 3D 真实 brava-lion.glb 狮子顶饰
@@ -539,7 +626,7 @@ export class GachaScene {
       getStoryDialogueUI().showDialogue({
         speaker: `小将立卡 · ${standeeChar.name}`,
         speakerColor: '#3554A8',
-        html: `<b>${standeeChar.name}（${standeeChar.grade}）</b>已收录至中央星光广场十周年混池扭蛋塔！点击扭蛋塔、靶心踏板或带球射门进底座小球门，即可体验 <b>盲盒拆包 + 伪3D 视差卡片</b>！`,
+        html: `<b>${standeeChar.name}</b> · ${standeeChar.grade}，已收录进星光广场十周年卡池。踩上靶心踏板或带球射门，即可开包抽取纪念球星卡。`,
         hint: '点击继续漫步 ▼',
       });
       return true;
@@ -557,9 +644,9 @@ export class GachaScene {
         const bonus = await playerStore.grantMilestoneTicket('ticket_booth_claim', 1);
         this.kioskProp?.userData?.triggerPrint?.(serial);
         getStoryDialogueUI().showDialogue({
-          speaker: '星光广场 · 十周年票夹打印亭',
+          speaker: '十周年纪念票亭',
           speakerColor: '#C94D40',
-          html: `恭喜领取你的全球唯一十周年纪念编号 <b>${serial}</b>！${bonus ? '<br/>同时获赠 <b>+1 张抽卡券</b>，快去对着扭蛋塔小球门射门抽卡吧！' : '<br/>专属身份卡已妥善保存在右下角小背包中。'}`,
+          html: `已领取十周年纪念编号 <b>${serial}</b>。${bonus ? '<br/>获赠 1 张抽卡券，去中央球门射门抽卡吧。' : '<br/>身份卡已存入右下角背包。'}`,
           hint: '点击继续漫步 ▼',
         });
       });
@@ -636,17 +723,20 @@ export class GachaScene {
       });
     }
 
-    const shake = spinning ? 0.12 : 0.032;
-    this.capsules.forEach((cg) => {
-      const b = cg.userData.base;
-      const ph = cg.userData.phase;
-      cg.position.set(
-        b.x + Math.sin(this.time * 2.4 + ph) * shake,
-        b.y + Math.cos(this.time * 2.9 + ph) * shake,
-        b.z + Math.sin(this.time * 2.1 + ph * 1.3) * shake
+    const swirlMul = spinning ? 4.2 : 1.0;
+    const floatAmp = spinning ? 0.16 : 0.075;
+    this.capsules.forEach((pg) => {
+      const u = pg.userData;
+      u.orbitAngle += dt * u.orbitSpd * swirlMul;
+      const rad = u.orbitR + Math.sin(this.time * 1.6 + u.phase) * 0.08;
+      pg.position.set(
+        Math.cos(u.orbitAngle) * rad,
+        u.baseY + Math.sin(this.time * 2.1 * swirlMul * 0.55 + u.phase) * floatAmp,
+        Math.sin(u.orbitAngle) * rad
       );
-      cg.rotation.x += dt * (spinning ? 4.5 : 0.45);
-      cg.rotation.y += dt * (spinning ? 3.8 : 0.35);
+      pg.rotation.x += dt * (spinning ? 3.2 : 0.48);
+      pg.rotation.y += dt * (spinning ? 2.6 : 0.62);
+      pg.rotation.z += dt * (spinning ? 1.8 : 0.34);
     });
 
     if (this.lionGroup) {

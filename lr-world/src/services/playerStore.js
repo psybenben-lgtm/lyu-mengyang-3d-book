@@ -4,6 +4,8 @@
 // 与 CloudAdapter（未来确定服务器后无缝切换至 Supabase / CloudBase / Node+SQLite）。
 // ============================================================================
 
+import { STARTER_UNLOCKED_HOME_PROPS, STARTER_HOME_ITEMS, HOME_PROPS_CATALOG } from '../home/homeCatalog.js';
+
 const PROFILE_KEY = 'lyu_player_profile_v1';
 
 class LocalPlayerAdapter {
@@ -74,6 +76,10 @@ export class PlayerStore {
         inventory: [],           // 收集到的物品背包 [{ id, name, icon, acquiredAt, meta }]
         stats: { goalsScored: 0, stepsWalked: 0, gachaTickets: 2, gachaDraws: 0, stardust: 0 },
         rewardGrants: ['welcome_ticket'], // 已发放过的抽卡券里程碑键，防止重复刷券
+        home: {
+          unlockedProps: [...STARTER_UNLOCKED_HOME_PROPS],
+          items: STARTER_HOME_ITEMS.map((it) => ({ ...it })),
+        },
       };
       await this.adapter.saveProfile(p);
     } else {
@@ -82,6 +88,15 @@ export class PlayerStore {
       if (typeof p.stats.gachaDraws !== 'number') p.stats.gachaDraws = 0;
       if (typeof p.stats.stardust !== 'number') p.stats.stardust = 0;
       if (!Array.isArray(p.rewardGrants)) p.rewardGrants = ['welcome_ticket'];
+      if (!p.home || !Array.isArray(p.home.items)) {
+        p.home = {
+          unlockedProps: [...STARTER_UNLOCKED_HOME_PROPS],
+          items: STARTER_HOME_ITEMS.map((it) => ({ ...it })),
+        };
+      } else {
+        const set = new Set([...(p.home.unlockedProps || []), ...STARTER_UNLOCKED_HOME_PROPS]);
+        p.home.unlockedProps = [...set];
+      }
     }
     this.profile = p;
     return p;
@@ -127,11 +142,52 @@ export class PlayerStore {
 
   async markStageVisited(stageId) {
     if (!this.profile) await this.init();
+    let changed = false;
     if (!this.profile.visitedStages.includes(stageId)) {
       this.profile.visitedStages.push(stageId);
+      changed = true;
+    }
+    const unlocked = this._unlockHomePropsForStageSync(stageId);
+    if (unlocked.length > 0) changed = true;
+    if (changed) {
       await this.adapter.saveProfile(this.profile);
       this.emit();
     }
+    return unlocked;
+  }
+
+  _unlockHomePropsForStageSync(stageId) {
+    if (!this.profile?.home) return [];
+    const list = this.profile.home.unlockedProps || [];
+    const newly = [];
+    for (const def of HOME_PROPS_CATALOG) {
+      if (def.unlockStage === stageId && !list.includes(def.id)) {
+        list.push(def.id);
+        newly.push(def);
+      }
+    }
+    return newly;
+  }
+
+  getHomeData() {
+    if (!this.profile?.home) {
+      return {
+        unlockedProps: [...STARTER_UNLOCKED_HOME_PROPS],
+        items: STARTER_HOME_ITEMS.map((it) => ({ ...it })),
+      };
+    }
+    return this.profile.home;
+  }
+
+  async saveHomeItems(items) {
+    if (!this.profile) await this.init();
+    this.profile.home = this.profile.home || {
+      unlockedProps: [...STARTER_UNLOCKED_HOME_PROPS],
+      items: [],
+    };
+    this.profile.home.items = items.map((it) => ({ ...it }));
+    await this.adapter.saveProfile(this.profile);
+    this.emit();
   }
 
   getStarterCharacter() {

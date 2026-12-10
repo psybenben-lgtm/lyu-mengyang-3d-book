@@ -15,7 +15,7 @@ const STORAGE_KEY = 'lyu_lighting_settings_v2';
 export const LIGHTING_PRESETS = {
   bright: {
     id: 'bright',
-    label: '☀️ 明朗晨光',
+    label: '☀️ 暖阳白天',
     exposure: 1.12,
     hemi: 1.24,
     key: 1.66,
@@ -37,29 +37,29 @@ export const LIGHTING_PRESETS = {
   },
   sunset: {
     id: 'sunset',
-    label: '🌅 暖橘黄昏',
-    exposure: 1.12,
-    hemi: 1.18,
-    key: 1.72,
-    fill: 0.38,
-    rim: 0.52,
+    label: '🌅 日落荣耀',
+    exposure: 1.08,
+    hemi: 1.05,
+    key: 1.76,
+    fill: 0.36,
+    rim: 0.56,
     warmth: 0.78,
     sunAngle: 210,
   },
-  vivid: {
-    id: 'vivid',
-    label: '✨ 通透高光',
-    exposure: 1.22,
-    hemi: 1.54,
-    key: 1.68,
-    fill: 0.56,
-    rim: 0.44,
-    warmth: -0.15,
-    sunAngle: 72,
+  night: {
+    id: 'night',
+    label: '🌙 星光夜场',
+    exposure: 1.06,
+    hemi: 0.68,
+    key: 0.86,
+    fill: 0.44,
+    rim: 0.48,
+    warmth: -0.28,
+    sunAngle: 52,
   },
 };
 
-export function createTopToolsAndLightingUI({ renderer, lights, onToggleOverview, onToggleExpandAll, onSelectCameraMode, onReplayBootIntro }) {
+export function createTopToolsAndLightingUI({ renderer, lights, skyAtmosphere, onToggleOverview, onToggleExpandAll, onSelectCameraMode, onReplayBootIntro }) {
   const { hemi, keyLight, fillLight, rimLight } = lights;
 
   let settings = { ...LIGHTING_PRESETS.bright };
@@ -106,6 +106,7 @@ export function createTopToolsAndLightingUI({ renderer, lights, onToggleOverview
     if (rimLight) {
       rimLight.color.copy(w >= 0 ? new THREE.Color('#FFEAD0').lerp(new THREE.Color('#FFC68A'), w) : new THREE.Color('#EAF4FF'));
     }
+    skyAtmosphere?.setMood?.(settings.skyMood || (settings.id !== 'custom' ? settings.id : 'bright'), settings.warmth, settings.sunAngle);
   }
 
   function saveSettings() {
@@ -388,16 +389,16 @@ export function createTopToolsAndLightingUI({ renderer, lights, onToggleOverview
       <input type="range" id="lp-s-key" min="0.50" max="2.10" step="0.04" />
     </div>
     <div class="lp-slider-row">
-      <label><span>色温（冷白 ↔ 暖阳）</span><b id="lp-v-warm">+0.12</b></label>
+      <label><span>色温 · 冷白至暖阳</span><b id="lp-v-warm">+0.12</b></label>
       <input type="range" id="lp-s-warm" min="-0.8" max="1.0" step="0.04" />
     </div>
     <div class="lp-slider-row" style="margin-bottom:10px">
-      <label><span>阴影角度（0°–360°）</span><b id="lp-v-ang">126°</b></label>
+      <label><span>阴影角度</span><b id="lp-v-ang">126°</b></label>
       <input type="range" id="lp-s-ang" min="0" max="360" step="2" />
     </div>
     <div style="border-top:1.5px dashed #D6C8B0;padding-top:10px;display:flex;gap:8px;justify-content:space-between;">
       <button type="button" class="lp-preset-btn" id="cam-replay-boot" style="flex:1;font-size:12px;color:#3554A8;" title="重播开机穿越动画">↻ 重播开机</button>
-      <button type="button" class="lp-preset-btn" id="cam-reset-save" style="flex:1;font-size:12px;color:#C94D40;" title="清除历史缓存并重新开始">🗑 重置存档</button>
+      <button type="button" class="lp-preset-btn" id="cam-reset-save" style="flex:1;font-size:12px;color:#C94D40;" title="清除历史缓存">🗑 重置存档</button>
     </div>
   `;
   popover.addEventListener('pointerdown', e => e.stopPropagation());
@@ -409,8 +410,8 @@ export function createTopToolsAndLightingUI({ renderer, lights, onToggleOverview
   overviewBar.className = 'overview-hud-bar';
   overviewBar.id = 'overview-hud-bar';
   overviewBar.innerHTML = `
-    <button type="button" class="ov-pill primary" id="ov-exit-btn">← 返回角色漫游</button>
-    <button type="button" class="ov-pill" id="ov-expand-all">展开全馆 3D 沙盘</button>
+    <button type="button" class="ov-pill primary" id="ov-exit-btn">回到地图</button>
+    <button type="button" class="ov-pill" id="ov-expand-all">全景俯瞰</button>
     <span class="ov-pill ov-tip">WASD/左拖平移 · 右拖/Q/E转视角 · 滚轮缩放 · 轻点飞降</span>
   `;
   overviewBar.addEventListener('pointerdown', e => e.stopPropagation());
@@ -448,7 +449,7 @@ export function createTopToolsAndLightingUI({ renderer, lights, onToggleOverview
       e.stopPropagation();
       const preset = LIGHTING_PRESETS[btn.dataset.preset];
       if (!preset) return;
-      settings = { ...preset };
+      settings = { ...preset, skyMood: preset.id };
       applyLighting();
       saveSettings();
       syncUI();
@@ -514,7 +515,7 @@ export function createTopToolsAndLightingUI({ renderer, lights, onToggleOverview
     e.stopPropagation();
     expandedAll = !expandedAll;
     expandBtn.classList.toggle('active', expandedAll);
-    expandBtn.textContent = expandedAll ? '✓ 全馆沙盘已展开' : '展开全馆 3D 沙盘';
+    expandBtn.textContent = expandedAll ? '✓ 已展开全景' : '全景俯瞰';
     sfx.rise?.();
     onToggleExpandAll?.(expandedAll);
   });
@@ -644,14 +645,14 @@ export function createTopToolsAndLightingUI({ renderer, lights, onToggleOverview
       if (!active) {
         expandedAll = false;
         expandBtn.classList.remove('active');
-        expandBtn.textContent = '展开全馆 3D 沙盘';
+        expandBtn.textContent = '全景俯瞰';
       }
     },
     setPanelOpen,
     isPanelOpen: () => panelOpen,
     applyPreset(presetId) {
       if (LIGHTING_PRESETS[presetId]) {
-        settings = { ...LIGHTING_PRESETS[presetId] };
+        settings = { ...LIGHTING_PRESETS[presetId], skyMood: presetId };
         applyLighting();
         syncUI();
       }

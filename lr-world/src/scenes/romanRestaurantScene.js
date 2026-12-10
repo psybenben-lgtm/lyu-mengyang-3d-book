@@ -179,7 +179,7 @@ export class RomanRestaurantScene {
     getStoryDialogueUI().showDialogue({
       speaker: '罗马中餐馆 · 奖杯驿站',
       speakerColor: '#C9584D',
-      html: '2026 年 6 月意大利 Sigismondi 杯夺冠后，老球迷王少林、赖嘉义请全队在罗马中餐馆吃大餐，12 面五星红旗把这里变成异国主场；6 月 24 日奖杯由旅意华侨包芳芳护送回国，7 月 25 日亮相苏州 2034 杯！',
+      html: '2026 年 6 月意大利夺冠后，老球迷王少林、赖嘉义在罗马中餐馆宴请全队，12 面五星红旗挂满餐厅。6 月 24 日奖杯护送回国，7 月 25 日亮相苏州 2034 杯。',
       hint: '点击继续探索 ▼',
     });
     return true;

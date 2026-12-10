@@ -311,11 +311,11 @@ export class TsinghuaScene {
     sh.renderOrder = 3;
     addProp(sh);
 
-    // 2 名真实 3D 绑骨小将签约代表（替代白模球体，站立在礼堂签约桌两翼）
+    // 2 名不同造型的 3D 签约代表（去重，站立在礼堂签约桌两翼）
     try {
       const [repA, repB] = await Promise.all([
-        player(this.house, 'v1', 0.96),
-        player(this.house, 'v2', 0.96),
+        player(this.house, 'lyu', 0.86),
+        player(this.house, 'mouse', 0.86),
       ]);
       pose(repA, -1.55, -0.15, -0.14, 0.45, 0.0, 0.18, 0.65, 0);
       pose(repB, 1.85, 0.25, -0.14, -0.45, 0.0, 0.18, 0.85, 0);
@@ -368,10 +368,10 @@ export class TsinghuaScene {
       sfx.chime?.(2);
       this.checkAward();
       getStoryDialogueUI().showDialogue({
-        speaker: '2018·12 清华附中签约（XJ-010）',
+        speaker: '2018·12 · 清华附中签约',
         speakerColor: '#74508C',
-        html: '<b>2018年12月28日</b>，王殿军校长与董路在北京<b>清华附中礼堂</b>完成签约，<b>首批8名 2009 级中国足球小将</b>正式入读清华附中马约翰班。<br>📜 <i>Slogan：兼顾学业与足球，踏上体教融合之路！</i>',
-        hint: this.micSpoken ? '🎉 已体验本区全部故事交互，签约卷轴藏品已收录！' : '提示：再点击右侧话筒立牌，聆听邝兆镭发言！',
+        html: '2018 年 12 月 28 日，王殿军校长与董路在北京清华附中礼堂签约，首批 8 名 2009 级小将入读马约翰班，踏上体教融合之路。',
+        hint: this.micSpoken ? '本区签约卷轴藏品已收录 ✓' : '点击右侧话筒立牌，聆听邝兆镭发言',
       });
       return true;
     }
@@ -381,19 +381,19 @@ export class TsinghuaScene {
       sfx.cheer?.();
       this.checkAward();
       getStoryDialogueUI().showDialogue({
-        speaker: '邝兆镭代表首批8名小将发言',
+        speaker: '邝兆镭代表小将发言',
         speakerColor: '#D95448',
-        html: '<b>签约仪式现场</b>，邝兆镭走上话筒立牌代表全队发言：小将们既进入名校马约翰班安心读书，又继续坚持高水平足球训练，正式开启中国足球小将<b>「体教融合」</b>新阶段！',
-        hint: this.scrollOpened ? '🎉 已体验本区全部故事交互，签约卷轴藏品已收录！' : '提示：点击桌面两份卷轴合同，可展开查看签约书！',
+        html: '签约现场，邝兆镭走上话筒代表全队发言：小将们既能安心读书，又能坚持高水平训练，开启体教融合新阶段。',
+        hint: this.scrollOpened ? '本区签约卷轴藏品已收录 ✓' : '点击桌上卷轴合同，展开查看签约书',
       });
       return true;
     }
 
-    // 点击其他建筑部位打开盲人友好导览总述
+    // 点击其他建筑部位打开导览总述
     getStoryDialogueUI().showDialogue({
       speaker: '2018·12 · 清华附中签约现场',
       speakerColor: '#74508C',
-      html: '<b>时间</b>：2018年12月28日 ｜ <b>地点</b>：北京清华附中礼堂。<br><b>画面说明</b>：紫白校门签约桌前摆着两份微光签约卷轴，台前站着首批 8 名入选马约翰班的小小将与发言话筒。<br>👉 点击<b>桌上的卷轴合同</b>展开校企誓言，点击<b>右侧话筒立牌</b>触发邝兆镭发言气泡！',
+      html: '2018 年 12 月 28 日北京清华附中礼堂签约现场。<br>点击<b>桌上卷轴合同</b>或<b>右侧话筒立牌</b>即可互动查看详情。',
       hint: '点击继续游览 ▼',
     });
     return true;

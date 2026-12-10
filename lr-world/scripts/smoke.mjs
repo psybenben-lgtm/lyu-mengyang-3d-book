@@ -295,6 +295,73 @@ async function main() {
       await page.close();
     }
 
+    // -----------------------------------------------------------------------
+    // 7. 07_sea_bay_pier.png — 东南军工外海码头、无硬底垫岸线浪花、灯塔与海鸥
+    // -----------------------------------------------------------------------
+    {
+      const page = await context.newPage();
+      attachErrorListeners(page, '07_sea_bay_pier');
+      await page.goto(`${baseUrl}/?qa=sea_bay_pier`, { waitUntil: 'domcontentloaded' });
+      await waitForAppReady(page, 1200);
+      const out07 = path.join(QA_DIR, '07_sea_bay_pier.png');
+      await page.screenshot({ path: out07 });
+      summary.screenshots.push(out07);
+      await page.close();
+    }
+
+    // -----------------------------------------------------------------------
+    // 8. 08_boat_fp.png — 第一视角出海驾驶视角 + 船首尾迹 + 极简航海HUD
+    // -----------------------------------------------------------------------
+    {
+      const page = await context.newPage();
+      attachErrorListeners(page, '08_boat_fp');
+      await page.goto(`${baseUrl}/?qa=boat_fp`, { waitUntil: 'domcontentloaded' });
+      await waitForAppReady(page, 1200);
+      const sailHudVisible = await page.evaluate(() => {
+        const hud = document.getElementById('sea-sail-hud');
+        return !!(hud && hud.style.display !== 'none');
+      });
+      summary.checks.sailHudVisible = sailHudVisible;
+      const out08 = path.join(QA_DIR, '08_boat_fp.png');
+      await page.screenshot({ path: out08 });
+      summary.screenshots.push(out08);
+      await page.close();
+    }
+
+    // -----------------------------------------------------------------------
+    // 9. 09_origin_station.png — 外环 2017·08 始发大站（图 1 车站风格 + 火车同框）
+    // -----------------------------------------------------------------------
+    {
+      const page = await context.newPage();
+      attachErrorListeners(page, '09_origin_station');
+      await page.goto(`${baseUrl}/?qa=origin_station`, { waitUntil: 'domcontentloaded' });
+      await waitForAppReady(page, 1200);
+      const out09 = path.join(QA_DIR, '09_origin_station.png');
+      await page.screenshot({ path: out09 });
+      summary.screenshots.push(out09);
+      await page.close();
+    }
+
+    // -----------------------------------------------------------------------
+    // 10. 10_home_island.png — 「我的小将家园」浮空 3D 小岛 + 10×10 建造网格 + 球星卡炫光展示台
+    // -----------------------------------------------------------------------
+    {
+      const page = await context.newPage();
+      attachErrorListeners(page, '10_home_island');
+      await page.goto(`${baseUrl}/?qa=home_island`, { waitUntil: 'domcontentloaded' });
+      await waitForAppReady(page, 1200);
+      const homeHudVisible = await page.evaluate(() => {
+        const hud = document.getElementById('home-island-hud');
+        const dock = document.getElementById('home-build-dock');
+        return !!(hud && hud.style.display !== 'none' && dock && dock.children.length >= 6);
+      });
+      summary.checks.homeHudVisible = homeHudVisible;
+      const out10 = path.join(QA_DIR, '10_home_island.png');
+      await page.screenshot({ path: out10 });
+      summary.screenshots.push(out10);
+      await page.close();
+    }
+
     await context.close();
   } finally {
     await browser.close();

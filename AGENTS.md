@@ -49,3 +49,34 @@
 1. 先确保 `cd lr-world && npm run build` 零报错通过；
 2. 在 `docs/CHANGELOG_ARCHIVE.md` 顶部追加本次存档的时间、Git Tag / Commit 摘要与新增改动列表；
 3. 在仓库根目录执行 `git add -A && git commit -m "..." && git push` 同步至远端 GitHub 仓库。
+
+---
+
+## 四、分区定位目录与外环 15 站索引（V10.5 缩圈环轨 + 站轨联动拓扑）
+
+后续任何微调，按下列分区代号、站号或 `?studio=1`（`F2` 直拖 + 单行快照 JSON）精准指位即可直达对应代码与锚点：
+
+- **Zone A · 入园欢迎站**（`entrance`，`(-7.2, 21.4)`）：[entranceScene.js](lr-world/src/scenes/entranceScene.js)、[starterPicker.js](lr-world/src/ui/starterPicker.js) — 拱门、票亭、双闸机、羽化小砖地垫、5 选 1 出发广场。
+- **Zone B · 中央星光抽卡广场**（`gacha`，`(0, 0)`）：[gachaScene.js](lr-world/src/gachaScene.js)、[plazaPerimeterProps.js](lr-world/src/scenes/plazaPerimeterProps.js) — 柔粉低对比锯齿飞舞卡包舱、4 角长椅躺椅与 10 号路灯、交互售货机/邮筒、10TH 气球 + 4 颗分区高空热气球与慢速飞艇。
+- **Zone C · 西翼「2034 成长看台区」**（`stadium_2034 / cup2034`，`(-15.6, 1.4)`，`scale 0.76`）：[stadium2034Scene.js](lr-world/src/scenes/stadium2034Scene.js)、[cup2034Scene.js](lr-world/src/scenes/cup2034Scene.js)。
+- **Zone D · 东北「同行者 · 奖杯打卡长廊」**（`brand_reserved`，`(11.8, -8.6)`，`10.4×8.2`）：[brandPlazaScene.js](lr-world/src/scenes/brandPlazaScene.js) — 可步入式奖杯长廊、6 座冠军雕塑奖杯、`🏆 10TH 荣耀打卡廊`拱门、2017–2026 陪伴石音阶、4 座快闪品牌摊位。
+- **Zone E · 东南「军工造梦大营地」+ 外海码头探索**（`dream_space`，`(11.6, 10.6)`，`10.8×8.6` + `sea_bay`，海湾中心 `(45.2, 35.8)` / `bayRadius=20.0` / 码头 `(28.4, 34.9)`）：[dreamSpaceScene.js](lr-world/src/scenes/dreamSpaceScene.js)、[seaBayScene.js](lr-world/src/scenes/seaBayScene.js)、[stylizedWaterCore.js](lr-world/src/water/stylizedWaterCore.js)、[paper.js](lr-world/src/paper.js) — 迷彩大帐篷、积木沙盘、军工补给机、发光篝火坐凳、望海单筒望远镜，以及 3 岛灯塔、9 只海鸥与强拍岸外海。
+- **Zone F · 贴地缩圈环园铁路 & 15 站顺时针 1 对 1 铁轨平行内圈事件**：[expeditionRailway.js](lr-world/src/scenes/expeditionRailway.js)、[bookManifest.js](lr-world/src/config/bookManifest.js)（轨道半径 `rx=32.8, rz=30.2, wave=0.02`，双平交道口 `108°` 入园口 & `51°` 军工跨轨木栈桥，沿 `#01` 至 `#15` 铺设完整年代环形地面与木板衔接桥；已移除原 2022 留白与旧 `2023·09` 预留位，后续站位均匀前移重排）：
+  - `#01` (`133°`) 2017·08 一纸招募（`recruit_origin` `(-18.7, 17.8)`）
+  - `#02` (`153°`) 2018·08 德国星空杯（`star_movement` `(-24.3, 11.0)`）
+  - `#03` (`173°`) 2018·12 清华附中（`tsinghua` `(-27.0, 2.9)`）
+  - `#04` (`-167°`) 2019 奥地利维也纳世冠杯（`vienna_cup` `(-26.5, -5.4)`）：[viennaCupScene.js](lr-world/src/scenes/viennaCupScene.js)
+  - `#05` (`-146°`) 2020 科勒全国总决赛（`kohler_cup` `(-22.7, -13.6)`）：[kohlerCupScene.js](lr-world/src/scenes/kohlerCupScene.js)
+  - `#06` (`-125°`) 2021 陶都体彩杯点球大战（`taodu_cup` `(-15.8, -20.0)`）：[taoduCupScene.js](lr-world/src/scenes/taoduCupScene.js)
+  - `#07` (`-104°`) 2023·09 西班牙达姆青训（`damm` `(-6.7, -23.8)`）
+  - `#08` (`-83°`) 2024·04 荷兰风车远征（`holland_2024` `(3.4, -24.4)`）
+  - `#09` (`-62°`) 2025·03 比利亚雷亚尔（`villarreal_2025` `(12.9, -21.6)`）
+  - `#10` (`-41°`) 2026·04 意大利夺冠空翻（`italy_flip` `(20.7, -16.0)`）
+  - `#11` (`-21°`) 2026·05 拉玛西亚交流（`lamasia` `(25.5, -8.7)`）
+  - `#12` (`-1°`) 2026·06 杭州女足选拔（`hangzhou_tryout` `(27.2, -0.4)`）
+  - `#13` (`19°`) 2026·08 Brava 点球射门（`pitch` `(25.8, 7.9)`）
+  - `#14` (`37°`) 2026·09 西班牙人变身（`espanyol` `(21.9, 14.6)`）
+  - `#15` (`66°`) 2026·10 日本 PORTA 双冠（`porta_festa` `(11.2, 22.4)`）
+- **创作者全粒度建造排布台 (`?studio=1` / `F2`)**：[studioInspector.js](lr-world/src/studio/studioInspector.js)、[propWarehouse.js](lr-world/src/studio/propWarehouse.js)、[externalModelLoader.js](lr-world/src/studio/externalModelLoader.js) — 支持 9 层对象直接点选拖动（大板块 / 外环 15 车站 `station_01..15` / 手绘地标 `title_01..15` / 路灯树花草彩旗气球 / 仓库自建件 `custom_*` / 外部拖入模型 `external_glb` / 站点 / 海湾 / 立牌 / 涂鸦）、当前视角地面中心生成仓库摆件、`● 未保存` 显式待保存状态与绿色保存回执、`Ctrl+S` 快捷保存、拖放 `.glb/.gltf` 文件直导（IndexedDB 本地持久化）与 `window.__LR_STUDIO__.importGLBUrl()` 接口、以及一键复制/导入单行快照 JSON。
+- **T1 玩家「我的小将家园」浮空 3D 建造系统**：[homeIslandScene.js](lr-world/src/home/homeIslandScene.js)、[homeCatalog.js](lr-world/src/home/homeCatalog.js)、[curtainTransition.js](lr-world/src/ui/curtainTransition.js)、[playerStore.js](lr-world/src/services/playerStore.js) — 独立浮空 3D 绘本黏土精装小屋小岛与 `9×9` 网格建造；移除底栏直接按钮，改由主园入园东侧「🏠 我的小将家园」实体入口广场（`3.4, 15.8`）与家园南侧「🌳 返回十周年乐园」传送拱门（`0, 6.2`）走近按 `E` 或点击触发快速像素小将从左到右半透明拉幕过场进出。
+- **路网与绿化系统**：[districtGrounds.js](lr-world/src/scenes/districtGrounds.js)（全环年代地面 + 7 条连通主支路 + 可控手绘地标）、[parkScenery.js](lr-world/src/scenes/parkScenery.js)（15 站间隙疏林与全粒度唯一 ID 注册）。

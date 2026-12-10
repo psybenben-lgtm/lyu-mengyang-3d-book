@@ -63,7 +63,7 @@ export class PortaFestaScene extends AnniversaryStage {
     this.buildDongLuCoach(kit);
     this.buildIllustration();
     this.buildEntryEffects();
-    this.celebrant = await player(kit, 'v2', .98);
+    this.celebrant = await player(kit, 'rabbit', .86);
     this.shadows.push(this.makeShadow(this.celebrant.root));
     this.addControl('board', board, kit, '切换两日战报', [BOARD_X, 2.00, BOARD_Z], 1.67);
     this.addControl('shot', this.ball, kit, '让小将射门', [.22, .87, .86], 1.39);

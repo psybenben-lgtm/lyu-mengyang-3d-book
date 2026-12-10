@@ -322,64 +322,169 @@ function makeGiantPitchLinesTex(chalkColor = '#F3E8C9') {
   return canvasTexture(c);
 }
 
-// 导出公园主路曲线采样点，供 parkScenery 做树簇避让与路灯摆放（对齐 V10 紧凑布局 + 平铺道口）
+function makeBrickTilePadTex(seed = 211) {
+  const S = 512;
+  const c = document.createElement('canvas');
+  c.width = S;
+  c.height = S;
+  const ctx = c.getContext('2d');
+  const rand = rng(seed);
+  const cx = S / 2;
+  const cy = S / 2;
+
+  ctx.save();
+  ctx.beginPath();
+  for (let i = 0; i <= 48; i++) {
+    const a = (i / 48) * Math.PI * 2;
+    const wob = 1 + Math.sin(a * 4 + seed) * 0.045 + Math.cos(a * 3 - seed * 0.5) * 0.03;
+    const x = cx + Math.cos(a) * 218 * wob;
+    const y = cy + Math.sin(a) * 212 * wob;
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.clip();
+
+  ctx.fillStyle = '#EFE6D2';
+  ctx.fillRect(0, 0, S, S);
+
+  // 柔和圆角小砖拼花（低对比暖米色，不刺眼）
+  const step = 46;
+  for (let gx = 12; gx < S - 12; gx += step) {
+    for (let gy = 12; gy < S - 12; gy += step) {
+      const jitter = (rand() - 0.5) * 4;
+      ctx.fillStyle = rand() > 0.45 ? '#E6DAC2' : '#E2D5BA';
+      ctx.beginPath();
+      ctx.roundRect(gx + 3, gy + 3, step - 7, step - 7, 10);
+      ctx.fill();
+      ctx.fillStyle = rand() > 0.5 ? '#F4ECD9' : '#EFE5D0';
+      ctx.beginPath();
+      ctx.roundRect(gx + 5 + jitter * 0.2, gy + 5, step - 11, step - 11, 8);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+
+  // 柔和边缘羽化，自然融入草坪与路网
+  ctx.save();
+  ctx.globalCompositeOperation = 'destination-out';
+  const feather = ctx.createRadialGradient(cx, cy, 150, cx, cy, 240);
+  feather.addColorStop(0, 'rgba(0,0,0,0)');
+  feather.addColorStop(0.65, 'rgba(0,0,0,0.35)');
+  feather.addColorStop(1, 'rgba(0,0,0,1)');
+  ctx.fillStyle = feather;
+  ctx.fillRect(0, 0, S, S);
+  ctx.restore();
+
+  crayonGrain(ctx, S, S, 0.09, seed + 13);
+  return canvasTexture(c);
+}
+
+function makeTimelineRingTex() {
+  const W = 256;
+  const H = 256;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+  const rand = rng(719);
+
+  // 从外缘草坪平滑过渡至暖米石板时光带，再过渡回内圈绿茵（头尾同色统一）
+  const g = ctx.createLinearGradient(0, 0, W, 0);
+  g.addColorStop(0.00, 'rgba(241, 229, 204, 0.0)');
+  g.addColorStop(0.06, 'rgba(241, 229, 204, 0.86)');
+  g.addColorStop(0.50, 'rgba(247, 238, 217, 0.92)');
+  g.addColorStop(0.94, 'rgba(241, 229, 204, 0.86)');
+  g.addColorStop(1.00, 'rgba(241, 229, 204, 0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+
+  // 柔和微圆石砖与彩铅点缀纹理（一致地纹串联全部 16 站与内环 16 事件）
+  for (let i = 0; i < 65; i++) {
+    const x = 22 + rand() * (W - 44);
+    const y = 8 + rand() * (H - 16);
+    const rw = 8 + rand() * 14;
+    const rh = 6 + rand() * 10;
+    ctx.fillStyle = rand() > 0.5 ? 'rgba(225, 209, 178, 0.22)' : 'rgba(255, 250, 238, 0.25)';
+    ctx.beginPath();
+    ctx.roundRect(x, y, rw, rh, 4);
+    ctx.fill();
+  }
+
+  // 双侧彩铅虚线镶边，清晰划分外环十年时光带与内圈中庭
+  [20, W - 20].forEach((bx, bi) => {
+    const pts = [];
+    for (let y = 0; y <= H; y += 16) {
+      pts.push([bx + Math.sin((y / H) * Math.PI * 2 + bi * 1.3) * 1.8, y]);
+    }
+    roughLine(ctx, pts, { color: 'rgba(182, 152, 110, 0.72)', width: 3.0, passes: 2, jitter: 0.7, seed: 820 + bi });
+  });
+
+  crayonGrain(ctx, W, H, 0.08, 833);
+  const tex = canvasTexture(c);
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+// 导出公园主路曲线采样点（缩圈 V10.2 全连通无断头路网 + 对齐 16 站内侧环道与东南跨海栈桥）
 export const MAIN_ROAD_SPECS = [
-  // 中央 R=9.8 外环路（闭环）
+  // 1. 中央 R=7.8 外环路（闭环）
   {
     name: 'central_ring',
     closed: true,
-    width: 2.30,
-    pts: Array.from({ length: 16 }, (_, i) => {
-      const a = (i / 16) * Math.PI * 2;
-      return [Math.cos(a) * 9.8, Math.sin(a) * 9.8];
+    width: 2.10,
+    pts: Array.from({ length: 18 }, (_, i) => {
+      const a = (i / 18) * Math.PI * 2;
+      const wob = 1 + 0.02 * Math.sin(a * 3);
+      return [Math.cos(a) * 7.8 * wob, Math.sin(a) * 7.8 * wob];
     }),
   },
-  // 入园主大道：西南外口 (-13.0, 36.4) -> 平铺木板道口 (-10.9, 30.2) -> 选人广场 (-10.4, 25.4) -> 南门 (-8.8, 21.8) -> 中央环路 (-4.2, 8.8)
+  // 2. 全园 16 站内侧漫步环道（rx=21.8, rz=19.6 闭环，串联全部 16 块平行铁轨事件区）
+  {
+    name: 'inner_stroll_ring',
+    closed: true,
+    width: 2.05,
+    pts: Array.from({ length: 24 }, (_, i) => {
+      const a = (i / 24) * Math.PI * 2;
+      const wave = 1 + 0.02 * Math.sin(3 * a);
+      return [Math.cos(a) * 21.8 * wave, Math.sin(a) * 19.6 * wave];
+    }),
+  },
+  // 3. 入园主大道：西南外口 -> 南口平交道口 -> 选人广场 -> 南门 -> 汇入 central_ring
   {
     name: 'entrance_blvd',
     closed: false,
-    width: 3.45,
+    width: 3.35,
     isEntrance: true,
-    pts: [[-13.0, 36.4], [-10.9, 30.2], [-10.4, 25.4], [-8.8, 21.8], [-6.5, 15.2], [-4.2, 8.8]],
+    pts: [[-11.8, 34.5], [-10.0, 28.4], [-8.6, 24.8], [-7.2, 21.4], [-4.6, 13.5], [-2.8, 7.6]],
   },
-  // 西侧压轴通道：中央环路 (-9.6, 1.4) -> (-14.2, 2.5) -> 2034杯东侧入口 (-18.6, 3.6)
+  // 4. 西侧通道：central_ring -> 2034杯东侧主入口
   {
     name: 'stadium_2034_west',
     closed: false,
-    width: 2.50,
-    pts: [[-9.6, 1.4], [-12.6, 2.1], [-15.8, 3.0], [-18.6, 3.6]],
+    width: 2.30,
+    pts: [[-7.6, 1.0], [-11.5, 1.4], [-15.6, 1.4]],
   },
-  // 正南分支：中央环路 (1.6, 9.6) -> 造梦空间 (3.4, 20.6)
+  // 5. 东北放射大道：central_ring -> 同行者奖杯大道 (11.8, -8.6) -> 汇入 inner_stroll_ring
   {
-    name: 'dream_branch',
+    name: 'brand_ne_spoke',
     closed: false,
     width: 2.15,
-    pts: [[1.6, 9.6], [2.2, 13.6], [2.9, 17.2], [3.4, 20.6]],
+    pts: [[5.6, -5.2], [11.8, -8.6], [17.4, -12.6]],
   },
-  // 东南分支：中央环路 (6.8, 7.0) -> 同行者大道/VI工坊 (15.6, 16.0)
+  // 6. 东南放射大道：central_ring -> 军工造梦大营地 (11.6, 10.6) -> 衔接跨海木栈桥起点 (16.2, 16.8)
   {
-    name: 'brand_branch',
+    name: 'dream_pier_spoke',
     closed: false,
-    width: 2.15,
-    pts: [[6.8, 7.0], [9.8, 10.0], [12.8, 13.0], [15.6, 16.0]],
+    width: 2.25,
+    pts: [[5.6, 5.2], [11.6, 10.6], [16.2, 16.8]],
   },
-  // 紧凑北东游览闭环弧
+  // 7. 正北连接线：central_ring -> 北环留学区 -> 汇入 inner_stroll_ring
   {
-    name: 'blue_north_east_arc',
+    name: 'north_spoke',
     closed: false,
-    width: 2.10,
-    pts: [
-      [-7.2, -6.8],
-      [-11.6, -12.6],
-      [-4.8, -16.8],
-      [5.2, -17.6],
-      [14.2, -14.8],
-      [20.4, -8.6],
-      [22.2, -1.6],
-      [19.8, 4.8],
-      [14.2, 7.4],
-      [9.4, 4.6],
-    ],
+    width: 1.95,
+    pts: [[0.0, -7.8], [-1.2, -14.2], [-1.6, -19.8]],
   },
 ];
 
@@ -417,24 +522,31 @@ export function buildDistrictGrounds(scene, manifest) {
   chalkMesh.renderOrder = 1;
   root.add(chalkMesh);
 
-  // 2. 温和浅暖沙米色有机曲线铺装垫（#EFE6D2，彻底替代一切生硬方底板）
+  // 1.5 外环十年事件统一时光地纹带（从南门左侧 01 始发站顺时针一脉贯穿至 16 终点站）
+  const railCfg = manifest?.railway || { rx: 32.8, rz: 30.2, wave: 0.02 };
+  const ringPts = [];
+  for (let d = 123; d <= 433; d += 3) {
+    const th = THREE.MathUtils.degToRad(d);
+    const wave = 1 + (railCfg.wave ?? 0.02) * Math.sin(3 * th);
+    ringPts.push(new THREE.Vector3(
+      railCfg.rx * 0.905 * Math.cos(th) * wave,
+      0,
+      railCfg.rz * 0.905 * Math.sin(th) * wave
+    ));
+  }
+  const ringBandCurve = new THREE.CatmullRomCurve3(ringPts, false, 'centripetal');
+  const ringBandMesh = buildRibbonMesh(ringBandCurve, 13.8, 160, makeTimelineRingTex(), 0.004, 1);
+  ringBandMesh.material.opacity = 0.88;
+  root.add(ringBandMesh);
+
+  // 2. 温和浅暖沙米色有机曲线铺装垫（#EFE6D2，聚焦内区核心板块，与外环一致时光带自然衔接）
   const sandPads = [
-    { x: 0.0,   z: 0.0,   w: 18.8, h: 18.0, rot: 0.08, seed: 11 }, // 星光广场中心圆台
-    { x: -9.6,  z: 23.6,  w: 14.8, h: 12.6, rot: 0.42, seed: 12 }, // 入园站 + 6u×4.5u 选人广场
-    { x: -19.2, z: 3.6,   w: 22.8, h: 20.8, rot: -0.05, seed: 13 }, // 2034 成长看台压轴大场域
-    { x: -8.8,  z: -9.6,  w: 6.8,  h: 6.0,  rot: 0.15, seed: 14 }, // 更衣室小院
-    { x: -25.8, z: -10.2, w: 9.8,  h: 8.8,  rot: 0.45, seed: 15 }, // 2017·08 一纸招募
-    { x: -19.8, z: -18.2, w: 10.8, h: 9.6,  rot: 0.28, seed: 16 }, // 2018·12 清华签约银杏坪
-    { x: -11.2, z: -23.0, w: 10.8, h: 9.2,  rot: 0.12, seed: 17 }, // 2018·08 德国星空杯
-    { x: -0.6,  z: -25.6, w: 9.4,  h: 8.2,  rot: 0.0,  seed: 18 }, // 2023·04 达姆首站
-    { x: 9.8,   z: -24.2, w: 9.0,  h: 8.0,  rot: -0.22, seed: 22 }, // 2024 荷兰风车战绩区
-    { x: 19.6,  z: -17.6, w: 9.0,  h: 8.0,  rot: -0.34, seed: 23 }, // 2025 黄潜启航站
-    // 2026「小将的今年荣耀」共享庆典铺装大庭院
-    { x: 20.4,  z: -2.2,  w: 20.5, h: 23.0, rot: -0.10, seed: 19 },
-    // 东南品牌 VI 展区有机曲线暖沙地垫（彻底替代 11.8×11.8 方底板）
-    { x: 16.4,  z: 16.8,  w: 14.5, h: 13.0, rot: -0.62, seed: 20 },
-    // 正南全民共创军工造梦区有机曲线暖沙地垫（彻底替代 11.8×11.8 方底板）
-    { x: 3.4,   z: 21.4,  w: 14.2, h: 12.6, rot: 0.06,  seed: 21 },
+    { x: 0.0,   z: 0.0,   w: 15.8, h: 15.0, rot: 0.08,  seed: 11 }, // 星光广场中心圆台
+    { x: -7.2,  z: 21.4,  w: 13.8, h: 11.4, rot: 0.35,  seed: 12 }, // 入园站 + 选人广场
+    { x: -15.6, z: 1.4,   w: 18.2, h: 16.8, rot: 0.10,  seed: 13 }, // 2034 成长看台压轴大场域
+    { x: -10.8, z: -12.8, w: 6.4,  h: 5.8,  rot: 0.15,  seed: 14 }, // 更衣室小院
+    { x: 11.8,  z: -8.6,  w: 15.2, h: 12.8, rot: -0.55, seed: 20 }, // 扩建：同行者奖杯大道
+    { x: 11.6,  z: 10.6,  w: 15.8, h: 13.4, rot: -0.64, seed: 21 }, // 扩建：军工造梦大营地
   ];
 
   sandPads.forEach((p, idx) => {
@@ -457,6 +569,37 @@ export function buildDistrictGrounds(scene, manifest) {
     root.add(m);
   });
 
+  // 2.5 柔和圆角小砖地垫（参考图 1 质感：羽化有机边缘，铺设在南门院落与中央广场外圈 4 个休闲角）
+  const brickTex = makeBrickTilePadTex(211);
+  const brickPads = [
+    { x: -7.2, z: 21.4, w: 11.2, h: 9.2, rot: -0.35 }, // 南门欢迎院落小砖地
+    { x: -5.2, z: -5.2, w: 4.4,  h: 4.4, rot: 0.22 },  // 中央广场西北休闲角
+    { x: 5.2,  z: -5.2, w: 4.4,  h: 4.4, rot: -0.18 }, // 中央广场东北休闲角
+    { x: -5.2, z: 5.2,  w: 4.4,  h: 4.4, rot: -0.25 }, // 中央广场西南休闲角
+    { x: 5.2,  z: 5.2,  w: 4.4,  h: 4.4, rot: 0.30 },  // 中央广场东南休闲角
+  ];
+  brickPads.forEach((bp, idx) => {
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(bp.w, bp.h),
+      new THREE.MeshBasicMaterial({
+        map: brickTex,
+        transparent: true,
+        depthWrite: false,
+        toneMapped: false,
+        opacity: 0.86,
+        polygonOffset: true,
+        polygonOffsetFactor: -1.5,
+        polygonOffsetUnits: -1.5,
+      })
+    );
+    m.rotation.order = 'YXZ';
+    m.rotation.y = bp.rot;
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(bp.x, 0.009 + idx * 0.0001, bp.z);
+    m.renderOrder = 3;
+    root.add(m);
+  });
+
   // 3. 连续手绘线条主路网（入口红陶虚线大道 + 中央辐射主路）
   const pathTex = makeHandDrawnPathTex(false);
   const entrancePathTex = makeHandDrawnPathTex(true);
@@ -468,51 +611,20 @@ export function buildDistrictGrounds(scene, manifest) {
     root.add(mesh);
   });
 
-  // 3.5 2026「小将的今年荣耀」专属柔和虚线围合框（对齐 V10 紧凑布局）
-  const gloryLoopPts = [
-    new THREE.Vector3(11.6, 0, -13.0),
-    new THREE.Vector3(22.2, 0, -14.2),
-    new THREE.Vector3(29.2, 0, -8.8),
-    new THREE.Vector3(30.2, 0, 1.8),
-    new THREE.Vector3(27.4, 0, 10.4),
-    new THREE.Vector3(17.4, 0, 10.2),
-    new THREE.Vector3(13.2, 0, 3.2),
-    new THREE.Vector3(11.8, 0, -6.2),
-  ];
-  const gloryLoopCurve = new THREE.CatmullRomCurve3(gloryLoopPts, true, 'centripetal');
-  const gloryDashGeo = new THREE.BoxGeometry(0.18, 0.025, 0.78);
-  const gloryDashMat = new THREE.MeshBasicMaterial({ color: 0x3554A8, transparent: true, opacity: 0.58, toneMapped: false });
-  const gloryDashCount = 58;
-  const gloryDashInst = new THREE.InstancedMesh(gloryDashGeo, gloryDashMat, gloryDashCount);
-  const dummy = new THREE.Object3D();
-  for (let i = 0; i < gloryDashCount; i++) {
-    const u = i / gloryDashCount;
-    const p = gloryLoopCurve.getPointAt(u);
-    const t = gloryLoopCurve.getTangentAt(u);
-    dummy.position.set(p.x, 0.02, p.z);
-    dummy.rotation.set(0, Math.atan2(t.x, t.z), 0);
-    dummy.scale.set(1, 1, 1);
-    dummy.updateMatrix();
-    gloryDashInst.setMatrixAt(i, dummy.matrix);
-  }
-  gloryDashInst.instanceMatrix.needsUpdate = true;
-  gloryDashInst.renderOrder = 6;
-  root.add(gloryDashInst);
-
-  // 3.6 车站到各事件展区的手绘地面引导虚线箭头 + 2026 六大事件时间线串联箭头（对齐 V10 紧凑布局）
+  // 3.5 外环 16 站至内侧对应平行事件区的手绘地面引导箭头（外站台 → 内事件一一呼应）
   const guidePairs = [
-    [[-30.8, -11.0], [-27.6, -10.4], '#D95448'], // 2017站 -> 一纸招募
-    [[-23.6, -20.6], [-21.2, -19.0], '#74508C'], // 2018-12站 -> 清华签约
-    [[-13.4, -27.0], [-11.8, -24.4], '#28478A'], // 2018-08站 -> 德国星空杯
-    [[-0.6, -29.2], [-0.6, -26.2], '#D95448'],   // 2023站 -> 达姆U14
-    [[11.4, -27.8], [10.4, -25.4], '#3B7A69'],   // 2024站 -> 荷兰风车
-    [[22.6, -21.6], [20.8, -19.0], '#C99532'],   // 2025站 -> 黄潜启航
-    [[31.8, -7.8], [28.4, -7.2], '#3554A8'],     // 2026站 -> 今年荣耀区
-    [[15.0, -7.8], [16.0, -4.4], '#3554A8'],     // 4月 意大利 -> 4月 Brava
-    [[18.4, -5.2], [23.0, -10.8], '#A8324C'],    // 4月 Brava -> 6月 拉玛西亚
-    [[25.4, -10.6], [26.0, -8.2], '#C95D48'],    // 6月 拉玛西亚 -> 8月 杭州女足
-    [[26.6, -3.4], [27.0, -0.2], '#2E6CB8'],     // 8月 杭州女足 -> 9月 西班牙人
-    [[26.2, 3.6], [24.4, 6.2], '#C95D48'],       // 9月 西班牙人 -> 10月 日本两冠
+    [[-21.2, 20.8], [-19.4, 19.2], '#D95448'], // 01 站 -> 一纸招募
+    [[-27.8, 13.6], [-25.4, 12.4], '#28478A'], // 02 站 -> 德国星空杯
+    [[-30.8, 4.4],  [-28.2, 4.1],  '#74508C'], // 03 站 -> 清华签约
+    [[-12.2, -26.2],[-11.0, -23.8],'#D95448'], // 07 站 -> 达姆U14
+    [[7.9, -27.8],  [7.2, -25.0],  '#3B7A69'], // 09 站 -> 荷兰风车
+    [[17.2, -23.4], [15.6, -21.2], '#C99532'], // 10 站 -> 黄潜启航
+    [[24.0, -16.8], [21.8, -15.2], '#3554A8'], // 11 站 -> 意大利夺冠
+    [[29.0, -8.8],  [26.2, -8.0],  '#A8324C'], // 12 站 -> 拉玛西亚
+    [[30.8, 0.5],   [27.8, 0.4],   '#C95D48'], // 13 站 -> 杭州女足
+    [[29.4, 9.8],   [26.6, 8.9],   '#3554A8'], // 14 站 -> Brava点球
+    [[25.2, 17.6],  [23.0, 16.0],  '#2E6CB8'], // 15 站 -> 西班牙人
+    [[12.2, 25.4],  [11.2, 23.0],  '#C95D48'], // 16 站 -> 日本PORTA两冠
   ];
   guidePairs.forEach(([fromPt, toPt, colHex]) => {
     const dx = toPt[0] - fromPt[0];
@@ -531,27 +643,29 @@ export function buildDistrictGrounds(scene, manifest) {
     root.add(m);
   });
 
-  // 3.7 全园交互展区手绘艺术地面短标题（对齐 V10 紧凑布局，入口选人广场保持地面清爽）
+  // 3.7 全园交互展区手绘艺术地面短标题（外环 15 站顺时针 + 中庭扩大板块）
   const groundTitles = [
-    { x: -7.4,  z: 17.6, y: '入园欢迎站', t: '十周年足球乐园 · 欢迎归来', col: '#D95448', w: 4.8, rot: -0.45 },
-    { x: 0.0,   z: 7.2,  y: 'CENTRAL HUB', t: '星光抽卡广场', col: '#C96D3B', w: 5.0, rot: -0.45 },
-    { x: -25.8, z: -6.4, y: '2017·08 始发', t: '一纸招募令', col: '#D95448', w: 4.1, rot: -0.45 },
-    { x: -19.6, z: -14.2, y: '2018·12 体教融合', t: '清华附中签约', col: '#74508C', w: 4.3, rot: -0.45 },
-    { x: -11.2, z: -19.2, y: '2018·08 欧洲首冠', t: '德国星空杯', col: '#28478A', w: 4.2, rot: -0.45 },
-    { x: -0.6,  z: -21.0, y: '2023·04 留洋启程', t: '达姆 U14 · 变身', col: '#D95448', w: 4.2, rot: -0.48 },
-    { x: 9.8,   z: -20.6, y: '2024·05 荷兰', t: 'Marveld 战绩风车', col: '#3B7A69', w: 4.3, rot: -0.48 },
-    { x: 18.0,  z: -14.8, y: '2025 西甲', t: '黄潜启航 · 变身', col: '#C8922A', w: 4.2, rot: -0.48 },
-    { x: 9.2,   z: -11.6, y: '★ 2026 六大高光 ★', t: '小将的今年荣耀区', col: '#2C4B98', w: 4.6, rot: -0.48 },
-    { x: 14.2,  z: -6.2,  y: '2026·04 意大利', t: '夺冠空翻庆典', col: '#2C4B98', w: 4.2, rot: -0.48 },
-    { x: 24.4,  z: -10.2, y: '2026·06 西班牙', t: '拉玛西亚 · 变身', col: '#A8324C', w: 4.1, rot: -0.45 },
-    { x: 26.2,  z: -3.2,  y: '2026·08 杭州', t: '女足首批选拔', col: '#C95D48', w: 4.1, rot: -0.45 },
-    { x: 16.0,  z: 1.8,   y: '2026·04 西班牙', t: 'Brava 点球舞台', col: '#4B8258', w: 4.2, rot: -0.45 },
-    { x: 27.0,  z: 4.6,   y: '2026·09 西甲', t: '西班牙人 · 变身', col: '#2E6CB8', w: 4.1, rot: -0.45 },
-    { x: 22.8,  z: 12.2,  y: '2026·10 日本', t: '两天两冠双奖杯', col: '#C95D48', w: 4.3, rot: -0.45 },
-    { x: -8.6,  z: 7.8,   y: '压轴终点站', t: '2034杯 · 成长看台', col: '#C9704C', w: 4.8, rot: -0.45 },
-    { x: 18.2,  z: 20.6,  y: 'PARTNERS', t: '同行者大道', col: '#C88D2E', w: 4.4, rot: -0.45 },
-    { x: 3.4,   z: 25.4,  y: 'CO-CREATE', t: '全民造梦空间', col: '#3B7BA8', w: 4.4, rot: -0.45 },
+    { x: 0.0,   z: 6.2,   y: 'CENTRAL HUB', t: '星光抽卡广场', col: '#C96D3B', w: 4.8, rot: -0.45 },
+    { x: -16.8, z: 15.6,  y: '01 · 2017·08', t: '一纸招募', col: '#D95448', w: 3.6, rot: -0.45 },
+    { x: -21.8, z: 9.6,   y: '02 · 2018·08', t: '德国星空杯', col: '#28478A', w: 3.8, rot: -0.45 },
+    { x: -24.1, z: 2.6,   y: '03 · 2018·12', t: '清华附中签约', col: '#74508C', w: 3.9, rot: -0.45 },
+    { x: -22.5, z: -4.4,  y: '04 · 2019·06', t: '维也纳世冠杯', col: '#D9483B', w: 3.8, rot: -0.48 },
+    { x: -18.9, z: -11.2, y: '05 · 2020·10', t: '科勒总冠军', col: '#2E7D4A', w: 3.8, rot: -0.48 },
+    { x: -14.2, z: -17.6, y: '06 · 2021·10', t: '陶都杯点球', col: '#B85D3B', w: 3.8, rot: -0.48 },
+    { x: -6.0,  z: -21.0, y: '07 · 2023·04', t: '达姆U14 · 变身', col: '#D95448', w: 3.8, rot: -0.48 },
+    { x: 3.0,   z: -21.5, y: '08 · 2024·05', t: '荷兰风车', col: '#3B7A69', w: 3.8, rot: -0.48 },
+    { x: 11.7,  z: -19.0, y: '09 · 2025',    t: '黄潜启航 · 变身', col: '#C8922A', w: 3.9, rot: -0.48 },
+    { x: 18.6,  z: -14.0, y: '10 · 2026·04', t: '意大利夺冠', col: '#2C4B98', w: 3.8, rot: -0.48 },
+    { x: 22.8,  z: -7.6,  y: '11 · 2026·05', t: '拉玛西亚 · 变身', col: '#A8324C', w: 3.8, rot: -0.45 },
+    { x: 24.3,  z: -0.4,  y: '12 · 2026·06', t: '杭州女足选拔', col: '#C95D48', w: 3.8, rot: -0.45 },
+    { x: 23.1,  z: 6.9,   y: '13 · 2026·07', t: 'Brava 点球舞台', col: '#4B8258', w: 3.9, rot: -0.45 },
+    { x: 19.6,  z: 12.8,  y: '14 · 2026·08', t: '西班牙人 · 变身', col: '#2E6CB8', w: 3.8, rot: -0.45 },
+    { x: 10.1,  z: 19.7,  y: '15 · 2026·10', t: '日本 PORTA 双冠', col: '#C95D48', w: 4.0, rot: -0.45 },
+    { x: -12.0, z: 7.2,   y: '压轴终点站', t: '2034杯 · 成长看台', col: '#C9704C', w: 4.5, rot: -0.45 },
+    { x: 11.4,  z: -3.8,  y: 'PARTNERS · 10TH', t: '同行者 · 奖杯打卡廊', col: '#C88D2E', w: 4.8, rot: -0.45 },
+    { x: 11.2,  z: 15.4,  y: 'CO-CREATE', t: '造梦大营地 × 出海码头', col: '#3B7BA8', w: 5.0, rot: -0.45 },
   ];
+  root.groundTitleItems = [];
   groundTitles.forEach((gt, i) => {
     const tex = makeGroundTitleTex(gt.y, gt.t, gt.col);
     const m = new THREE.Mesh(
@@ -571,15 +685,32 @@ export function buildDistrictGrounds(scene, manifest) {
     m.rotation.x = -Math.PI / 2;
     m.position.set(gt.x, 0.022 + i * 0.0001, gt.z);
     m.renderOrder = 8;
+    const tid = `title_${String(i + 1).padStart(2, '0')}`;
+    const rotDeg = Math.round(-THREE.MathUtils.radToDeg(gt.rot));
+    m.userData.studioRef = { cat: 'groundTitles', id: tid };
+    root.groundTitleItems.push({
+      id: tid,
+      title: `${tid} · ${gt.t}`,
+      mesh: m,
+      x: gt.x,
+      z: gt.z,
+      rotDeg,
+      scale: 1.0,
+      hidden: false,
+      initX: gt.x,
+      initZ: gt.z,
+      initRotDeg: rotDeg,
+      initScale: 1.0,
+    });
     root.add(m);
   });
 
-  // 4. 小巧 0.56u 踏石彩蛋路径（仅连至更衣室与清华园西北捷径）
+  // 4. 小巧 0.56u 踏石彩蛋路径（连至更衣室西北捷径）
   const stonePaths = [
-    [[-10.2, 0.2], [-11.5, -1.2], [-12.8, -2.5]],
-    [[-14.2, -5.2], [-15.8, -9.5], [-16.8, -14.2], [-17.4, -18.2]],
+    [[-9.2, -1.8], [-10.0, -6.2], [-10.6, -10.2]],
   ];
   const stonePts = [];
+  const dummy = new THREE.Object3D();
   const rand = rng(202612);
   stonePaths.forEach((ctrl) => {
     const curve = new THREE.CatmullRomCurve3(

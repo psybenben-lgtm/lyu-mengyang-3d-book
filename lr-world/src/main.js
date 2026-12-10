@@ -1,6 +1,7 @@
 import './style.css';
 import * as THREE from 'three';
-import { createPaperGround, setGroundTurfBlend } from './paper.js';
+import { createPaperGround, setGroundTurfBlend, setGroundBayEnabled, setGroundBayParams } from './paper.js';
+import { bayWobbleOffset } from './water/stylizedWaterCore.js';
 import { Lyu, SkinnedMascotCharacter } from './character.js';
 import { World } from './world.js';
 import { Cover } from './cover.js';
@@ -9,6 +10,7 @@ import { createStageSuite } from './scenes/stageRegistry.js';
 import { mountScaleDebugOverlay } from './scenes/clayHelpers.js';
 import { buildDistrictGrounds } from './scenes/districtGrounds.js';
 import { buildParkScenery } from './scenes/parkScenery.js';
+import { buildPlazaPerimeterProps } from './scenes/plazaPerimeterProps.js';
 import { createPortalBootIntro } from './ui/portalBootIntro.js';
 import { DribbleSystem } from './dribbleSystem.js';
 import { createGroundPressInput } from './groundPressInput.js';
@@ -19,6 +21,9 @@ import { loadManifest } from './config/bookManifest.js';
 import { playerStore } from './services/playerStore.js';
 import { presenceService } from './services/presenceService.js';
 import { mountStudioInspector } from './studio/studioInspector.js';
+import { HomeIslandScene } from './home/homeIslandScene.js';
+import { clayMat, roundedBoxGeo, makeSignTex } from './scenes/clayHelpers.js';
+import { createCurtainTransition } from './ui/curtainTransition.js';
 import { createBagAndShowcaseUI } from './ui/bagAndShowcase.js';
 import { createGachaSystemUI } from './ui/gachaOverlay.js';
 import { createMiniMapUI } from './ui/miniMap.js';
@@ -26,6 +31,7 @@ import { createWorldLabelsUI } from './ui/worldLabels.js';
 import { getStoryDialogueUI } from './ui/dialogueBox.js';
 import { createTopToolsAndLightingUI } from './ui/lightingControl.js';
 import { createStarterPicker } from './ui/starterPicker.js';
+import { createSkyAtmosphere } from './skyAtmosphere.js';
 
 // 绘制首次引导蒙层的蜡笔小雪豹 + 点触小手（饱满柔和，边缘带 SVG 蜡笔毛边滤镜，无脏麻点）
 function paintTutorialIllo() {
@@ -117,7 +123,7 @@ async function boot() {
   paintTutorialIllo();
 
   const container = document.getElementById('app');
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true });
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true, stencil: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -129,8 +135,8 @@ async function boot() {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#FBFBF9');
 
-  // 正交相机（OrthographicCamera）：无奇点欧拉控制，支持 90° 正俯视 → 52°/-32° 2.5D 丝滑切镜
-  const camera = new THREE.OrthographicCamera(-8, 8, 5, -5, 0.5, 180);
+  // 正交相机（OrthographicCamera）：支持 90° 正俯视 → 52°/-32° 2.5D 切镜
+  const camera = new THREE.OrthographicCamera(-8, 8, 5, -5, 0.5, 360);
   const camRig = {
     curPitch: 90,
     curYaw: 0,
@@ -156,9 +162,15 @@ async function boot() {
     return aspect < 0.75 ? zoom * 0.84 : zoom;
   }
 
-  const perspCam = new THREE.PerspectiveCamera(56, window.innerWidth / Math.max(1, window.innerHeight), 0.12, 240);
+  const perspCam = new THREE.PerspectiveCamera(56, window.innerWidth / Math.max(1, window.innerHeight), 0.12, 360);
   let cameraMode = 'roam'; // 'roam' | 'first_person' | 'free_explore' | 'train_ride'
   let trainRidingNow = false;
+  let boatSailingNow = false;
+  let boatLookYaw = 0;
+  let boatLookPitch = 0;
+  let boatDragging = false;
+  let boatLastX = 0;
+  let boatLastY = 0;
   let fpYaw = THREE.MathUtils.degToRad(-32);
   let fpPitch = -0.06;
   let fpDragging = false;
@@ -178,7 +190,8 @@ async function boot() {
   let rideLastY = 0;
   let alightFocusTimer = 0;
   const alightFocusTarget = new THREE.Vector3();
-  const getActiveCamera = () => ((cameraMode === 'first_person' || cameraMode === 'train_ride' || trainRidingNow) && appState === 'roam' && !overviewMode && !inspectingGacha ? perspCam : camera);
+  const isBoatFPCam = () => Boolean(boatSailingNow && seaBayScene?.getSailCamMode?.() === 'fp');
+  const getActiveCamera = () => ((cameraMode === 'first_person' || cameraMode === 'train_ride' || trainRidingNow || isBoatFPCam()) && appState === 'roam' && !overviewMode && !inspectingGacha ? perspCam : camera);
 
   function syncCameraProjection(mode) {
     const aspect = window.innerWidth / Math.max(1, window.innerHeight);
@@ -209,10 +222,10 @@ async function boot() {
   keyLight.position.set(-16, 32, 22);
   keyLight.castShadow = true;
   keyLight.shadow.mapSize.set(2048, 2048);
-  keyLight.shadow.camera.left = -54;
-  keyLight.shadow.camera.right = 54;
-  keyLight.shadow.camera.top = 54;
-  keyLight.shadow.camera.bottom = -54;
+  keyLight.shadow.camera.left = -74;
+  keyLight.shadow.camera.right = 74;
+  keyLight.shadow.camera.top = 74;
+  keyLight.shadow.camera.bottom = -74;
   keyLight.shadow.camera.near = 2;
   keyLight.shadow.camera.far = 120;
   keyLight.shadow.bias = -0.0004;
@@ -233,6 +246,7 @@ async function boot() {
     stripeColor: turfStripeColor,
     stripeWidth: turfStripeWidth,
     discRadius,
+    seaBay: manifest.seaBay,
   });
   paper.receiveShadow = true;
   scene.add(paper);
@@ -252,7 +266,7 @@ async function boot() {
   const redPlayer = new SkinnedMascotCharacter(scene, { id: 'player_v2', name: '红衣小将', height: 1.24, footprintKind: 'shoe' });
   const playableRoster = [lyu, lionChar, rabbitChar, mouseChar, redPlayer];
 
-  const glyphSample = '中国足球小将十周年线上展馆大事记游园绿茵启航初露锋芒远征巴士星夜坚守首夺金杯留洋远航主场山呼荣耀战旗球星抽卡孵化台叫醒足球小将出发搭档选择就决定是你了20172026Click?？·！，';
+  const glyphSample = '中国足球小将十周年探索乐园大事记游园绿茵启航初露锋芒远征巴士星夜坚守首夺金杯留洋远航主场山呼荣耀战旗球星抽卡孵化台叫醒足球小将出发搭档选择就决定是你了进入欢迎回到地图全景俯瞰20172026Click?？·！，';
   const fontTask = Promise.race([
     Promise.all([
       document.fonts.load('400 94px "ZCOOL KuaiLe"', glyphSample),
@@ -328,8 +342,16 @@ async function boot() {
   let companionChar = playableRoster[(playableRoster.indexOf(activeChar) + 1) % playableRoster.length];
   playableRoster.forEach((ch) => ch.setMainProtagonist(ch === activeChar));
 
-  // 注册表：供创作者控制台 (?studio=1 / F2) 实时检索和微调任意元素
-  const registry = { stages: new Map(), standees: new Map(), decals: new Map() };
+  // 注册表：供创作者控制台 (?studio=1 / F2) 实时检索和微调任意层级元素
+  const registry = {
+    stages: new Map(),
+    standees: new Map(),
+    decals: new Map(),
+    stations: new Map(),
+    groundTitles: new Map(),
+    sceneryProps: new Map(),
+    customProps: new Map(),
+  };
   const specialTextures = buildSpecialTextureMap(makeCrayonTacticsDecal, manifest.groundArt);
   const hubOnlyHolders = [];
 
@@ -419,21 +441,42 @@ async function boot() {
     recruit_origin: recruitScene,
     tsinghua: tsinghuaScene,
     star_movement: starMovementScene,
+    vienna_cup: viennaScene,
+    kohler_cup: kohlerScene,
+    taodu_cup: taoduScene,
     hangzhou_tryout: hangzhouTryout,
     porta_festa: portaFestaScene,
     brand_reserved: brandPlazaScene,
     dream_space: dreamSpaceScene,
+    sea_bay: seaBayScene,
   } = stages;
 
   const districtGroundsRoot = buildDistrictGrounds(scene, manifest);
-  const parkSceneryRoot = buildParkScenery(scene, expeditionRailway.railCurve, manifest);
+  const parkSceneryRoot = buildParkScenery(scene, expeditionRailway.railCurve, manifest, {
+    stationPositions: expeditionRailway.getStationWorldPositions?.() || [],
+  });
+  const plazaPerimeterProps = buildPlazaPerimeterProps(scene, {
+    onBurstFx: (x, y, z, n) => fxParticles?.burst(x, y, z, n),
+  });
+  (expeditionRailway.stations || []).forEach((st) => {
+    if (st?.id) registry.stations.set(st.id, st);
+  });
+  (districtGroundsRoot?.groundTitleItems || []).forEach((gt) => {
+    registry.groundTitles.set(gt.id, gt);
+  });
+  (parkSceneryRoot?.sceneryItems || []).forEach((sp) => {
+    registry.sceneryProps.set(sp.id, sp);
+  });
+  (plazaPerimeterProps?.sceneryItems || []).forEach((sp) => {
+    registry.sceneryProps.set(sp.id, sp);
+  });
 
   // 为全园所有实体 3D 模型（含 InstancedMesh 与 GLB 角色）统一开启柔和阴影投射与接收
   function enableSceneShadows(rootObj) {
     rootObj.traverse((obj) => {
-      if ((!obj.isMesh && !obj.isInstancedMesh) || obj === paper) return;
+      if ((!obj.isMesh && !obj.isInstancedMesh) || obj === paper || obj.userData?.noShadow) return;
       const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
-      if (!mat) return;
+      if (!mat || mat.isShaderMaterial || mat.colorWrite === false) return;
       if (mat.transparent && (mat.opacity ?? 1) < 0.72) return;
       const geo = obj.geometry;
       if (geo) {
@@ -457,16 +500,187 @@ async function boot() {
     });
   }
 
-  // 开场封面正俯视阶段先隐藏中央 (0,0) 抽卡广场模型，保证封面纸面 100% 干净清爽
+  // 玩家家园轻量通知条 + 「我的小将家园」3D 虚拟入口拱门（独立浮空小岛系统）
+  const homeToastEl = document.createElement('div');
+  homeToastEl.style.cssText = [
+    'position:fixed', 'top:68px', 'left:50%', 'transform:translateX(-50%)',
+    'z-index:88', 'padding:7px 16px', 'border-radius:999px', 'border:2px solid #3A322C',
+    'background:rgba(255,250,238,0.96)', 'color:#3A322C', 'font-size:13px', 'font-weight:800',
+    'box-shadow:0 4px 0 #3A322C', 'pointer-events:none', 'opacity:0', 'transition:opacity 0.28s ease',
+    'font-family:"ZCOOL KuaiLe","PingFang SC","Microsoft YaHei",sans-serif',
+  ].join(';');
+  document.body.appendChild(homeToastEl);
+  let homeToastTimer = 0;
+  function showHomeToast(msg) {
+    if (!msg) return;
+    homeToastEl.textContent = msg;
+    homeToastEl.style.opacity = '1';
+    homeToastTimer = 3.4;
+  }
+  function notifyUnlockedHomeProps(unlocked = []) {
+    if (Array.isArray(unlocked) && unlocked.length > 0) {
+      const names = unlocked.map((u) => `${u.icon}${u.name}`).join('、');
+      showHomeToast(`🎁 探索解锁家园摆件：${names}（可在我的家园摆放）`);
+    }
+  }
+
+  const curtainTransition = createCurtainTransition();
+
+  const homePortalPromptEl = document.createElement('div');
+  homePortalPromptEl.id = 'home-portal-prompt';
+  homePortalPromptEl.style.cssText = [
+    'position:fixed', 'bottom:86px', 'left:50%', 'transform:translateX(-50%)',
+    'z-index:86', 'padding:8px 18px', 'border-radius:999px', 'border:2px solid #3A322C',
+    'background:rgba(255,248,226,0.96)', 'color:#3A322C', 'font-size:13px', 'font-weight:800',
+    'box-shadow:0 4px 0 #3A322C', 'display:none', 'align-items:center', 'gap:8px',
+    'pointer-events:auto', 'cursor:pointer',
+    'font-family:"ZCOOL KuaiLe","PingFang SC","Microsoft YaHei",sans-serif',
+  ].join(';');
+  homePortalPromptEl.addEventListener('click', () => {
+    if (homeIslandScene.isActive()) exitHomeIsland();
+    else enterHomeIsland({ buildMode: false });
+  });
+  document.body.appendChild(homePortalPromptEl);
+
+  const homeIslandScene = new HomeIslandScene(scene, {
+    playerStore,
+    onExitHome: () => exitHomeIsland(),
+    onNotify: (msg) => showHomeToast(msg),
+  });
+
+  // 主园内的「我的小将家园」实体小广场 + 绘本拱门传送区域（位于入园大道东侧开阔绿地）
+  const homePortalGroup = new THREE.Group();
+  homePortalGroup.position.set(3.4, 0, 15.8);
+  homePortalGroup.rotation.y = -0.38;
+
+  // 鹅卵石踏垫小广场
+  const hpPad = new THREE.Mesh(new THREE.CylinderGeometry(1.68, 1.82, 0.1, 24), clayMat(0xe8dbc0, 0.88));
+  hpPad.position.y = 0.05;
+  hpPad.receiveShadow = true;
+  homePortalGroup.add(hpPad);
+  const hpInnerPad = new THREE.Mesh(new THREE.CylinderGeometry(1.22, 1.28, 0.12, 24), clayMat(0xf4ead6, 0.87));
+  hpInnerPad.position.y = 0.06;
+  hpInnerPad.receiveShadow = true;
+  homePortalGroup.add(hpInnerPad);
+
+  // 石砌柱础 + 双木门柱 + 门柱小挂灯 + 花丛盆栽
+  const hpStoneMat = clayMat(0xc8bba3, 0.88);
+  const hpTimberMat = clayMat(0x7c5539, 0.86);
+  const hpFlowerCols = [0xe86b5c, 0xf2be4b, 0x5ea8d8];
+  [-0.92, 0.92].forEach((px, idx) => {
+    const base = new THREE.Mesh(roundedBoxGeo(0.32, 0.24, 0.32, 0.04), hpStoneMat);
+    base.position.set(px, 0.2, 0);
+    base.castShadow = true;
+    homePortalGroup.add(base);
+
+    const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 1.86, 12), hpTimberMat);
+    pil.position.set(px, 1.22, 0);
+    pil.castShadow = true;
+    homePortalGroup.add(pil);
+
+    const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffe494 }));
+    lantern.position.set(px, 1.78, 0.2);
+    homePortalGroup.add(lantern);
+
+    // 柱旁花箱盆栽
+    const planter = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.2, 0.24, 12), clayMat(0xb88654, 0.86));
+    planter.position.set(px * 1.38, 0.22, 0.36);
+    planter.castShadow = true;
+    homePortalGroup.add(planter);
+    for (let j = 0; j < 3; j++) {
+      const fl = new THREE.Mesh(
+        new THREE.SphereGeometry(0.1, 8, 6),
+        clayMat(hpFlowerCols[(j + idx) % 3], 0.84)
+      );
+      fl.position.set(px * 1.38 + (j - 1) * 0.1, 0.4, 0.36 + (j % 2) * 0.06);
+      homePortalGroup.add(fl);
+    }
+  });
+
+  // 条纹瓦檐拱顶（Terracotta & Cream）
+  const hpLintel = new THREE.Mesh(roundedBoxGeo(2.42, 0.18, 0.32, 0.04), hpTimberMat);
+  hpLintel.position.y = 2.18;
+  hpLintel.castShadow = true;
+  homePortalGroup.add(hpLintel);
+  for (let i = 0; i < 6; i++) {
+    const tile = new THREE.Mesh(
+      roundedBoxGeo(0.42, 0.14, 0.64, 0.03),
+      clayMat(i % 2 === 0 ? 0xc95f49 : 0xf9f1de, 0.83)
+    );
+    tile.position.set(-1.05 + i * 0.42, 2.34, 0);
+    tile.castShadow = true;
+    homePortalGroup.add(tile);
+  }
+  const hpCrest = new THREE.Mesh(new THREE.OctahedronGeometry(0.12, 0), clayMat(0xebb542, 0.75));
+  hpCrest.position.y = 2.52;
+  homePortalGroup.add(hpCrest);
+
+  // 柔和发光传送门帷幕
+  const hpGlow = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.62, 1.92),
+    new THREE.MeshBasicMaterial({
+      color: 0x9ee7f5,
+      transparent: true,
+      opacity: 0.28,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
+  );
+  hpGlow.position.set(0, 1.12, 0);
+  hpGlow.userData.noShadow = true;
+  homePortalGroup.add(hpGlow);
+  homePortalGroup.userData.veil = hpGlow;
+
+  // 门楣牌匾（strict PlaneGeometry）
+  const hpSign = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.88, 0.52),
+    new THREE.MeshBasicMaterial({
+      map: makeSignTex(['🏠 我的小将家园', '按 E 或点击进入'], {
+        w: 380, h: 108, bg: '#FFF8E2', fg: '#3554A8', fg2: '#C95D48', border: '#D4A548', fs: 32, fs2: 22, radius: 16,
+      }),
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    })
+  );
+  hpSign.position.set(0, 2.02, 0.22);
+  homePortalGroup.add(hpSign);
+
+  const hpHit = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.6, 1.6), new THREE.MeshBasicMaterial({ visible: false }));
+  hpHit.position.y = 1.25;
+  hpHit.userData.homePortal = true;
+  hpHit.userData.noShadow = true;
+  homePortalGroup.add(hpHit);
+  homePortalGroup.userData.hitMesh = hpHit;
+  homePortalGroup.visible = false;
+  scene.add(homePortalGroup);
+
+  // 开场封面正俯视阶段隐藏全部园内场景、道路与铁轨，保证封面纸面 100% 干净清爽
   gachaScene.root.visible = false;
   entranceScene.root.visible = false;
+  if (seaBayScene?.root) seaBayScene.root.visible = false;
+  if (plazaPerimeterProps?.root) plazaPerimeterProps.root.visible = false;
+  if (districtGroundsRoot) districtGroundsRoot.visible = false;
+  if (expeditionRailway?.root) expeditionRailway.root.visible = false;
+  if (parkSceneryRoot) parkSceneryRoot.visible = false;
+  setGroundBayEnabled(paper, false);
+  const skyAtmosphere = createSkyAtmosphere(scene);
+  skyAtmosphere.setVisible(false);
   let hubWorldRevealed = false;
   function setHubWorldVisible(flag) {
     hubWorldRevealed = !!flag;
     gachaScene.root.visible = hubWorldRevealed;
     entranceScene.root.visible = hubWorldRevealed;
-    hubOnlyHolders.forEach((h) => { h.visible = hubWorldRevealed; });
+    if (seaBayScene?.root) seaBayScene.root.visible = hubWorldRevealed;
+    if (plazaPerimeterProps?.root) plazaPerimeterProps.root.visible = hubWorldRevealed;
+    if (districtGroundsRoot) districtGroundsRoot.visible = hubWorldRevealed;
+    if (expeditionRailway?.root) expeditionRailway.root.visible = hubWorldRevealed;
+    if (parkSceneryRoot) parkSceneryRoot.visible = hubWorldRevealed;
+    if (homePortalGroup) homePortalGroup.visible = hubWorldRevealed && !homeIslandScene.isActive();
+    setGroundBayEnabled(paper, hubWorldRevealed);
+    hubOnlyHolders.forEach((h) => { h.visible = hubWorldRevealed && !h.userData?.studioHidden; });
     scene.background?.set?.(hubWorldRevealed ? '#D1D9C3' : '#FBFBF9');
+    skyAtmosphere.setVisible(hubWorldRevealed);
   }
 
   // 同步玩家历史背包：若已收集过 9 号球衣，则衣柜内不再重复放置
@@ -493,14 +707,46 @@ async function boot() {
   const MAP_LIMIT_X = manifest.worldBounds?.limitX || 50;
   const MAP_LIMIT_Z = manifest.worldBounds?.limitZ || 48;
 
+  const seaBayCfg = manifest.seaBay || { cx: 45.2, cz: 35.8, bayRadius: 20.0, pierStart: [16.2, 16.8], dockPos: [28.4, 34.9] };
+  function isOnPierCorridor(x, z) {
+    const ax = seaBayCfg.pierStart?.[0] ?? 16.2;
+    const az = seaBayCfg.pierStart?.[1] ?? 16.8;
+    const bx = (seaBayCfg.dockPos?.[0] ?? 28.4) + 0.6;
+    const bz = (seaBayCfg.dockPos?.[1] ?? 34.9) + 0.4;
+    const vx = bx - ax, vz = bz - az;
+    const lenSq = vx * vx + vz * vz || 1;
+    const t = THREE.MathUtils.clamp(((x - ax) * vx + (z - az) * vz) / lenSq, 0, 1);
+    const px = ax + vx * t;
+    const pz = az + vz * t;
+    return Math.hypot(x - px, z - pz) < 2.05;
+  }
+
   function clampToWalkableDisc(pos, radius = walkRadius) {
     pos.x = THREE.MathUtils.clamp(pos.x, -MAP_LIMIT_X, MAP_LIMIT_X);
     pos.z = THREE.MathUtils.clamp(pos.z, -MAP_LIMIT_Z, MAP_LIMIT_Z);
+    if (isOnPierCorridor(pos.x, pos.z)) {
+      const rPier = Math.hypot(pos.x, pos.z);
+      if (rPier > 47.5) {
+        const s = 47.5 / rPier;
+        pos.x *= s;
+        pos.z *= s;
+      }
+      return pos;
+    }
     const distance = Math.hypot(pos.x, pos.z);
     if (distance > radius) {
       const scale = radius / distance;
       pos.x *= scale;
       pos.z *= scale;
+    }
+    const bx = pos.x - seaBayCfg.cx;
+    const bz = pos.z - seaBayCfg.cz;
+    const bayR = Math.hypot(bx, bz);
+    const coastLimit = seaBayCfg.bayRadius + bayWobbleOffset(bx, bz) + 0.35;
+    if (bayR < coastLimit && bayR > 1e-4) {
+      const s = coastLimit / bayR;
+      pos.x = seaBayCfg.cx + bx * s;
+      pos.z = seaBayCfg.cz + bz * s;
     }
     return pos;
   }
@@ -538,8 +784,42 @@ async function boot() {
     );
   }
 
+  function handleEnterBoat(camMode = 'fp') {
+    if (!seaBayScene || seaBayScene.isSailing?.()) return;
+    initAudio();
+    if (overviewMode) setOverviewMode(false);
+    if (inspectingGacha) exitGachaCloseup();
+    getStoryDialogueUI().hideDialogue();
+    hasMoveTarget = false;
+    pendingLockerOpen = false;
+    suspendDribble();
+    boatLookYaw = 0;
+    boatLookPitch = 0;
+    seaBayScene.enterBoat(activeChar, { camMode });
+  }
+
+  function handleExitBoat() {
+    if (!seaBayScene?.isSailing?.()) return;
+    const res = seaBayScene.exitBoat();
+    if (res && activeChar) {
+      activeChar.root.visible = true;
+      activeChar.setPosition(res.x, res.z);
+      activeChar.faceTowards(-1, -0.7);
+      camRig.curTarget.set(res.x, 0.45, res.z);
+    }
+    boatSailingNow = false;
+    boatDragging = false;
+    boatLookYaw = 0;
+    boatLookPitch = 0;
+    hasMoveTarget = false;
+  }
+
+  if (seaBayScene) {
+    seaBayScene.onExitBoat = handleExitBoat;
+  }
+
   function canRoam() {
-    return appState === 'roam' && !inspectingGacha && !isSceneModalBusy() && !italyFlipScene.isStoryBusy();
+    return appState === 'roam' && !inspectingGacha && !isSceneModalBusy() && !italyFlipScene.isStoryBusy() && !seaBayScene?.isSailing?.();
   }
 
   function beginKickCharge() {
@@ -617,14 +897,146 @@ async function boot() {
     inspectingGacha = false;
     gachaDragging = false;
     gachaUI.setCloseupVisible(false);
-    if (appState === 'roam' && !overviewMode) {
+    if (appState === 'roam' && !overviewMode && !homeIslandScene.isActive()) {
       bagUI.setVisible(true);
       miniMap.setVisible(true);
     }
   }
 
+  let savedMainParkState = null;
+  let studioCtrl = null;
+  function applyEnterHomeIsland({ buildMode = false, immediate = false } = {}) {
+    if (appState !== 'roam' || homeIslandScene.isActive()) return;
+    initAudio();
+    if (overviewMode) setOverviewMode(false);
+    if (inspectingGacha) exitGachaCloseup();
+    getStoryDialogueUI().hideDialogue();
+    topTools.setPanelOpen(false);
+    suspendDribble();
+    hasMoveTarget = false;
+    pendingLockerOpen = false;
+
+    savedMainParkState = {
+      x: activeChar.position.x,
+      z: activeChar.position.z,
+      pitch: camRig.curPitch,
+      yaw: camRig.curYaw,
+      zoom: camRig.curZoom,
+      target: camRig.curTarget.clone(),
+    };
+
+    // 隐藏主园景与贴纸立牌，切换为独立的浮空 3D 小将家园小岛
+    setHubWorldVisible(false);
+    paper.visible = false;
+    allStageEntries.forEach(({ inst }) => {
+      const r = inst.root || inst.group;
+      if (r) r.visible = false;
+    });
+    anniversaryBackdrops.forEach((b) => { if (b.root) b.root.visible = false; });
+    outfitShow?.stations?.forEach((s) => { if (s.root) s.root.visible = false; });
+    world.standees.forEach((s) => { if (s.group) s.group.visible = false; });
+    world.decals.forEach((d) => {
+      if (d.holder) d.holder.visible = false;
+      if (d.mesh) d.mesh.visible = false;
+    });
+    if (studioCtrl?.customRoot) studioCtrl.customRoot.visible = false;
+    playableRoster.forEach((ch) => { ch.root.visible = ch === activeChar; });
+
+    scene.background?.set?.('#DDECF2');
+    bagUI.setVisible(false);
+    miniMap.setVisible(false);
+    topTools.setVisible(false);
+    worldLabels?.setVisible?.(false);
+
+    homeIslandScene.enter({ buildMode });
+    activeChar.setPosition(0.5, 3.2);
+    activeChar.faceTowards(0, -1);
+    camRig.goalPitch = buildMode ? 46 : 50;
+    camRig.goalYaw = -32;
+    camRig.goalZoom = buildMode ? 0.72 : 0.94;
+    if (buildMode) {
+      camRig.goalTarget.set(0, 0.5, -0.4);
+    } else {
+      camRig.goalTarget.set(activeChar.position.x * 0.78, 0.45, activeChar.position.z * 0.78);
+    }
+    if (immediate) {
+      camRig.curPitch = camRig.goalPitch;
+      camRig.curYaw = camRig.goalYaw;
+      camRig.curZoom = camRig.goalZoom;
+      camRig.curTarget.copy(camRig.goalTarget);
+    }
+    sfx.pop?.(2);
+  }
+
+  function enterHomeIsland({ buildMode = false, immediate = false } = {}) {
+    if (appState !== 'roam' || homeIslandScene.isActive() || curtainTransition.isPlaying()) return;
+    if (immediate) {
+      applyEnterHomeIsland({ buildMode, immediate: true });
+      return;
+    }
+    hasMoveTarget = false;
+    curtainTransition.play({
+      label: '⚽ 正在拉开「我的小将家园」…',
+      onMidpoint: () => applyEnterHomeIsland({ buildMode, immediate: true }),
+    });
+  }
+
+  function applyExitHomeIsland() {
+    if (!homeIslandScene.isActive()) return;
+    homeIslandScene.exit();
+    hasMoveTarget = false;
+
+    paper.visible = true;
+    allStageEntries.forEach(({ inst }) => {
+      const r = inst.root || inst.group;
+      if (r) r.visible = true;
+    });
+    anniversaryBackdrops.forEach((b) => { if (b.root) b.root.visible = true; });
+    outfitShow?.stations?.forEach((s) => { if (s.root) s.root.visible = true; });
+    world.standees.forEach((s) => { if (s.group) s.group.visible = !s.hidden; });
+    world.decals.forEach((d) => {
+      const vis = !d.hidden && !d.holder?.userData?.studioHidden;
+      if (d.holder) d.holder.visible = vis;
+      if (d.mesh) d.mesh.visible = vis;
+    });
+    if (studioCtrl?.customRoot) studioCtrl.customRoot.visible = true;
+    playableRoster.forEach((ch) => { ch.root.visible = true; });
+
+    setHubWorldVisible(true);
+    if (savedMainParkState) {
+      activeChar.setPosition(savedMainParkState.x, savedMainParkState.z);
+      camRig.curPitch = camRig.goalPitch = savedMainParkState.pitch;
+      camRig.curYaw = camRig.goalYaw = savedMainParkState.yaw;
+      camRig.curZoom = camRig.goalZoom = savedMainParkState.zoom;
+      camRig.curTarget.copy(savedMainParkState.target);
+      camRig.goalTarget.copy(savedMainParkState.target);
+    }
+    bagUI.setVisible(true);
+    miniMap.setVisible(true);
+    topTools.setVisible(true);
+    sfx.pop?.(1);
+  }
+
+  function exitHomeIsland({ immediate = false } = {}) {
+    if (!homeIslandScene.isActive() || curtainTransition.isPlaying()) return;
+    if (immediate) {
+      applyExitHomeIsland();
+      return;
+    }
+    hasMoveTarget = false;
+    curtainTransition.play({
+      label: '🌳 正在返回十周年乐园…',
+      onMidpoint: () => applyExitHomeIsland(),
+    });
+  }
+
   function handleQuickJump(dest) {
     if (appState !== 'roam' || pitchScene.state === 'shooting' || claimingJersey || italyFlipScene.isStoryBusy()) return;
+    if (dest === 'home_island') {
+      enterHomeIsland({ buildMode: false });
+      return;
+    }
+    if (homeIslandScene.isActive()) exitHomeIsland({ immediate: true });
     initAudio();
     getStoryDialogueUI().hideDialogue();
     if (inspectingGacha) exitGachaCloseup();
@@ -642,11 +1054,29 @@ async function boot() {
     }
 
     if (dest === 'expedition' || dest === 'chronicle') {
+      setHubWorldVisible(true);
       expeditionRailway.forceBuilt();
+      expeditionRailway.setTrainToAngle?.(133);
+      recruitScene.forceBuilt?.();
       playerStore.markStageVisited('expedition');
-      activeChar.setPosition(-1.2, -24.5);
-      activeChar.faceTowards(0, -1);
-      camRig.curTarget.set(0, 0.45, -24.5);
+      playerStore.markStageVisited('recruit_origin');
+      const sp = recruitScene.standSpot;
+      activeChar.setPosition(sp.x, sp.z);
+      activeChar.faceTowards(recruitScene.cx - sp.x, recruitScene.cz - sp.z);
+      camRig.curTarget.copy(recruitScene.focusTarget);
+      return;
+    }
+
+    if (dest === 'stadium_2034' || dest === 'cup2034') {
+      setHubWorldVisible(true);
+      stadium2034Scene.forceBuilt?.();
+      cup2034Scene.forceBuilt?.();
+      playerStore.markStageVisited('stadium_2034');
+      playerStore.markStageVisited('cup2034');
+      const sp = stadium2034Scene.standSpot;
+      activeChar.setPosition(sp.x, sp.z);
+      activeChar.faceTowards(stadium2034Scene.cx - sp.x, stadium2034Scene.cz - sp.z);
+      camRig.curTarget.copy(stadium2034Scene.focusTarget);
       return;
     }
 
@@ -659,6 +1089,17 @@ async function boot() {
       activeChar.faceTowards(italyFlipScene.cx - sp.x, italyFlipScene.cz - sp.z);
       activeChar.playGesture('wave', 1.8);
       camRig.curTarget.copy(italyFlipScene.focusTarget);
+      return;
+    }
+
+    if (dest === 'sea_bay' && seaBayScene) {
+      setHubWorldVisible(true);
+      seaBayScene.forceBuilt?.();
+      playerStore.markStageVisited('sea_bay');
+      const sp = seaBayScene.standSpot;
+      activeChar.setPosition(sp.x, sp.z);
+      activeChar.faceTowards(seaBayScene.cx - sp.x, seaBayScene.cz - sp.z);
+      camRig.curTarget.set(sp.x + 2.4, 0.45, sp.z + 1.4);
       return;
     }
 
@@ -863,11 +1304,11 @@ async function boot() {
         },
       },
       {
-        title: '2026 · 小将的今年荣耀',
-        desc: '4 月至 10 月六大高光时刻',
-        x: 20.0, z: -3.2, pitch: 46, yaw: -34, zoom: 0.54, dur: 4.0,
+        title: '2026 · 东环荣耀站段',
+        desc: '沿环园铁路顺时针铺开 2026 六大高光事件',
+        x: pitchCfg.x, z: pitchCfg.z, pitch: 46, yaw: -34, zoom: 0.56, dur: 4.0,
         onEnter() {
-          expeditionRailway.setTrainToAngle?.(-14);
+          expeditionRailway.setTrainToAngle?.(24);
           parkSceneryRoot.revealZoneProps?.('glory');
           italyFlipScene.triggerBuild?.();
           setTimeout(() => { if (active) pitchScene.triggerBuild?.(); }, 420);
@@ -876,18 +1317,18 @@ async function boot() {
         },
       },
       {
-        title: '同行者大道 · 品牌 VI',
-        desc: '一砖一年 · 致敬同行品牌伙伴',
-        x: brandCfg.x, z: brandCfg.z, pitch: 44, yaw: -26, zoom: 0.72, dur: 3.2,
+        title: '同行者 · 奖杯打卡长廊',
+        desc: '踩亮十年陪伴石 · 走进冠军奖杯长廊',
+        x: brandCfg.x, z: brandCfg.z, pitch: 44, yaw: -26, zoom: 0.70, dur: 3.2,
         onEnter() {
           parkSceneryRoot.revealZoneProps?.('brand');
           brandPlazaScene.triggerBuild?.();
         },
       },
       {
-        title: '全民造梦空间',
-        desc: '共创未来心愿 · 即将开启自由探索',
-        x: dreamCfg.x, z: dreamCfg.z, pitch: 44, yaw: -24, zoom: 0.72, dur: 3.2,
+        title: '军工造梦大营地',
+        desc: '营火积木与望远镜 · 通往东南探索外海',
+        x: dreamCfg.x, z: dreamCfg.z, pitch: 44, yaw: -24, zoom: 0.70, dur: 3.2,
         onEnter() {
           parkSceneryRoot.revealZoneProps?.('dream');
           dreamSpaceScene.triggerBuild?.();
@@ -1031,6 +1472,7 @@ async function boot() {
   const topTools = createTopToolsAndLightingUI({
     renderer,
     lights: { hemi, keyLight, fillLight, rimLight },
+    skyAtmosphere,
     onToggleOverview: (force) => {
       setOverviewMode(force);
       if (overviewMode) {
@@ -1193,6 +1635,18 @@ async function boot() {
           pulse: !visited.includes('dream_space'),
           detectRadius: 7.5,
         },
+        ...(seaBayScene ? [{
+          label: '军工外海码头',
+          jumpId: 'sea_bay',
+          x: seaBayScene.dockPosW.x,
+          z: seaBayScene.dockPosW.z,
+          rx: 22,
+          ry: 18,
+          rot: -0.4,
+          color: 'rgba(116, 198, 222, 0.86)',
+          pulse: !visited.includes('sea_bay'),
+          detectRadius: 8.5,
+        }] : []),
       ];
     },
     getPlayerPos() {
@@ -1215,16 +1669,16 @@ async function boot() {
   const worldLabels = createWorldLabelsUI({
     camera,
     getCamera: getActiveCamera,
-    isVisible: () => (appState === 'roam' || overviewMode) && !inspectingGacha && !gachaUI.isOverlayOpen() && !getStoryDialogueUI().isOpen() && !portalBootIntro.isActive() && !starterPicker.isActive(),
+    isVisible: () => (appState === 'roam' || overviewMode) && !homeIslandScene.isActive() && !inspectingGacha && !gachaUI.isOverlayOpen() && !getStoryDialogueUI().isOpen() && !portalBootIntro.isActive() && !starterPicker.isActive(),
     isOverview: () => overviewMode || trainRidingNow || cameraMode === 'train_ride',
     zones: [
       { id: 'entrance', label: '入园欢迎站', x: entranceCfg.x, y: 2.8, z: entranceCfg.z, color: '#E0675A', core: true },
       { id: 'gacha', label: '星光扭蛋广场', x: gachaCfg.x, y: 7.2, z: gachaCfg.z, color: '#F2C866', core: true },
-      { id: 'expedition', label: '十年远征列车', x: 0, y: 2.6, z: -25.5, color: '#8CC690', core: true },
-      { id: 'italy_flip', label: '小将的今年荣耀', x: 19.8, y: 3.4, z: -5.5, color: '#6AA7E8', core: true },
+      { id: 'expedition', label: '十年远征列车', x: 0, y: 2.6, z: -28.0, color: '#8CC690', core: true },
       { id: 'stadium_2034', label: '2034 成长看台', x: stadium2034Cfg.x, y: 3.8, z: stadium2034Cfg.z, color: '#E89B6C', core: true },
-      { id: 'brand_reserved', label: '同行者大道', x: brandCfg.x, y: 3.0, z: brandCfg.z, color: '#F2C866', core: true },
-      { id: 'dream_space', label: '全民造梦空间', x: dreamCfg.x, y: 3.0, z: dreamCfg.z, color: '#82BBE0', core: true },
+      { id: 'brand_reserved', label: '同行者奖杯廊', x: brandCfg.x, y: 3.0, z: brandCfg.z, color: '#F2C866', core: true },
+      { id: 'dream_space', label: '军工造梦营地', x: dreamCfg.x, y: 3.0, z: dreamCfg.z, color: '#82BBE0', core: true },
+      ...(seaBayScene ? [{ id: 'sea_bay', label: '军工外海码头', x: seaBayScene.dockPosW.x, y: 2.8, z: seaBayScene.dockPosW.z, color: '#4EA3C6', core: true }] : []),
     ],
     onSelectZone: (z) => {
       if (overviewMode) setOverviewMode(false);
@@ -1232,15 +1686,33 @@ async function boot() {
     },
   });
 
-  // 挂载伴随式创作者控制台（默认隐藏 0 污染，按 F2 或 ?studio=1 呼出）
-  mountStudioInspector({
+  let studioCamPreviewStageId = null;
+
+  // 挂载伴随式创作者全粒度建造台（默认隐藏 0 污染，按 F2 或 ?studio=1 呼出，支持 9 层直拖与单行快照导出）
+  studioCtrl = mountStudioInspector({
     manifest,
     registry,
-    onFocusTarget(tx, tz) {
-      if (appState === 'roam') {
-        activeChar.setPosition(tx, tz + 2.6);
-        hasMoveTarget = false;
+    scene,
+    getActiveCamera,
+    setOverviewMode,
+    isOverviewMode: () => overviewMode,
+    getOverviewTarget: () => overviewTarget,
+    getCamRig: () => camRig,
+    onPreviewStageCam: (id) => {
+      studioCamPreviewStageId = id || null;
+    },
+    getViewportCenterGround() {
+      pointerNDC.set(0, 0);
+      raycaster.setFromCamera(pointerNDC, getActiveCamera());
+      const out = new THREE.Vector3();
+      if (raycaster.ray.intersectPlane(groundPlane, out)) {
+        return { x: out.x, z: out.z };
       }
+      return { x: camRig.curTarget.x, z: camRig.curTarget.z };
+    },
+    onSyncSeaBay(bayCfg) {
+      setGroundBayParams(paper, bayCfg);
+      seaBayScene?.reposition?.(bayCfg);
     },
   });
 
@@ -1390,8 +1862,12 @@ async function boot() {
   // 收集当前可悬停手型指针的交互对象
   function collectInteractives() {
     const list = [];
+    if (homeIslandScene.isActive()) return list;
+    if (hubWorldRevealed && homePortalGroup?.userData?.hitMesh) list.push(homePortalGroup.userData.hitMesh);
     if (companionChar && companionChar.root.visible) list.push(companionChar.hitMesh);
     if (expeditionRailway.clickables.length) list.push(...expeditionRailway.clickables);
+    if (seaBayScene?.clickables?.length) list.push(...seaBayScene.clickables);
+    if (plazaPerimeterProps?.clickables?.length) list.push(...plazaPerimeterProps.clickables);
     for (const { inst } of allStageEntries) {
       if (inst.state === 'dormant' || inst.state === 'collapsing') {
         if (inst.portalHit) list.push(inst.portalHit);
@@ -1407,7 +1883,8 @@ async function boot() {
     if (!canRoam() || !intersectGround(event.clientX, event.clientY, groundPointerTarget)) return;
     pendingLockerOpen = false;
     moveTarget.set(groundPointerTarget.x, 0, groundPointerTarget.z);
-    clampToWalkableDisc(moveTarget);
+    if (homeIslandScene.isActive()) homeIslandScene.clampToIsland(moveTarget);
+    else clampToWalkableDisc(moveTarget);
     hasMoveTarget = true;
     if (feedback) {
       spawnRipple(moveTarget.x, moveTarget.z);
@@ -1425,6 +1902,25 @@ async function boot() {
 
   renderer.domElement.addEventListener('pointermove', (e) => {
     if (!e.isPrimary) return;
+    if (studioCtrl?.handlePointerMove?.(e)) {
+      renderer.domElement.style.cursor = 'grabbing';
+      return;
+    }
+    if (homeIslandScene.isActive() && appState === 'roam') {
+      if (!homeIslandScene.isBuildMode()) {
+        if (groundPress.move(e)) return;
+        setPointerNDC(e.clientX, e.clientY);
+        raycaster.setFromCamera(pointerNDC, getActiveCamera());
+        const hovPortal = homeIslandScene.handlePointerMove(raycaster);
+        renderer.domElement.style.cursor = hovPortal ? 'pointer' : 'default';
+        return;
+      }
+      setPointerNDC(e.clientX, e.clientY);
+      raycaster.setFromCamera(pointerNDC, getActiveCamera());
+      homeIslandScene.handlePointerMove(raycaster);
+      renderer.domElement.style.cursor = 'pointer';
+      return;
+    }
     if (activeSceneDrag === 'recruit') {
       setPointerNDC(e.clientX, e.clientY);
       recruitScene.pointerMove?.(pointerNDC, getActiveCamera());
@@ -1444,6 +1940,14 @@ async function boot() {
       ridePitchOffset = THREE.MathUtils.clamp(ridePitchOffset - (e.clientY - rideLastY) * 0.0042, -0.45, 0.38);
       rideLastX = e.clientX;
       rideLastY = e.clientY;
+      renderer.domElement.style.cursor = 'grabbing';
+      return;
+    }
+    if (boatSailingNow && boatDragging && appState === 'roam') {
+      boatLookYaw -= (e.clientX - boatLastX) * 0.0055;
+      boatLookPitch = THREE.MathUtils.clamp(boatLookPitch - (e.clientY - boatLastY) * 0.0042, -0.35, 0.35);
+      boatLastX = e.clientX;
+      boatLastY = e.clientY;
       renderer.domElement.style.cursor = 'grabbing';
       return;
     }
@@ -1554,6 +2058,10 @@ async function boot() {
       return;
     }
     if (e.button !== 0) return;
+    if (!e.shiftKey && studioCtrl?.handlePointerDown?.(e)) {
+      renderer.domElement.style.cursor = 'grabbing';
+      return;
+    }
     initAudio();
     handleCanvasPress(e);
   });
@@ -1610,10 +2118,51 @@ async function boot() {
       starterPicker.handleClick(raycaster);
       return;
     }
+    if (boatSailingNow && appState === 'roam' && !isSceneModalBusy()) {
+      hasMoveTarget = false;
+      pendingLockerOpen = false;
+      boatDragging = true;
+      boatLastX = e.clientX;
+      boatLastY = e.clientY;
+      renderer.domElement.setPointerCapture(e.pointerId);
+      return;
+    }
     if (!canRoam() || dribbleSystem.charging) return;
+
+    if (homeIslandScene.isActive()) {
+      setPointerNDC(e.clientX, e.clientY);
+      raycaster.setFromCamera(pointerNDC, getActiveCamera());
+      const hRes = homeIslandScene.handlePointerDown(raycaster);
+      if (hRes?.exitHome) {
+        exitHomeIsland();
+        return;
+      }
+      if (!homeIslandScene.isBuildMode()) {
+        if (groundPress.down(e)) {
+          hasMoveTarget = false;
+          renderer.domElement.setPointerCapture(e.pointerId);
+          return;
+        }
+        if (hRes?.walkTo) {
+          moveTarget.set(hRes.walkTo.x, 0, hRes.walkTo.z);
+          homeIslandScene.clampToIsland(moveTarget);
+          hasMoveTarget = true;
+          spawnRipple(moveTarget.x, moveTarget.z);
+          sfx.tick();
+        }
+      }
+      return;
+    }
 
     setPointerNDC(e.clientX, e.clientY);
     raycaster.setFromCamera(pointerNDC, getActiveCamera());
+
+    if (hubWorldRevealed && homePortalGroup?.userData?.hitMesh) {
+      if (raycaster.intersectObject(homePortalGroup.userData.hitMesh, false).length > 0) {
+        enterHomeIsland({ buildMode: false });
+        return;
+      }
+    }
 
     // 1. 点击了任意伙伴角色 → 直接切换操控该角色！
     const otherHitMeshes = playableRoster
@@ -1653,6 +2202,14 @@ async function boot() {
       const gHits = raycaster.intersectObjects(gachaScene.clickables, false);
       if (gHits.length > 0) {
         gachaScene.handleClick(gHits[0].object);
+        return;
+      }
+    }
+
+    // 3.5 点击中央广场外圈交互小道具（自动售货机 / 梦想邮筒）
+    if (hubWorldRevealed && plazaPerimeterProps?.clickables?.length) {
+      const ppHits = raycaster.intersectObjects(plazaPerimeterProps.clickables, false);
+      if (ppHits.length > 0 && plazaPerimeterProps.handleClick(ppHits[0].object)) {
         return;
       }
     }
@@ -1774,8 +2331,12 @@ async function boot() {
       if (inst === cup2034Scene) continue;
       if ((inst.state === 'ready' || inst.state === 'dormant') && inst.clickables.length) {
         const hits = raycaster.intersectObjects(inst.clickables, false);
-        if (hits.length > 0 && inst.handleClick?.(hits[0].object)) {
-          return;
+        if (hits.length > 0) {
+          if (inst === seaBayScene && hits[0].object.userData?.seaBayAction === 'board_boat') {
+            handleEnterBoat('fp');
+            return;
+          }
+          if (inst.handleClick?.(hits[0].object, activeChar)) return;
         }
       }
     }
@@ -1808,6 +2369,10 @@ async function boot() {
 
   window.addEventListener('pointerup', (e) => {
     if (!e.isPrimary) return;
+    if (studioCtrl?.handlePointerUp?.()) {
+      renderer.domElement.style.cursor = overviewMode ? 'grab' : 'default';
+      return;
+    }
     if (activeSceneDrag === 'recruit') {
       recruitScene.pointerUp?.();
       activeSceneDrag = null;
@@ -1823,6 +2388,10 @@ async function boot() {
     }
     if (rideDragging) {
       rideDragging = false;
+      renderer.domElement.style.cursor = 'default';
+    }
+    if (boatDragging) {
+      boatDragging = false;
       renderer.domElement.style.cursor = 'default';
     }
     if (fpDragging) {
@@ -1878,12 +2447,14 @@ async function boot() {
     }
   });
   function cancelPointerInput() {
+    studioCtrl?.handlePointerUp?.();
     groundPress.cancel();
     gachaDragging = false;
     overviewDragging = false;
     freeOrbiting = false;
     fpDragging = false;
     rideDragging = false;
+    boatDragging = false;
     if (activeSceneDrag === 'recruit') recruitScene.pointerUp?.();
     if (activeSceneDrag === 'cup2034' && cupDragKey) cup2034Scene.endDrag?.(cupDragKey);
     cupDragKey = null;
@@ -1942,13 +2513,14 @@ async function boot() {
   ].join(';');
   document.body.appendChild(roamZoneToast);
   const ROAM_ZONE_HINTS = [
-    { id: 'entrance', x: entranceCfg.x, z: entranceCfg.z, r: 8.5, text: '📍 正在浏览：入园欢迎站 · 欢迎来到中国足球小将十周年主题乐园' },
-    { id: 'gacha', x: gachaCfg.x, z: gachaCfg.z, r: 9.0, text: '📍 正在浏览：中央星光抽卡广场 · 抽取小动物与荣耀球星卡' },
-    { id: 'stadium_2034', x: stadium2034Cfg.x, z: stadium2034Cfg.z, r: 12.5, text: '📍 正在浏览：2034 杯成长看台 · 翻动立体赛历见证万人主场成长' },
-    { id: 'glory_2026', x: 20.2, z: -2.0, r: 12.8, text: '📍 正在浏览：2026 小将的今年荣耀区 · 4月→10月六大高光事件' },
-    { id: 'brand_reserved', x: brandCfg.x, z: brandCfg.z, r: 8.2, text: '📍 正在浏览：同行者大道 · 品牌 VI 展区（一砖一年 2017–2026）' },
-    { id: 'dream_space', x: dreamCfg.x, z: dreamCfg.z, r: 8.2, text: '📍 正在浏览：全民造梦空间 · 许下中国足球的未来心愿' },
-    { id: 'train_north', x: -5.0, z: -23.5, r: 16.5, text: '📍 正在浏览：十年远征列车北环线 · 2017–2025 逐梦里程碑' },
+    { id: 'entrance', x: entranceCfg.x, z: entranceCfg.z, r: 8.5, text: '📍 正在浏览：入园欢迎站' },
+    { id: 'gacha', x: gachaCfg.x, z: gachaCfg.z, r: 9.0, text: '📍 正在浏览：星光抽卡广场' },
+    { id: 'stadium_2034', x: stadium2034Cfg.x, z: stadium2034Cfg.z, r: 10.5, text: '📍 正在浏览：2034杯成长看台' },
+    { id: 'glory_2026', x: pitchCfg.x, z: pitchCfg.z, r: 10.0, text: '📍 正在浏览：2026荣耀展区' },
+    { id: 'brand_reserved', x: brandCfg.x, z: brandCfg.z, r: 8.6, text: '📍 正在浏览：同行者广场' },
+    { id: 'dream_space', x: dreamCfg.x, z: dreamCfg.z, r: 8.8, text: '📍 正在浏览：军工造梦大营地' },
+    ...(seaBayScene ? [{ id: 'sea_bay', x: seaBayScene.dockPosW.x, z: seaBayScene.dockPosW.z, r: 8.5, text: '⚓ 军工外海码头' }] : []),
+    { id: 'train_north', x: -5.0, z: -23.5, r: 16.5, text: '📍 正在浏览：十年远征列车' },
   ];
   let lastRoamZoneId = '';
   let roamZoneToastTimer = 0;
@@ -1981,7 +2553,9 @@ async function boot() {
 
     keys.add(e.code);
     if (e.code === 'Escape') {
+      if (homeIslandScene.isActive()) { exitHomeIsland(); return; }
       if (parkFlyover.isActive()) { parkFlyover.skip(); return; }
+      if (seaBayScene?.isSailing?.()) { handleExitBoat(); return; }
       if (expeditionRailway.isRiding?.()) { handleAlightFromTrain(); return; }
       if (topTools.isPanelOpen()) { topTools.setPanelOpen(false); return; }
       if (overviewMode) { setOverviewMode(false); return; }
@@ -1989,6 +2563,36 @@ async function boot() {
         if (gachaUI.isOverlayOpen()) gachaUI.closePackOverlay();
         else exitGachaCloseup();
         return;
+      }
+    }
+    if (appState === 'roam' && !e.repeat && !overviewMode && e.code === 'KeyE') {
+      if (homeIslandScene.isActive()) {
+        if (homeIslandScene.isNearExitPortal?.(activeChar.position)) {
+          e.preventDefault();
+          exitHomeIsland();
+          return;
+        }
+      }
+      if (seaBayScene?.isSailing?.()) {
+        e.preventDefault();
+        handleExitBoat();
+        return;
+      }
+      if (canRoam() && seaBayScene?.isNearDock?.(activeChar.position, 5.2)) {
+        e.preventDefault();
+        handleEnterBoat('fp');
+        return;
+      }
+      if (canRoam() && hubWorldRevealed && homePortalGroup?.visible) {
+        const dPortal = Math.hypot(
+          activeChar.position.x - homePortalGroup.position.x,
+          activeChar.position.z - homePortalGroup.position.z
+        );
+        if (dPortal < 2.8) {
+          e.preventDefault();
+          enterHomeIsland({ buildMode: false });
+          return;
+        }
       }
     }
     if (parkFlyover.isActive() && e.code === 'Space') {
@@ -2029,17 +2633,22 @@ async function boot() {
       return;
     }
     if (appState === 'roam' && !e.repeat) {
+      if (homeIslandScene.isBuildMode() && e.code === 'KeyR') {
+        e.preventDefault();
+        homeIslandScene.rotateSelected();
+        return;
+      }
       // M 键：一键切换全景大俯瞰视图
-      if (e.code === 'KeyM') {
+      if (e.code === 'KeyM' && !homeIslandScene.isActive()) {
         e.preventDefault();
         setOverviewMode();
         return;
       }
       // Space 或 B 键：一键切换「走路 ↔ 带球跑追球」姿态！
-      if (e.code === 'Space' || e.code === 'KeyB') {
+      if ((e.code === 'Space' || e.code === 'KeyB') && !homeIslandScene.isActive()) {
         e.preventDefault();
         handleToggleDribble();
-      } else if (e.code === 'KeyC') {
+      } else if (e.code === 'KeyC' && !homeIslandScene.isActive()) {
         // C 键：一键在「吕孟洋」与「红衣小将新角色」之间切换操控！
         e.preventDefault();
         handleSwapCharacter();
@@ -2065,6 +2674,9 @@ async function boot() {
       stages, cfgs, bagUI, miniMap, topTools, gachaUI,
       portalBootIntro, dribbleSystem, playerStore, tutorialEl,
       MAP_LIMIT_X, MAP_LIMIT_Z, walkRadius,
+      seaBayScene, perspCam, setGroundBayEnabled, handleEnterBoat, plazaPerimeterProps,
+      homeIslandScene, enterHomeIsland, exitHomeIsland, studioCtrl,
+      setBoatSailingNow: (v) => { boatSailingNow = Boolean(v); },
       enterGachaCloseup, fitItalyCamera, syncCameraProjection, applyCameraTransform,
       f3Debug,
       openStarterPicker: (opts) => openStarterPickerRef?.(opts),
@@ -2086,7 +2698,7 @@ async function boot() {
   applyCameraTransform();
   if (qaMode && qaMode !== 'cover') {
     worldLabels.update(activeChar.position);
-    renderer.render(scene, camera);
+    renderer.render(scene, getActiveCamera());
   }
 
   // ==================== 主渲染循环 ====================
@@ -2099,9 +2711,10 @@ async function boot() {
       miniMap.update(1.42);
       syncCameraProjection('roam');
       applyCameraTransform();
+      taoduScene?.party?.shake?.(getActiveCamera());
       worldLabels.update(activeChar.position);
       f3Debug.update();
-      renderer.render(scene, camera);
+      renderer.render(scene, getActiveCamera());
       return;
     }
     const elapsed = Math.max(0.001, (now - lastNow) / 1000);
@@ -2182,6 +2795,7 @@ async function boot() {
 
       syncCameraProjection('roam');
       applyCameraTransform();
+      taoduScene?.party?.shake?.(getActiveCamera());
 
       if (u >= 1) {
         cover.setFade(0);
@@ -2223,7 +2837,7 @@ async function boot() {
     }
 
     const roamReady = canRoam();
-    if (roamReady && dribbleEnabled && !pendingLockerOpen) {
+    if (roamReady && dribbleEnabled && !pendingLockerOpen && !homeIslandScene.isActive()) {
       if (!dribbleSystem.active) dribbleSystem.enable(activeChar);
     } else if (dribbleSystem.active) {
       suspendDribble();
@@ -2276,12 +2890,13 @@ async function boot() {
         distToFinalTarget: distToFinal,
         mapLimitX: MAP_LIMIT_X,
         mapLimitZ: MAP_LIMIT_Z,
-        mapRadius: walkRadius,
+        mapRadius: isOnPierCorridor(activeChar.position.x, activeChar.position.z) ? 46.5 : walkRadius,
       });
 
       if (drStep.handled) {
         moving = drStep.moving;
         speedNorm = drStep.speedNorm;
+        clampToWalkableDisc(activeChar.position);
       } else if (hasInput && wantDir) {
         const maxSpd = 3.85;
         const slow = hasKeyInput ? 1.0 : Math.min(1, distToFinal / 0.65);
@@ -2289,13 +2904,12 @@ async function boot() {
         const prevX = activeChar.position.x, prevZ = activeChar.position.z;
         activeChar.position.x = THREE.MathUtils.clamp(prevX + wantDir.x * step, -MAP_LIMIT_X, MAP_LIMIT_X);
         activeChar.position.z = THREE.MathUtils.clamp(prevZ + wantDir.z * step, -MAP_LIMIT_Z, MAP_LIMIT_Z);
-        const rNow = Math.hypot(activeChar.position.x, activeChar.position.z);
-        if (rNow > walkRadius) {
-          const s = walkRadius / rNow;
-          activeChar.position.x *= s;
-          activeChar.position.z *= s;
+        if (homeIslandScene.isActive()) {
+          homeIslandScene.clampToIsland(activeChar.position);
+        } else {
+          clampToWalkableDisc(activeChar.position);
+          world.resolve(activeChar.position, 0.32);
         }
-        world.resolve(activeChar.position, 0.32);
         const moved = Math.hypot(activeChar.position.x - prevX, activeChar.position.z - prevZ);
         if (moved > 0.0008) {
           moving = true;
@@ -2324,24 +2938,26 @@ async function boot() {
         }
       }
 
-      // 统一检测全部 6 大场景的「到场自动触发生长 (0→1)」与「离开自动收起 (1→0)」！
-      for (const { cfg, inst } of allStageEntries) {
-        const d = Math.hypot(activeChar.position.x - inst.cx, activeChar.position.z - inst.cz);
-        const trigR = cfg.triggerRadius || 3.65;
-        const colR = cfg.collapseRadius || ((cfg.focusRadius || 5.2) + 1.4);
+      // 统一检测全部场景的「到场自动触发生长 (0→1)」与「离开自动收起 (1→0)」（家园小岛内跳过）
+      if (!homeIslandScene.isActive()) {
+        for (const { cfg, inst } of allStageEntries) {
+          const d = Math.hypot(activeChar.position.x - inst.cx, activeChar.position.z - inst.cz);
+          const trigR = cfg.triggerRadius || 3.65;
+          const colR = cfg.collapseRadius || ((cfg.focusRadius || 5.2) + 1.4);
 
-        if (d < trigR && (inst.state === 'dormant' || inst.state === 'collapsing')) {
-          const wasDormant = inst.state === 'dormant';
-          inst.triggerBuild();
-          fxParticles.burst(inst.cx, 1.2, inst.cz, 20);
-          playerStore.markStageVisited(cfg.id);
-          if (wasDormant && !hasKeyInput && !dribbleSystem.charging && !pendingLockerOpen) {
-            const sp = inst.standSpot;
-            moveTarget.copy(sp);
-            hasMoveTarget = true;
+          if (d < trigR && (inst.state === 'dormant' || inst.state === 'collapsing')) {
+            const wasDormant = inst.state === 'dormant';
+            inst.triggerBuild();
+            fxParticles.burst(inst.cx, 1.2, inst.cz, 20);
+            playerStore.markStageVisited(cfg.id)?.then?.(notifyUnlockedHomeProps);
+            if (wasDormant && !hasKeyInput && !dribbleSystem.charging && !pendingLockerOpen) {
+              const sp = inst.standSpot;
+              moveTarget.copy(sp);
+              hasMoveTarget = true;
+            }
+          } else if (cfg.collapsible && d > colR && (inst.state === 'ready' || inst.state === 'building')) {
+            inst.triggerCollapse();
           }
-        } else if (cfg.collapsible && d > colR && (inst.state === 'ready' || inst.state === 'building')) {
-          inst.triggerCollapse();
         }
       }
 
@@ -2450,8 +3066,24 @@ async function boot() {
     const outfitCam = outfitShow.update(dt, now * 0.001, appState === 'roam', Math.min(0.12, elapsed));
     const expeditionCam = expeditionRailway.update(dt, appState === 'roam' ? activeChar : null);
     parkSceneryRoot.updateProps?.(dt);
+    plazaPerimeterProps?.update?.(dt);
     fxParticles.update(dt);
     trainRidingNow = Boolean(appState === 'roam' && expeditionRailway.isRiding?.());
+    boatSailingNow = Boolean(appState === 'roam' && seaBayScene?.isSailing?.());
+    if (boatSailingNow) {
+      let throttle = 0;
+      let steer = 0;
+      if (keys.has('KeyW') || keys.has('ArrowUp')) throttle += 1;
+      if (keys.has('KeyS') || keys.has('ArrowDown')) throttle -= 1;
+      if (keys.has('KeyA') || keys.has('ArrowLeft')) steer += 1;
+      if (keys.has('KeyD') || keys.has('ArrowRight')) steer -= 1;
+      seaBayScene.setBoatInput({ throttle, steer });
+      hasMoveTarget = false;
+      moving = false;
+      speedNorm = 0;
+    } else {
+      seaBayScene?.setBoatInput?.({ throttle: 0, steer: 0 });
+    }
     if (trainRidingNow) {
       const rPos = expeditionRailway.getTrainRiderWorldPos?.();
       if (rPos) {
@@ -2462,8 +3094,8 @@ async function boot() {
       moving = false;
       speedNorm = 0;
     }
-    // 底部 F 键上车 / 下车悬浮提示
-    if (appState === 'roam' && !overviewMode && !inspectingGacha && !gachaUI.isOverlayOpen() && !parkFlyover.isActive() && !portalBootIntro.isActive()) {
+    // 底部 F / E 键上车 / 登船悬浮提示
+    if (appState === 'roam' && !boatSailingNow && !overviewMode && !inspectingGacha && !gachaUI.isOverlayOpen() && !parkFlyover.isActive() && !portalBootIntro.isActive()) {
       if (trainRidingNow) {
         trainFPrompt.textContent = '🚂 拖拽画面 360° 自由观景 · 按 F / Esc 键在当前站下车';
         trainFPrompt.style.display = 'inline-flex';
@@ -2471,7 +3103,11 @@ async function boot() {
         const nearSt = expeditionRailway.getNearestStation?.(activeChar.position, 8.2);
         const tp = expeditionRailway.getTrainPose?.();
         const nearTrain = tp?.pos && Math.hypot(activeChar.position.x - tp.pos.x, activeChar.position.z - tp.pos.z) < 7.5;
-        if (nearSt || nearTrain) {
+        const nearDock = seaBayScene?.isNearDock?.(activeChar.position, 5.2);
+        if (nearDock) {
+          trainFPrompt.textContent = '⚓ 军工外海码头 · 按 E 键或点击码头/小船第一视角出海';
+          trainFPrompt.style.display = 'inline-flex';
+        } else if (nearSt || nearTrain) {
           const stDef = nearSt?.st?.def;
           trainFPrompt.textContent = stDef
             ? `🚂 ${stDef.title}站 · 按 F 键乘坐十周年远征列车`
@@ -2486,8 +3122,44 @@ async function boot() {
     } else {
       trainFPrompt.style.display = 'none';
     }
+    // 家园通知条自动淡出 + 实体传送门提示
+    if (homeToastTimer > 0) {
+      homeToastTimer -= dt;
+      if (homeToastTimer <= 0) homeToastEl.style.opacity = '0';
+    }
+    if (homePortalGroup?.userData?.veil && homePortalGroup.visible) {
+      homePortalGroup.userData.veil.material.opacity = 0.22 + Math.sin(now * 0.0026) * 0.07;
+    }
+    homeIslandScene.update(dt, now * 0.001);
+
+    if (canRoam() && !overviewMode && !inspectingGacha && !gachaUI.isOverlayOpen() && !parkFlyover.isActive() && !portalBootIntro.isActive()) {
+      if (homeIslandScene.isActive()) {
+        if (homeIslandScene.isNearExitPortal?.(activeChar.position)) {
+          homePortalPromptEl.textContent = '🌳 南门传送阵 · 按 E 键或点此返回十周年乐园';
+          homePortalPromptEl.style.display = 'inline-flex';
+        } else {
+          homePortalPromptEl.style.display = 'none';
+        }
+      } else if (hubWorldRevealed && homePortalGroup?.visible) {
+        const dPortal = Math.hypot(
+          activeChar.position.x - homePortalGroup.position.x,
+          activeChar.position.z - homePortalGroup.position.z
+        );
+        if (dPortal < 2.8) {
+          homePortalPromptEl.textContent = '🏠 我的小将家园入口 · 按 E 键或点此进入';
+          homePortalPromptEl.style.display = 'inline-flex';
+        } else {
+          homePortalPromptEl.style.display = 'none';
+        }
+      } else {
+        homePortalPromptEl.style.display = 'none';
+      }
+    } else {
+      homePortalPromptEl.style.display = 'none';
+    }
+
     // 自由漫游区域提示条更新
-    if (canRoam() && !trainRidingNow && !overviewMode && !inspectingGacha && !parkFlyover.isActive() && !portalBootIntro.isActive()) {
+    if (canRoam() && !homeIslandScene.isActive() && !trainRidingNow && !overviewMode && !inspectingGacha && !parkFlyover.isActive() && !portalBootIntro.isActive()) {
       let curZ = null;
       for (const zDef of ROAM_ZONE_HINTS) {
         if (Math.hypot(activeChar.position.x - zDef.x, activeChar.position.z - zDef.z) < zDef.r) {
@@ -2515,22 +3187,25 @@ async function boot() {
       roamZoneToast.style.opacity = '0';
     }
     if (appState === 'roam') {
-      activeChar.root.visible = cameraMode !== 'first_person' || overviewMode || inspectingGacha;
+      activeChar.root.visible = (cameraMode !== 'first_person' && !isBoatFPCam()) || overviewMode || inspectingGacha;
     }
     const italyFlipCam = italyFlipScene.update(Math.min(0.12, elapsed), appState === 'roam' ? activeChar : null);
     gachaScene.update(dt, activeChar);
     const shotCam = pitchScene.update(dt, activeChar);
     const nearLocker = Math.hypot(activeChar.position.x - lockerScene.cx, activeChar.position.z - lockerScene.cz) < (lockerCfg.focusRadius || 5.2);
     lockerScene.update(dt, nearLocker);
+    let seaBayCam = null;
     for (const inst of modularInteractives) {
-      inst.update(dt, appState === 'roam' ? activeChar : null);
+      const resCam = inst.update(dt, appState === 'roam' ? activeChar : null);
+      if (inst === seaBayScene && resCam) seaBayCam = resCam;
     }
 
     // 同步左上角手绘小地图与右上角全景俯瞰/光效调节按钮显隐
     const pickingNow = starterPicker.isActive();
-    const showTopTools = appState === 'roam' && !pickingNow && !gachaUI.isOverlayOpen() && !portalBootIntro.isActive() && !parkFlyover.isActive();
+    const inHome = homeIslandScene.isActive();
+    const showTopTools = appState === 'roam' && !inHome && !pickingNow && !gachaUI.isOverlayOpen() && !portalBootIntro.isActive() && !parkFlyover.isActive();
     topTools.setVisible(showTopTools);
-    const showMiniMap = appState === 'roam' && !pickingNow && !overviewMode && !inspectingGacha && !expeditionRailway.tourActive && !gachaUI.isOverlayOpen();
+    const showMiniMap = appState === 'roam' && !inHome && !pickingNow && !overviewMode && !inspectingGacha && !expeditionRailway.tourActive && !gachaUI.isOverlayOpen();
     miniMap.setVisible(showMiniMap);
     if (showMiniMap) miniMap.update(now * 0.001);
 
@@ -2550,6 +3225,7 @@ async function boot() {
       }
     }
     world.update(dt, activeChar.root.visible ? activeChar.position : null);
+    taoduScene?.updateVisitor?.(redPlayer, appState === 'roam' && !homeIslandScene.isActive() && !overviewMode);
 
     if (rippleMesh.visible) {
       rippleAge += dt;
@@ -2609,6 +3285,12 @@ async function boot() {
         camRig.goalZoom = shotCam.zoom;
         camRig.goalTarget.copy(shotCam.target);
         damp = shotCam.damp || 6.0;
+      } else if (seaBayCam) {
+        camRig.goalPitch = seaBayCam.pitchDeg;
+        camRig.goalYaw = seaBayCam.yawDeg;
+        camRig.goalZoom = seaBayCam.zoom;
+        camRig.goalTarget.copy(seaBayCam.target);
+        damp = seaBayCam.damp || 5.5;
       } else if (italyFlipCam && !overviewMode && !inspectingGacha && !expeditionCam) {
         camRig.goalPitch = italyFlipCam.pitchDeg;
         camRig.goalYaw = italyFlipCam.yawDeg;
@@ -2627,6 +3309,37 @@ async function boot() {
         camRig.goalZoom = overviewZoom;
         camRig.goalTarget.set(overviewTarget.x, 0.45, overviewTarget.z);
         damp = 6.2;
+      } else if (homeIslandScene.isActive()) {
+        if (homeIslandScene.isBuildMode()) {
+          camRig.goalPitch = 46;
+          camRig.goalYaw = -32;
+          camRig.goalZoom = 0.72;
+          camRig.goalTarget.set(
+            activeChar.position.x * 0.25,
+            0.5,
+            -0.4 + activeChar.position.z * 0.25
+          );
+        } else {
+          camRig.goalPitch = 50;
+          camRig.goalYaw = -32;
+          camRig.goalZoom = 0.94;
+          camRig.goalTarget.set(
+            activeChar.position.x * 0.78,
+            0.45,
+            activeChar.position.z * 0.78
+          );
+        }
+        damp = 6.0;
+      } else if (studioCamPreviewStageId && !overviewMode && !homeIslandScene.isActive()) {
+        const entry = allStageEntries.find((e) => e.cfg.id === studioCamPreviewStageId);
+        if (entry?.cfg?.cam) {
+          entry.inst.forceBuilt?.();
+          camRig.goalPitch = entry.cfg.cam.pitchDeg;
+          camRig.goalYaw = entry.cfg.cam.yawDeg;
+          camRig.goalZoom = entry.cfg.id === 'italy_flip' ? fitItalyCamera(entry.cfg.cam.zoom) : entry.cfg.cam.zoom;
+          camRig.goalTarget.copy(entry.inst.focusTarget);
+          damp = 7.0;
+        }
       } else if (inspectingGacha) {
         const ccam = gachaScene.getCloseupCamera({ zoomMul: gachaZoomMul, pitchOffsetDeg: gachaPitchOffset });
         camRig.goalPitch = ccam.pitchDeg;
@@ -2634,6 +3347,21 @@ async function boot() {
         camRig.goalZoom = ccam.zoom;
         camRig.goalTarget.copy(ccam.target);
         damp = ccam.damp || 6.5;
+      } else if (
+        (
+          (viennaScene?.shot && ((viennaScene.busT >= 0 && viennaScene.busT < 9.0) || (viennaScene.mapT >= 0 && viennaScene.mapT < 6.0))) ||
+          (kohlerScene?.shot && ((kohlerScene.bannerT >= 0 && kohlerScene.bannerT < 6.0) || (kohlerScene.scoreT >= 0 && kohlerScene.scoreT < 5.0)))
+        ) && !overviewMode && !inspectingGacha && !homeIslandScene.isActive() && !expeditionCam && !italyFlipCam
+      ) {
+        const sc =
+          (viennaScene?.shot && ((viennaScene.busT >= 0 && viennaScene.busT < 9.0) || (viennaScene.mapT >= 0 && viennaScene.mapT < 6.0)))
+            ? viennaScene.shot
+            : kohlerScene.shot;
+        camRig.goalPitch = sc.pitchDeg;
+        camRig.goalYaw = sc.yawDeg;
+        camRig.goalZoom = sc.zoom;
+        camRig.goalTarget.copy(sc.target);
+        damp = sc.damp || 3.0;
       } else if (appState === 'roam') {
         let activeStageEntry = null;
         let bestDist = Infinity;
@@ -2692,11 +3420,26 @@ async function boot() {
 
       syncCameraProjection('roam');
       applyCameraTransform();
+      taoduScene?.party?.shake?.(getActiveCamera());
 
-      // 第一视角 & 乘车观景 3D 透视视角同步
+      // 第一视角 & 乘车观景 & 航海第一视角 3D 透视同步
       const activeCam = getActiveCamera();
       if (activeCam === perspCam) {
-        if (cameraMode === 'first_person' && !trainRidingNow) {
+        if (isBoatFPCam()) {
+          const bp = seaBayScene.getFirstPersonPose();
+          const lookYaw = bp.yaw + boatLookYaw;
+          const lookPitch = THREE.MathUtils.clamp(bp.pitch + boatLookPitch, -0.55, 0.45);
+          const cy = Math.cos(lookPitch);
+          const lx = Math.sin(lookYaw) * cy;
+          const ly = Math.sin(lookPitch);
+          const lz = Math.cos(lookYaw) * cy;
+          perspCam.position.copy(bp.pos);
+          perspCam.lookAt(
+            bp.pos.x + lx * 16.0,
+            bp.pos.y + ly * 16.0,
+            bp.pos.z + lz * 16.0
+          );
+        } else if (cameraMode === 'first_person' && !trainRidingNow) {
           const cy = Math.cos(fpPitch);
           const fx = Math.sin(fpYaw) * cy;
           const fy = Math.sin(fpPitch);
@@ -2733,6 +3476,7 @@ async function boot() {
       worldLabels.update(activeChar.position);
     }
 
+    skyAtmosphere.update(dt);
     f3Debug.update();
     renderer.render(scene, getActiveCamera());
   }

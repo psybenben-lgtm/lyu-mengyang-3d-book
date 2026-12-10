@@ -82,10 +82,10 @@ export class PitchScene {
   openStoryDialogue() {
     sfx.pop?.(2);
     getStoryDialogueUI().showDialogue({
-      speaker: '2026·04 · 西班牙 Brava 国际杯点球舞台',
+      speaker: '2026·04 · 西班牙 Brava 国际杯',
       speakerColor: '#4B8258',
-      html: '<b>中国足球小将 2014 级</b>在西班牙 Brava 国际杯决赛点球大战一锤定音夺冠！<br/>👉 点击球门前方的<b>⚽ 射门图标</b>可亲身主罚点球、触发球网震颤与场边吉祥物欢呼，结束后还能翻阅冠军相册！',
-      hint: '点击任意空白处关闭 ▼',
+      html: '2014 级小将在西班牙 Brava 国际杯决赛点球夺冠！点击门前足球即可亲自踢进点球，翻看夺冠相册。',
+      hint: '点击继续 ▼',
     });
   }
 
