@@ -123,13 +123,13 @@ export function createSkyAtmosphere(scene) {
     [-0.9, 0.6, -0.2, 1.5], [1.0, 0.5, 0.2, 1.6],
   ];
   [
-    [-48, 30, -56, 2.0, 0.18],
-    [36, 34, -64, 2.2, 0.22],
-    [64, 28, -22, 1.7, 0.16],
-    [-64, 26, 18, 1.8, 0.20],
-    [8, 38, -76, 2.4, 0.15],
-    [52, 32, 46, 1.9, 0.17],
-    [-42, 33, 52, 2.0, 0.19],
+    [-42, 16, -48, 1.85, 0.18],
+    [32, 18, -54, 2.0, 0.22],
+    [54, 15, -18, 1.65, 0.16],
+    [-54, 14, 16, 1.75, 0.20],
+    [6, 20, -60, 2.15, 0.15],
+    [44, 17, 40, 1.8, 0.17],
+    [-38, 18, 44, 1.85, 0.19],
   ].forEach(([x, y, z, s, speed]) => {
     const g = new THREE.Group();
     for (const [px, py, pz, r] of puffs) {
@@ -184,7 +184,7 @@ export function createSkyAtmosphere(scene) {
     vignetteEl.id = 'sky-vignette';
     vignetteEl.style.cssText = [
       'position:fixed', 'inset:0', 'pointer-events:none', 'z-index:3',
-      'opacity:0', 'transition:opacity 0.45s ease, background 0.45s ease',
+      'opacity:0', 'transition:opacity 0.20s ease, background 0.20s ease',
     ].join(';');
     document.body.appendChild(vignetteEl);
   }

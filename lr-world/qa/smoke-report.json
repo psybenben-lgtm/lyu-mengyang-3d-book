@@ -1,5 +1,5 @@
 {
-  "baseUrl": "http://127.0.0.1:57930",
+  "baseUrl": "http://127.0.0.1:49382",
   "browser": "chrome.exe",
   "measure": [
     {
@@ -301,17 +301,17 @@
       "tier": "L",
       "declared": {
         "w": 7.4,
-        "d": 9.2
+        "d": 10.6
       },
       "measured": {
-        "w": 7.31,
-        "d": 9.2,
-        "h": 2.35,
-        "minY": 0.015,
-        "maxY": 2.367
+        "w": 9.07,
+        "d": 10.6,
+        "h": 3.03,
+        "minY": 0.011,
+        "maxY": 3.045
       },
       "deviationPct": {
-        "w": -1.2,
+        "w": 22.6,
         "d": 0
       },
       "floating": false,

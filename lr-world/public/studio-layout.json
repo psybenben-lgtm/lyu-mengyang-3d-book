@@ -247,9 +247,9 @@
     {
       "id": "brand_reserved",
       "x": 12.1,
-      "z": -8.8,
+      "z": -8.9,
       "rotDeg": 59,
-      "scale": 1,
+      "scale": 1.48,
       "focusRadius": 8.2,
       "cam": {
         "pitchDeg": 45,
@@ -454,12 +454,34 @@
   "groundTitles": [
     {
       "id": "title_18",
-      "x": 8.5,
-      "z": -2,
+      "x": 9.2,
+      "z": -0.6,
       "rotDeg": 26,
       "scale": 1
     }
   ],
-  "sceneryProps": [],
+  "sceneryProps": [
+    {
+      "id": "plaza_corner_02",
+      "x": 1,
+      "z": -11.2,
+      "rotDeg": 76,
+      "scale": 1
+    },
+    {
+      "id": "plaza_vending_01",
+      "x": 1.2,
+      "z": -5,
+      "rotDeg": 5,
+      "scale": 1
+    },
+    {
+      "id": "plaza_balloon_02",
+      "x": 0.7,
+      "z": -6.7,
+      "rotDeg": 30,
+      "scale": 1
+    }
+  ],
   "customProps": []
 }

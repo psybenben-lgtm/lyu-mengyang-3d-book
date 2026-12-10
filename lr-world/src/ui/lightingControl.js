@@ -230,7 +230,7 @@ export function createTopToolsAndLightingUI({ renderer, lights, skyAtmosphere, o
       font-family: ${FONT};
       font-size: 13px;
       cursor: pointer;
-      transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+      transition: transform 0.14s ease;
     }
     .lp-preset-btn:hover { transform: translateY(-1px); border-color: #B49F7E; }
     .lp-preset-btn.active {

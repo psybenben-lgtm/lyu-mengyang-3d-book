@@ -40,49 +40,95 @@ function getMeshCenterZ(mesh) {
   return c.z;
 }
 
-// 调整合批几何体 OptBatch_* 中左右奖杯翼区域与溢出灌木/花丛的 X 坐标
+// 使用连通分量（Union-Find）按完整子部件整块平移/裁切 OptBatch_* 几何体，杜绝单三角形撕裂
 function adjustOptBatchGeometry(mesh, mode) {
   const geo = mesh.geometry;
   const pos = geo?.attributes?.position;
-  if (!pos) return;
-  const index = geo.index;
+  if (!pos || !geo.index) return;
   const arr = pos.array;
+  const idxArr = geo.index.array;
+  const vCount = pos.count;
 
-  const shiftTri = (i0, i1, i2) => {
-    const cx = (arr[i0 * 3] + arr[i1 * 3] + arr[i2 * 3]) / 3;
-    const cy = (arr[i0 * 3 + 1] + arr[i1 * 3 + 1] + arr[i2 * 3 + 1]) / 3;
-    const cz = (arr[i0 * 3 + 2] + arr[i1 * 3 + 2] + arr[i2 * 3 + 2]) / 3;
-
-    if (mode === 'hide_outer' && Math.abs(cx) > 11.2) {
-      for (const idx of [i0, i1, i2]) {
-        arr[idx * 3] = 0; arr[idx * 3 + 1] = 0.01; arr[idx * 3 + 2] = 0;
-      }
-      return;
+  const parent = new Int32Array(vCount);
+  for (let i = 0; i < vCount; i++) parent[i] = i;
+  const find = (x) => {
+    while (parent[x] !== x) {
+      parent[x] = parent[parent[x]];
+      x = parent[x];
     }
+    return x;
+  };
+  const union = (a, b) => {
+    const ra = find(a);
+    const rb = find(b);
+    if (ra !== rb) parent[rb] = ra;
+  };
+  for (let i = 0; i + 2 < idxArr.length; i += 3) {
+    union(idxArr[i], idxArr[i + 1]);
+    union(idxArr[i], idxArr[i + 2]);
+  }
 
-    if (mode === 'carpet' && Math.abs(cx) < 2.8 && cz > 1.0) {
-      for (const idx of [i0, i1, i2]) arr[idx * 3] *= 0.86;
-      return;
+  const islands = new Map();
+  for (let i = 0; i < vCount; i++) {
+    const r = find(i);
+    let b = islands.get(r);
+    if (!b) {
+      b = { minX: 1e9, maxX: -1e9, minY: 1e9, maxY: -1e9, minZ: 1e9, maxZ: -1e9, verts: [] };
+      islands.set(r, b);
     }
+    const x = arr[i * 3];
+    const y = arr[i * 3 + 1];
+    const z = arr[i * 3 + 2];
+    if (x < b.minX) b.minX = x;
+    if (x > b.maxX) b.maxX = x;
+    if (y < b.minY) b.minY = y;
+    if (y > b.maxY) b.maxY = y;
+    if (z < b.minZ) b.minZ = z;
+    if (z > b.maxZ) b.maxZ = z;
+    b.verts.push(i);
+  }
 
-    if (Math.abs(cx) > 8.1 && cz > 3.6 && cy < 3.6) {
-      const dx = cx > 0 ? -WING_INWARD_DX : WING_INWARD_DX;
-      for (const idx of [i0, i1, i2]) arr[idx * 3] += dx;
-    } else if (Math.abs(cx) > 11.2 && cz <= 3.6) {
-      for (const idx of [i0, i1, i2]) {
-        arr[idx * 3] = 0; arr[idx * 3 + 1] = 0.01; arr[idx * 3 + 2] = 0;
-      }
+  const hideIsland = (verts) => {
+    for (const vi of verts) {
+      arr[vi * 3] = 0;
+      arr[vi * 3 + 1] = 0.01;
+      arr[vi * 3 + 2] = 0;
     }
   };
 
-  if (index) {
-    const idxArr = index.array;
-    for (let i = 0; i + 2 < idxArr.length; i += 3) {
-      shiftTri(idxArr[i], idxArr[i + 1], idxArr[i + 2]);
+  for (const b of islands.values()) {
+    const cx = (b.minX + b.maxX) * 0.5;
+    const cy = (b.minY + b.maxY) * 0.5;
+    const cz = (b.minZ + b.maxZ) * 0.5;
+    const spanX = b.maxX - b.minX;
+
+    if (mode === 'hide_outer') {
+      if (Math.abs(cx) > 10.6) {
+        hideIsland(b.verts);
+      } else if (spanX < 4.5 && Math.abs(cx) > 8.1 && cz > 3.6) {
+        const dx = cx > 0 ? -WING_INWARD_DX : WING_INWARD_DX;
+        for (const vi of b.verts) arr[vi * 3] += dx;
+      }
+      continue;
     }
-  } else {
-    for (let i = 0; i + 2 < pos.count; i += 3) {
-      shiftTri(i, i + 1, i + 2);
+
+    if (mode === 'carpet') {
+      if (Math.abs(cx) < 2.8 && cz > 1.0) {
+        for (const vi of b.verts) {
+          arr[vi * 3] *= 0.86;
+          arr[vi * 3 + 2] = (arr[vi * 3 + 2] - 11.8) * 0.90 + 10.9;
+        }
+      } else if (Math.abs(cx) > 11.2) {
+        hideIsland(b.verts);
+      }
+      continue;
+    }
+
+    if (spanX < 6.5 && Math.abs(cx) > 8.1 && cz > 3.6 && cy < 3.6) {
+      const dx = cx > 0 ? -WING_INWARD_DX : WING_INWARD_DX;
+      for (const vi of b.verts) arr[vi * 3] += dx;
+    } else if (spanX < 5.5 && Math.abs(cx) > 11.2 && cz <= 3.6) {
+      hideIsland(b.verts);
     }
   }
   pos.needsUpdate = true;
