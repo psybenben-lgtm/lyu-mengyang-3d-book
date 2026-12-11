@@ -585,6 +585,17 @@ export function mountStudioInspector({
     saveManifestOverrides(manifest);
   }
 
+  const DISK_SIG_KEY = 'lyu_studio_disk_sig_v1';
+  function hashLayoutText(str) {
+    let h = 2166136261;
+    const s = String(str || '');
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return `${s.length}:${(h >>> 0).toString(16)}`;
+  }
+
   if (!skipLocalOverrides) {
     [
       ['stations', stationList, manifest.stations],
@@ -609,21 +620,42 @@ export function mountStudioInspector({
       restoreCustomProp(cp);
     });
 
+    const isLocalDev =
+      typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
     const hasLocalStorageOverride =
       typeof localStorage !== 'undefined' &&
       Object.keys(localStorage).some((k) => k.startsWith('lyu_book_manifest_overrides'));
-    if (!hasLocalStorageOverride) {
-      fetch('./studio-layout.json', { cache: 'no-store' })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((diskData) => {
-          if (diskData && typeof diskData === 'object') {
-            applySnapshotObject(diskData);
+    const prevDiskSig = typeof localStorage !== 'undefined' ? localStorage.getItem(DISK_SIG_KEY) : null;
+
+    fetch('./studio-layout.json', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.text() : null))
+      .then((rawText) => {
+        if (!rawText) return;
+        let diskData = null;
+        try {
+          diskData = JSON.parse(rawText);
+        } catch (_) {
+          return;
+        }
+        if (!diskData || typeof diskData !== 'object') return;
+        const diskSig = hashLayoutText(rawText);
+        const shouldApplyDisk = !isLocalDev || !hasLocalStorageOverride || diskSig !== prevDiskSig;
+        if (!shouldApplyDisk) return;
+
+        applySnapshotObject(diskData, { resetDiffLists: true });
+        try {
+          localStorage.setItem(DISK_SIG_KEY, diskSig);
+          if (!isLocalDev) {
+            Object.keys(localStorage)
+              .filter((k) => k.startsWith('lyu_book_manifest_overrides'))
+              .forEach((k) => localStorage.removeItem(k));
+          } else {
             persistManifest();
-            onAfterApplyLayout?.();
           }
-        })
-        .catch(() => {});
-    }
+        } catch (_) {}
+        onAfterApplyLayout?.();
+      })
+      .catch(() => {});
   }
 
   function updateSelectionRing() {
@@ -696,8 +728,23 @@ export function mountStudioInspector({
     };
   }
 
-  function applySnapshotObject(data) {
+  function applySnapshotObject(data, { resetDiffLists = false } = {}) {
     if (!data || typeof data !== 'object') return false;
+    if (resetDiffLists) {
+      ['stations', 'groundTitles', 'sceneryProps'].forEach((cat) => {
+        const list = getItemsForCategory(cat);
+        list.forEach((it) => {
+          const base = initialStates.get(keyOf(cat, it.id));
+          if (!base) return;
+          it.x = base.x;
+          it.z = base.z;
+          it.rotDeg = base.rotDeg;
+          it.scale = base.scale;
+          it.hidden = !!base.hidden;
+          syncLiveObject(cat, it);
+        });
+      });
+    }
     if (data.seaBay && manifest.seaBay) {
       if (Number.isFinite(data.seaBay.cx)) manifest.seaBay.cx = data.seaBay.cx;
       if (Number.isFinite(data.seaBay.cz)) manifest.seaBay.cz = data.seaBay.cz;
@@ -1052,6 +1099,14 @@ export function mountStudioInspector({
         body: JSON.stringify(snap),
       });
       savedToDisk = resp.ok;
+      if (savedToDisk) {
+        try {
+          const diskResp = await fetch('./studio-layout.json', { cache: 'no-store' });
+          if (diskResp.ok) {
+            localStorage.setItem(DISK_SIG_KEY, hashLayoutText(await diskResp.text()));
+          }
+        } catch (_) {}
+      }
     } catch (_) {}
 
     hasUnsavedChanges = false;
