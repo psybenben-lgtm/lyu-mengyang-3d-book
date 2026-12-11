@@ -1,5 +1,5 @@
 {
-  "baseUrl": "http://127.0.0.1:56372",
+  "baseUrl": "http://127.0.0.1:61303",
   "browser": "chrome.exe",
   "measure": [
     {

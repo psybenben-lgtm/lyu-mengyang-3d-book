@@ -369,6 +369,14 @@ export function mountStudioInspector({
       if (obj) {
         obj.cx = item.x;
         obj.cz = item.z;
+        if (item.id === 'expedition') {
+          // 远征列车环线根节点必须锚定世界原点 (0,0,0)，(x,z) 仅代表北侧焦点锚点
+          if (obj.root) {
+            obj.root.position.set(0, 0, 0);
+            obj.root.rotation.y = 0;
+          }
+          return;
+        }
         if (typeof item.rotDeg === 'number') obj.rotY = -degToRad(item.rotDeg);
         if (typeof item.scale === 'number') {
           obj.scale = item.scale;
