@@ -3,7 +3,19 @@ import * as THREE from 'three';
 /**
  * Hand-drawn floating proximity & overview district labels projected from 3D world anchors.
  */
-export function createWorldLabelsUI({ camera, getCamera, zones = [], isVisible, isOverview, onSelectZone }) {
+export function createWorldLabelsUI({
+  camera,
+  getCamera,
+  zones = [],
+  isVisible,
+  isOverview,
+  isTrainRide,
+  getTrainRefPos,
+  rideRange = 24.5,
+  rideMaxVisible = 2,
+  isInRideRange,
+  onSelectZone,
+}) {
   const styleId = 'world-labels-style';
   if (!document.getElementById(styleId)) {
     const st = document.createElement('style');
@@ -99,8 +111,10 @@ export function createWorldLabelsUI({ camera, getCamera, zones = [], isVisible, 
     const activeCam = getCamera ? getCamera() : camera;
     const show = isVisible ? isVisible() : true;
     const overview = isOverview ? isOverview() : false;
-    // 铁律：角色漫游态全程隐藏 HTML 区名胶囊，仅在全景鸟瞰态显示单行短名（杜绝糊黑板挡字！）
-    if (!show || !overview || !activeCam) {
+    const trainRide = !overview && (isTrainRide ? isTrainRide() : false);
+    // 铁律：角色漫游态全程隐藏 HTML 区名胶囊；
+    // 全景俯瞰态展示全部核心大板块胶囊；乘车观景态按距离范围函数仅预览附近 1–2 个大板块（近显远隐）
+    if (!show || (!overview && !trainRide) || !activeCam) {
       layer.style.opacity = '0';
       for (const it of items) it.el.style.display = 'none';
       return;
@@ -109,8 +123,8 @@ export function createWorldLabelsUI({ camera, getCamera, zones = [], isVisible, 
 
     const w = window.innerWidth;
     const h = window.innerHeight;
-    const refPos = playerPos || activeCam.position;
-    const MAX_VISIBLE = 3;
+    const refPos = (trainRide && getTrainRefPos ? getTrainRefPos() : null) || playerPos || activeCam.position;
+    const ndcLimit = trainRide ? 0.96 : 1.08;
     const visibleCandidates = [];
 
     for (const it of items) {
@@ -120,25 +134,42 @@ export function createWorldLabelsUI({ camera, getCamera, zones = [], isVisible, 
         continue;
       }
       vec.set(z.x, z.y ?? 2.6, z.z).project(activeCam);
-      if (vec.z > 1 || vec.x < -1.08 || vec.x > 1.08 || vec.y < -1.08 || vec.y > 1.08) {
+      if (vec.z > 1 || vec.x < -ndcLimit || vec.x > ndcLimit || vec.y < -ndcLimit || vec.y > ndcLimit) {
         el.style.display = 'none';
         continue;
       }
       const dist = Math.hypot((z.x || 0) - (refPos.x || 0), (z.z || 0) - (refPos.z || 0));
-      visibleCandidates.push({ it, dist, sx: (vec.x * 0.5 + 0.5) * w, sy: (-vec.y * 0.5 + 0.5) * h });
+      const maxDist = z.rideRange ?? rideRange;
+      if (trainRide) {
+        const inRange = isInRideRange ? isInRideRange(z, refPos, dist, maxDist) : dist <= maxDist;
+        if (!inRange) {
+          el.style.display = 'none';
+          continue;
+        }
+      }
+      visibleCandidates.push({ it, dist, maxDist, sx: (vec.x * 0.5 + 0.5) * w, sy: (-vec.y * 0.5 + 0.5) * h });
     }
 
     visibleCandidates.sort((a, b) => a.dist - b.dist);
-    visibleCandidates.forEach(({ it, sx, sy }, idx) => {
+    const maxVisible = overview ? items.length : Math.max(1, rideMaxVisible);
+    visibleCandidates.forEach(({ it, dist, maxDist, sx, sy }, idx) => {
       const { el } = it;
-      if (idx >= MAX_VISIBLE) {
+      if (idx >= maxVisible) {
         el.style.display = 'none';
         return;
       }
-      el.classList.add('is-overview');
+      el.classList.toggle('is-overview', overview);
       el.classList.toggle('is-nearest', idx === 0);
       el.style.display = 'inline-flex';
-      el.style.opacity = idx === 0 ? '0.98' : '0.90';
+      let alpha = idx === 0 ? 0.98 : 0.90;
+      if (trainRide && maxDist > 0) {
+        const fadeStart = maxDist * 0.72;
+        if (dist > fadeStart) {
+          const t = THREE.MathUtils.clamp((dist - fadeStart) / Math.max(0.01, maxDist - fadeStart), 0, 1);
+          alpha *= 1 - t * 0.72;
+        }
+      }
+      el.style.opacity = alpha.toFixed(2);
       el.style.transform = `translate(-50%, -100%) translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0)`;
     });
   }

@@ -429,7 +429,7 @@ export function buildParkScenery(scene, railCurve, manifest = null, { stationPos
   const bannerTex10 = makeSignTex(['10TH'], {
     w: 96, h: 160, bg: '#E59482', fg: '#FFFDF7', border: '#F3D58C', fs: 32, radius: 14,
   });
-  const bannerFaceMat = new THREE.MeshBasicMaterial({ map: bannerTex10, side: THREE.DoubleSide, toneMapped: false });
+  const bannerFaceMat = new THREE.MeshBasicMaterial({ map: bannerTex10, toneMapped: false });
   const poleGeo = new THREE.CylinderGeometry(0.04, 0.055, 1.50, 8);
   const globeGeo = new THREE.SphereGeometry(0.145, 10, 8);
   const capGeo = new THREE.ConeGeometry(0.20, 0.14, 10);
@@ -470,7 +470,11 @@ export function buildParkScenery(scene, railCurve, manifest = null, { stationPos
         const arm = new THREE.Mesh(bannerArmGeo, poleMat);
         arm.position.set(0.12, 1.30, 0);
         const flag = new THREE.Mesh(bannerPlaneGeo, bannerFaceMat);
-        flag.position.set(0.16, 1.12, 0);
+        flag.position.set(0.16, 1.12, 0.001);
+        const flagBack = new THREE.Mesh(bannerPlaneGeo, bannerFaceMat);
+        flagBack.position.set(0, 0, -0.003);
+        flagBack.rotation.y = Math.PI;
+        flag.add(flagBack);
         g.add(lBase, pole, collar, globe, cap, arm, flag);
         root.add(g);
         registerSceneryItem('lamp', '10号路灯', g);
@@ -627,17 +631,20 @@ export function buildParkScenery(scene, railCurve, manifest = null, { stationPos
     sg.rotation.y = sp.rot;
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.068, 1.65, 8), woodMat);
     post.position.y = 0.82;
-    const panel = new THREE.Mesh(roundedBoxGeo(1.42, 0.56, 0.10, 0.04), matte(0xFAF3E6, 0.85));
-    panel.position.y = 1.44;
+    const panel = new THREE.Mesh(roundedBoxGeo(1.62, 0.66, 0.10, 0.04), matte(0xFAF3E6, 0.85));
+    panel.position.y = 1.46;
     const face = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.30, 0.46),
+      new THREE.PlaneGeometry(1.50, 0.56),
       new THREE.MeshBasicMaterial({
-        map: makeSignTex(sp.lines, { w: 320, h: 120, bg: '#FFF9EA', fg: '#3554A8', fg2: '#C95D48', border: '#E8C664', fs: 28, fs2: 24 }),
+        map: makeSignTex(sp.lines, { w: 440, h: 164, bg: '#FFF9EA', fg: '#3554A8', fg2: '#C95D48', border: '#E8C664', fs: 34, fs2: 26 }),
         toneMapped: false,
       })
     );
-    face.position.set(0, 1.44, 0.06);
-    sg.add(post, panel, face);
+    face.position.set(0, 1.46, 0.06);
+    const faceBack = face.clone();
+    faceBack.position.set(0, 1.46, -0.06);
+    faceBack.rotation.y = Math.PI;
+    sg.add(post, panel, face, faceBack);
     root.add(sg);
     registerSceneryItem('signpost', '路口路标', sg);
   });

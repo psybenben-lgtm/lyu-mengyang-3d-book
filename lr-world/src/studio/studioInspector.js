@@ -49,6 +49,9 @@ export function mountStudioInspector({
   onSyncSeaBay,
   getCamRig,
   onPreviewStageCam,
+  isHubWorldVisible = () => true,
+  onAfterApplyLayout,
+  onCustomPropRemoved,
 }) {
   const isStudioUrl =
     typeof window !== 'undefined' &&
@@ -318,15 +321,32 @@ export function mountStudioInspector({
     }
   }
 
+  function disposeCustomGroup(group, id = null) {
+    if (!group) return;
+    try {
+      group.userData?.interactiveController?.dispose?.();
+    } catch (_) {}
+    if (id) {
+      onCustomPropRemoved?.(id);
+    }
+  }
+
   function mountPreparedCustomGroup(spec, group) {
     if (!spec?.id || !group) return null;
     const prev = registry.customProps.get(spec.id);
-    if (prev) studioCustomRoot.remove(prev);
+    if (prev) {
+      disposeCustomGroup(prev, spec.id);
+      studioCustomRoot.remove(prev);
+    }
     group.position.set(spec.x ?? 0, 0, spec.z ?? 0);
     group.rotation.y = -degToRad(spec.rotDeg || 0);
     group.scale.setScalar(spec.scale ?? 1.0);
     group.visible = !spec.hidden;
-    group.traverse((o) => { o.userData.studioRef = { cat: 'customProps', id: spec.id }; });
+    group.userData?.interactiveController?.setId?.(spec.id);
+    group.traverse((o) => {
+      o.userData.studioRef = { cat: 'customProps', id: spec.id };
+      o.userData.customPropId = spec.id;
+    });
     studioCustomRoot.add(group);
     registry.customProps.set(spec.id, group);
     return group;
@@ -393,7 +413,9 @@ export function mountStudioInspector({
       }
     } else if (cat === 'sceneryProps') {
       const sp = registry.sceneryProps?.get(item.id);
-      if (sp?.group) {
+      if (typeof sp?.syncTransform === 'function') {
+        sp.syncTransform(item);
+      } else if (sp?.group) {
         sp.group.position.set(item.x, 0, item.z);
         sp.group.rotation.y = -degToRad(item.rotDeg || 0);
         sp.group.scale.setScalar(item.scale ?? 1.0);
@@ -445,7 +467,7 @@ export function mountStudioInspector({
           grp.position.set(item.x, grp.position.y || 0, item.z);
           grp.rotation.y = (obj.camYaw ?? 0) + rotOffset;
           grp.scale.setScalar(sc);
-          grp.visible = !hidden;
+          grp.visible = isHubWorldVisible() && !hidden;
           grp.userData.studioHidden = hidden;
         }
         if (obj.collider) {
@@ -471,11 +493,11 @@ export function mountStudioInspector({
           holder.position.set(item.x, holder.position.y || 0.002, item.z);
           holder.rotation.y = baseRot;
           holder.scale.set(sc, 1, sc);
-          holder.visible = !hidden;
+          holder.visible = isHubWorldVisible() && !hidden;
           holder.userData.studioHidden = hidden;
         }
         if (obj.mesh) {
-          obj.mesh.visible = !hidden;
+          obj.mesh.visible = isHubWorldVisible() && !hidden;
         }
       }
     }
@@ -597,6 +619,7 @@ export function mountStudioInspector({
           if (diskData && typeof diskData === 'object') {
             applySnapshotObject(diskData);
             persistManifest();
+            onAfterApplyLayout?.();
           }
         })
         .catch(() => {});
@@ -707,7 +730,10 @@ export function mountStudioInspector({
     });
     if (Array.isArray(data.customProps)) {
       customPropList.length = 0;
-      registry.customProps.forEach((grp) => studioCustomRoot.remove(grp));
+      registry.customProps.forEach((grp, id) => {
+        disposeCustomGroup(grp, id);
+        studioCustomRoot.remove(grp);
+      });
       registry.customProps.clear();
       data.customProps.forEach((cp) => {
         if (!cp?.id || !cp?.type) return;
@@ -1333,6 +1359,7 @@ export function mountStudioInspector({
     const [removed] = customPropList.splice(idx, 1);
     const grp = registry.customProps.get(currentId);
     if (grp) {
+      disposeCustomGroup(grp, currentId);
       studioCustomRoot.remove(grp);
       registry.customProps.delete(currentId);
     }
@@ -1495,6 +1522,25 @@ export function mountStudioInspector({
         const ok = applySnapshotObject(parsed);
         if (ok) markDirty('📥 通过接口导入快照成功，请点「保存本地」');
         return ok;
+      },
+      getCustomPropStates() {
+        const out = [];
+        registry.customProps.forEach((grp, id) => {
+          const ctrl = grp?.userData?.interactiveController || null;
+          out.push({
+            id,
+            visible: Boolean(grp?.visible),
+            hasInteractions: Boolean(ctrl?.hasInteractions),
+            state: ctrl?.state || 'static',
+            toggled: Boolean(ctrl?.toggled),
+            summary: ctrl?.summary || null,
+          });
+        });
+        return out;
+      },
+      async saveLocalLayout() {
+        await performExplicitSave();
+        return true;
       },
     };
   }
@@ -1719,14 +1765,70 @@ export function mountStudioInspector({
   populateItems();
   if (visible) updateSelectionRing();
 
+  function updateCustomProps(dt) {
+    if (!studioCustomRoot.visible) return;
+    registry.customProps.forEach((grp) => {
+      if (!grp?.visible) return;
+      grp.userData?.interactiveController?.update?.(dt);
+    });
+  }
+
+  function getCustomInteractiveMeshes() {
+    if (!studioCustomRoot.visible) return [];
+    if (visible && dragEnabled) return [];
+    const list = [];
+    registry.customProps.forEach((grp) => {
+      if (!grp?.visible) return;
+      const ctrl = grp.userData?.interactiveController;
+      if (ctrl?.hasInteractions && ctrl.clickMeshes?.length) {
+        list.push(...ctrl.clickMeshes);
+      }
+    });
+    return list;
+  }
+
+  function getCustomControllerByObject(hitObj) {
+    let cur = hitObj;
+    while (cur) {
+      const id = cur.userData?.customPropId;
+      if (id && registry.customProps.has(id)) {
+        return registry.customProps.get(id)?.userData?.interactiveController || null;
+      }
+      if (cur.userData?.interactiveController) {
+        return cur.userData.interactiveController;
+      }
+      cur = cur.parent;
+    }
+    return null;
+  }
+
+  function getNearestCustomSeat(worldPos, maxDist = 2.6) {
+    if (!studioCustomRoot.visible || !worldPos) return null;
+    let best = null;
+    registry.customProps.forEach((grp) => {
+      if (!grp?.visible) return;
+      const ctrl = grp.userData?.interactiveController;
+      const seat = ctrl?.getNearestSeat?.(worldPos, maxDist);
+      if (seat && (!best || seat.dist < best.dist)) {
+        best = seat;
+      }
+    });
+    return best;
+  }
+
   return {
     isVisible: () => visible,
+    isEditDragActive: () => Boolean(visible && dragEnabled),
     isDragging: () => Boolean(draggingTarget),
     customRoot: studioCustomRoot,
     setVisible,
     handlePointerDown,
     handlePointerMove,
     handlePointerUp,
+    updateCustomProps,
+    getCustomInteractiveMeshes,
+    getCustomControllerByObject,
+    getNearestCustomSeat,
     refreshSelection: syncSlidersFromItem,
   };
 }

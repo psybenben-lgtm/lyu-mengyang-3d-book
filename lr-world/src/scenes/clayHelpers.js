@@ -58,33 +58,57 @@ export function makeSignTex(lines, {
   w = 512, h = 220, bg = '#FCF8EE', fg = '#3A322C', fg2 = '#6B5D52',
   border = '#D6C8B0', fs = 54, fs2 = 30, radius = 28,
 } = {}) {
+  const dpr = w < 512 ? 2 : 1;
   const c = document.createElement('canvas');
-  c.width = w; c.height = h;
+  c.width = Math.round(w * dpr);
+  c.height = Math.round(h * dpr);
   const ctx = c.getContext('2d');
+  ctx.scale(dpr, dpr);
 
+  const strokeW = Math.max(5, Math.min(10, Math.round(Math.min(w, h) * 0.05)));
+  const inset = Math.ceil(strokeW * 0.5) + 2;
   ctx.beginPath();
-  ctx.roundRect(6, 6, w - 12, h - 12, radius);
+  ctx.roundRect(inset, inset, w - inset * 2, h - inset * 2, Math.min(radius, Math.floor(Math.min(w, h) * 0.45)));
   ctx.fillStyle = bg;
   ctx.fill();
-  ctx.lineWidth = 8;
+  ctx.lineWidth = strokeW;
   ctx.strokeStyle = border;
   ctx.stroke();
+
+  const padX = Math.max(18, Math.round(w * 0.065));
+  const maxTextW = Math.max(40, w - padX * 2);
+  const fitFontSize = (text, weight, targetPx, minPx) => {
+    let cur = Math.max(minPx, Math.round(targetPx));
+    ctx.font = `${weight} ${cur}px ${FONT}`;
+    const measured = ctx.measureText(String(text || '')).width;
+    if (measured > maxTextW && measured > 0) {
+      cur = Math.max(minPx, Math.floor(cur * (maxTextW / measured)));
+      ctx.font = `${weight} ${cur}px ${FONT}`;
+    }
+    return cur;
+  };
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   if (lines.length === 1) {
     ctx.fillStyle = fg;
-    ctx.font = `700 ${fs}px ${FONT}`;
+    const target = Math.min(Math.round(h * 0.60), Math.max(fs, Math.round(h * 0.46)));
+    fitFontSize(lines[0], 800, target, 14);
     ctx.fillText(lines[0], w / 2, h / 2);
   } else {
     ctx.fillStyle = fg;
-    ctx.font = `700 ${fs}px ${FONT}`;
-    ctx.fillText(lines[0], w / 2, h * 0.36);
+    const target1 = Math.min(Math.round(h * 0.40), Math.max(fs, Math.round(h * 0.34)));
+    const actual1 = fitFontSize(lines[0], 800, target1, 14);
+    ctx.fillText(lines[0], w / 2, h * 0.35);
+
     ctx.fillStyle = fg2;
-    ctx.font = `600 ${fs2}px ${FONT}`;
+    const target2 = Math.min(Math.round(actual1 * 0.78), Math.max(fs2, Math.round(h * 0.22)));
+    fitFontSize(lines[1], 700, target2, 12);
     ctx.fillText(lines[1], w / 2, h * 0.72);
   }
-  return canvasTexture(c);
+  const tex = canvasTexture(c);
+  tex.anisotropy = 4;
+  return tex;
 }
 
 export function makeSignBoard(lines, opts = {}) {
@@ -105,7 +129,10 @@ export function makeSignBoard(lines, opts = {}) {
     new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.05, toneMapped: false })
   );
   face.position.set(0, postH + h * 0.5, 0.046);
-  g.add(face);
+  const faceBack = face.clone();
+  faceBack.position.set(0, postH + h * 0.5, -0.046);
+  faceBack.rotation.y = Math.PI;
+  g.add(face, faceBack);
   return g;
 }
 
@@ -305,8 +332,14 @@ export function makeFlagMesh(type = 'cn', w = 0.48, h = 0.32) {
     ctx.fillStyle = '#FFFFFF'; ctx.fillRect(54, 0, 52, 104);
     ctx.fillStyle = '#D9473A'; ctx.fillRect(106, 0, 54, 104);
   }
-  const mat = new THREE.MeshBasicMaterial({ map: canvasTexture(c), side: THREE.DoubleSide, toneMapped: false });
-  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+  const geo = new THREE.PlaneGeometry(w, h);
+  const mat = new THREE.MeshBasicMaterial({ map: canvasTexture(c), toneMapped: false });
+  const front = new THREE.Mesh(geo, mat);
+  const back = new THREE.Mesh(geo, mat);
+  back.rotation.y = Math.PI;
+  back.position.z = -0.002;
+  front.add(back);
+  return front;
 }
 
 // 统一 Scene Cartridge 动画推进器（L1/L2 白模常驻 → 走近色彩晕染点亮 + L3 小道具弹跳生长）

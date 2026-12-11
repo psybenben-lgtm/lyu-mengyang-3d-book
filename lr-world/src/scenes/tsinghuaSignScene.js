@@ -148,13 +148,13 @@ export class TsinghuaScene {
         map: makeSignTex(['清华附中 · 马约翰班签约仪式', '2018.12.28 · 王殿军 & 董路'], {
           w: 640, h: 112, radius: 14, bg: '#FAF3E6', fg: '#5D3D75', fg2: '#8B6854', border: '#E8C664', fs: 28, fs2: 18,
         }),
-        side: THREE.DoubleSide,
         toneMapped: false,
       })
     );
     headerFace.position.set(0, 2.15, 0.14);
     const headerBack = headerFace.clone();
     headerBack.position.set(0, 2.15, -0.14);
+    headerBack.rotation.y = Math.PI;
     archGroup.add(headerFace, headerBack);
     addProp(archGroup);
 

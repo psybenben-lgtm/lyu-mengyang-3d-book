@@ -5,10 +5,13 @@
 // ============================================================================
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { assembleExternalModelProtocol } from './externalModelProtocol.js';
 
 const DB_NAME = 'lr_studio_glb_db';
 const STORE_NAME = 'models';
 const loader = new GLTFLoader();
+loader.setMeshoptDecoder(MeshoptDecoder);
 
 function openDb() {
   return new Promise((resolve) => {
@@ -97,7 +100,7 @@ export async function clearAllGlbBuffers() {
   });
 }
 
-export function parseGlbArrayBuffer(arrayBuffer, { targetMaxHeight = 2.4 } = {}) {
+export function parseGlbArrayBuffer(arrayBuffer, { targetMaxHeight = 2.4, castShadow = false } = {}) {
   return new Promise((resolve, reject) => {
     loader.parse(
       arrayBuffer,
@@ -131,12 +134,13 @@ export function parseGlbArrayBuffer(arrayBuffer, { targetMaxHeight = 2.4 } = {})
 
         raw.traverse((o) => {
           if (o.isMesh) {
-            o.castShadow = true;
+            o.castShadow = Boolean(castShadow);
             o.receiveShadow = true;
           }
         });
         wrapper.add(raw);
-        resolve({ group: wrapper, origSize });
+        const controller = assembleExternalModelProtocol(wrapper, raw, gltf);
+        resolve({ group: wrapper, origSize, controller });
       },
       (err) => reject(err instanceof Error ? err : new Error(String(err || 'GLB parse failed')))
     );

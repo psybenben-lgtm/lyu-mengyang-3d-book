@@ -8,10 +8,10 @@
   "stages": [
     {
       "id": "entrance",
-      "x": -7.2,
-      "z": 21.4,
-      "rotDeg": 20,
-      "scale": 1,
+      "x": -7.6,
+      "z": 22.5,
+      "rotDeg": 17,
+      "scale": 1.06,
       "focusRadius": 6.2,
       "cam": {
         "pitchDeg": 47,
@@ -22,8 +22,8 @@
     },
     {
       "id": "gacha",
-      "x": 0,
-      "z": 0,
+      "x": 0.2,
+      "z": 0.1,
       "rotDeg": 0,
       "scale": 1,
       "focusRadius": 7.5,
@@ -64,29 +64,29 @@
     },
     {
       "id": "star_movement",
-      "x": -24.3,
-      "z": 11,
+      "x": -24.2,
+      "z": 11.4,
       "rotDeg": -119,
       "scale": 0.9,
       "focusRadius": 6,
       "cam": {
         "pitchDeg": 42,
-        "yawDeg": -30,
-        "zoom": 1.2,
+        "yawDeg": 47,
+        "zoom": 1.21,
         "blend": 0.6
       }
     },
     {
       "id": "tsinghua",
-      "x": -27,
-      "z": 2.9,
+      "x": -27.6,
+      "z": 2.8,
       "rotDeg": -98,
       "scale": 0.9,
       "focusRadius": 6.2,
       "cam": {
         "pitchDeg": 43,
-        "yawDeg": -26,
-        "zoom": 1.22,
+        "yawDeg": 53,
+        "zoom": 1.23,
         "blend": 0.6
       }
     },
@@ -99,8 +99,8 @@
       "focusRadius": 5.8,
       "cam": {
         "pitchDeg": 43,
-        "yawDeg": -28,
-        "zoom": 1.12,
+        "yawDeg": 14,
+        "zoom": 1.15,
         "blend": 0.62
       }
     },
@@ -113,8 +113,8 @@
       "focusRadius": 5.8,
       "cam": {
         "pitchDeg": 43,
-        "yawDeg": -28,
-        "zoom": 1.12,
+        "yawDeg": 14,
+        "zoom": 1.05,
         "blend": 0.62
       }
     },
@@ -127,8 +127,8 @@
       "focusRadius": 6.2,
       "cam": {
         "pitchDeg": 38,
-        "yawDeg": -24,
-        "zoom": 1.12,
+        "yawDeg": -4,
+        "zoom": 1.13,
         "blend": 0.68
       }
     },
@@ -180,11 +180,11 @@
       "z": -0.4,
       "rotDeg": 89,
       "scale": 0.84,
-      "focusRadius": 6,
+      "focusRadius": 5.4,
       "cam": {
-        "pitchDeg": 43,
-        "yawDeg": -28,
-        "zoom": 1.12,
+        "pitchDeg": 40,
+        "yawDeg": -52,
+        "zoom": 1.13,
         "blend": 0.6
       }
     },
@@ -211,8 +211,8 @@
       "focusRadius": 6.2,
       "cam": {
         "pitchDeg": 42,
-        "yawDeg": -28,
-        "zoom": 1.1,
+        "yawDeg": -97,
+        "zoom": 1.11,
         "blend": 0.6
       }
     },
@@ -238,9 +238,9 @@
       "scale": 0.76,
       "focusRadius": 10.8,
       "cam": {
-        "pitchDeg": 38,
-        "yawDeg": -26,
-        "zoom": 0.82,
+        "pitchDeg": 45,
+        "yawDeg": -43,
+        "zoom": 0.79,
         "blend": 0.72
       }
     },
@@ -260,8 +260,8 @@
     },
     {
       "id": "dream_space",
-      "x": 11.6,
-      "z": 10.6,
+      "x": 11.9,
+      "z": 10.3,
       "rotDeg": -38,
       "scale": 1,
       "focusRadius": 8.4,
@@ -302,22 +302,22 @@
   "standees": [
     {
       "id": "stand_flag_e",
-      "x": 22.8,
-      "z": 7.2,
+      "x": 25.6,
+      "z": 5,
       "rotDeg": 0,
       "scale": 1
     },
     {
       "id": "stand_boots_e",
-      "x": 15.8,
-      "z": -5.2,
+      "x": 18.4,
+      "z": -1.1,
       "rotDeg": 0,
       "scale": 1
     },
     {
       "id": "stand_trophy_w",
-      "x": -8.6,
-      "z": 2.2,
+      "x": -12.1,
+      "z": 8.2,
       "rotDeg": 0,
       "scale": 1
     },
@@ -453,20 +453,209 @@
   "stations": [],
   "groundTitles": [
     {
-      "id": "title_18",
-      "x": 9.2,
-      "z": -0.6,
+      "id": "title_03",
+      "x": -21.5,
+      "z": 9.7,
+      "rotDeg": -37,
+      "scale": 1
+    },
+    {
+      "id": "title_04",
+      "x": -24.8,
+      "z": 2.4,
+      "rotDeg": -97,
+      "scale": 1
+    },
+    {
+      "id": "title_05",
+      "x": -22.9,
+      "z": -4.7,
+      "rotDeg": -12,
+      "scale": 1
+    },
+    {
+      "id": "title_06",
+      "x": -19,
+      "z": -11.3,
+      "rotDeg": 33,
+      "scale": 1
+    },
+    {
+      "id": "title_07",
+      "x": -14.2,
+      "z": -17.6,
+      "rotDeg": -35,
+      "scale": 1
+    },
+    {
+      "id": "title_08",
+      "x": -5.9,
+      "z": -21.6,
+      "rotDeg": -20,
+      "scale": 1
+    },
+    {
+      "id": "title_09",
+      "x": 3.2,
+      "z": -21.6,
+      "rotDeg": 8,
+      "scale": 1
+    },
+    {
+      "id": "title_11",
+      "x": 19.8,
+      "z": -13.6,
+      "rotDeg": 53,
+      "scale": 1
+    },
+    {
+      "id": "title_12",
+      "x": 22.8,
+      "z": -7.6,
+      "rotDeg": 64,
+      "scale": 1
+    },
+    {
+      "id": "title_13",
+      "x": 24.3,
+      "z": -0.4,
+      "rotDeg": 88,
+      "scale": 1
+    },
+    {
+      "id": "title_14",
+      "x": 22.6,
+      "z": 7,
+      "rotDeg": 107,
+      "scale": 1
+    },
+    {
+      "id": "title_15",
+      "x": 19.7,
+      "z": 13.1,
       "rotDeg": 26,
       "scale": 1
+    },
+    {
+      "id": "title_16",
+      "x": 9.2,
+      "z": 19.2,
+      "rotDeg": 160,
+      "scale": 1
+    },
+    {
+      "id": "title_17",
+      "x": -16.5,
+      "z": 9,
+      "rotDeg": 21,
+      "scale": 1
+    },
+    {
+      "id": "title_18",
+      "x": 9.2,
+      "z": -1.3,
+      "rotDeg": 26,
+      "scale": 1
+    },
+    {
+      "id": "title_19",
+      "x": 4.8,
+      "z": 12.1,
+      "rotDeg": 35,
+      "scale": 0.92
     }
   ],
   "sceneryProps": [
+    {
+      "id": "lamp_01",
+      "x": -7.8,
+      "z": 4.5,
+      "rotDeg": 10,
+      "scale": 1
+    },
+    {
+      "id": "lamp_02",
+      "x": -1.6,
+      "z": 8.6,
+      "rotDeg": -173,
+      "scale": 1
+    },
+    {
+      "id": "lamp_05",
+      "x": 9,
+      "z": 6.6,
+      "rotDeg": 128,
+      "scale": 1
+    },
+    {
+      "id": "lamp_07",
+      "x": 15.8,
+      "z": 12.4,
+      "rotDeg": -180,
+      "scale": 1
+    },
+    {
+      "id": "lamp_08",
+      "x": 12.4,
+      "z": 14.8,
+      "rotDeg": -24,
+      "scale": 1
+    },
+    {
+      "id": "bench_01",
+      "x": -13.5,
+      "z": 14.1,
+      "rotDeg": 35,
+      "scale": 1
+    },
+    {
+      "id": "pavilion_01",
+      "x": -10.4,
+      "z": 13,
+      "rotDeg": -18,
+      "scale": 1
+    },
+    {
+      "id": "cart_01",
+      "x": -8.8,
+      "z": 13.4,
+      "rotDeg": -24,
+      "scale": 1
+    },
+    {
+      "id": "cart_02",
+      "x": 10.6,
+      "z": 2.2,
+      "rotDeg": -106,
+      "scale": 1
+    },
+    {
+      "id": "bunting_02",
+      "x": -1.6,
+      "z": 11,
+      "rotDeg": -82,
+      "scale": 1
+    },
+    {
+      "id": "ball_cluster_02",
+      "x": -8.1,
+      "z": 10,
+      "rotDeg": 0,
+      "scale": 1
+    },
     {
       "id": "plaza_corner_02",
       "x": 1,
       "z": -11.2,
       "rotDeg": 76,
       "scale": 1
+    },
+    {
+      "id": "plaza_corner_04",
+      "x": 2.7,
+      "z": 5.3,
+      "rotDeg": 145,
+      "scale": 0.96
     },
     {
       "id": "plaza_vending_01",
@@ -481,7 +670,202 @@
       "z": -6.7,
       "rotDeg": 30,
       "scale": 1
+    },
+    {
+      "id": "plaza_balloon_03",
+      "x": -6.6,
+      "z": 0.6,
+      "rotDeg": 30,
+      "scale": 1
+    },
+    {
+      "id": "zone_balloon_01",
+      "x": -19.2,
+      "z": -5.6,
+      "rotDeg": 26,
+      "scale": 1
+    },
+    {
+      "id": "zone_balloon_02",
+      "x": 7.6,
+      "z": -16.3,
+      "rotDeg": 26,
+      "scale": 1
+    },
+    {
+      "id": "zone_balloon_03",
+      "x": 12.2,
+      "z": 5.4,
+      "rotDeg": 26,
+      "scale": 1
+    },
+    {
+      "id": "entrance_arch",
+      "x": -7.1,
+      "z": 20.5,
+      "rotDeg": 20,
+      "scale": 1.02
+    },
+    {
+      "id": "entrance_kiosk",
+      "x": -12.6,
+      "z": 20.2,
+      "rotDeg": -14,
+      "scale": 1
+    },
+    {
+      "id": "entrance_bench",
+      "x": -7.2,
+      "z": 15.8,
+      "rotDeg": -71,
+      "scale": 1
+    },
+    {
+      "id": "entrance_holo",
+      "x": -2.4,
+      "z": 24.1,
+      "rotDeg": 72,
+      "scale": 1
+    },
+    {
+      "id": "entrance_sign",
+      "x": -12.1,
+      "z": 23.1,
+      "rotDeg": 17,
+      "scale": 1
+    },
+    {
+      "id": "entrance_lamp_l",
+      "x": -14.6,
+      "z": 21.4,
+      "rotDeg": 20,
+      "scale": 1
+    },
+    {
+      "id": "entrance_lamp_r",
+      "x": -2.4,
+      "z": 21.8,
+      "rotDeg": -160,
+      "scale": 1.1
+    },
+    {
+      "id": "entrance_tree_r",
+      "x": -1.9,
+      "z": 19.9,
+      "rotDeg": 20,
+      "scale": 1
     }
   ],
-  "customProps": []
+  "customProps": [
+    {
+      "id": "custom_lamp_01",
+      "type": "lamp",
+      "title": "custom_lamp_01 · 10号暖光路灯",
+      "x": -4.7,
+      "z": 8.3,
+      "rotDeg": 0,
+      "scale": 1
+    },
+    {
+      "id": "custom_lamp_02",
+      "type": "lamp",
+      "title": "custom_lamp_02 · 10号暖光路灯",
+      "x": -6,
+      "z": 12.7,
+      "rotDeg": 0,
+      "scale": 1
+    },
+    {
+      "id": "custom_mailbox_01",
+      "type": "mailbox",
+      "title": "custom_mailbox_01 · 复古小邮箱",
+      "x": -2.5,
+      "z": 13.7,
+      "rotDeg": 0,
+      "scale": 1
+    },
+    {
+      "id": "custom_fence_01",
+      "type": "fence",
+      "title": "custom_fence_01 · 奶油小篱笆",
+      "x": -3.5,
+      "z": 15.2,
+      "rotDeg": -71,
+      "scale": 1
+    },
+    {
+      "id": "custom_bush_01",
+      "type": "bush",
+      "title": "custom_bush_01 · 圆球花丛盆栽",
+      "x": -0.8,
+      "z": 9,
+      "rotDeg": 0,
+      "scale": 0.66
+    },
+    {
+      "id": "ext_yougeng_turnta_01",
+      "type": "external_glb",
+      "fileName": "yougeng_turntable_showcase_B (1).glb",
+      "url": "./models/studio/ext_yougeng_turnta_01.glb",
+      "title": "ext_yougeng_turnta_01 · 📦 yougeng_turntable_showcase_B (1).glb",
+      "x": 10.8,
+      "z": -14.3,
+      "rotDeg": -4,
+      "scale": 0.66
+    },
+    {
+      "id": "custom_lamp_03",
+      "type": "lamp",
+      "title": "custom_lamp_03 · 10号暖光路灯",
+      "x": 3.2,
+      "z": 8.3,
+      "rotDeg": 0,
+      "scale": 1
+    },
+    {
+      "id": "custom_lamp_04",
+      "type": "lamp",
+      "title": "custom_lamp_04 · 10号暖光路灯",
+      "x": 8.7,
+      "z": 2.2,
+      "rotDeg": -148,
+      "scale": 1
+    },
+    {
+      "id": "custom_lamp_05",
+      "type": "lamp",
+      "title": "custom_lamp_05 · 10号暖光路灯",
+      "x": -3.6,
+      "z": -18.5,
+      "rotDeg": 0,
+      "scale": 1
+    },
+    {
+      "id": "custom_lamp_06",
+      "type": "lamp",
+      "title": "custom_lamp_06 · 10号暖光路灯",
+      "x": 0.2,
+      "z": -18.6,
+      "rotDeg": -180,
+      "scale": 1
+    },
+    {
+      "id": "custom_tree_01",
+      "type": "tree",
+      "title": "custom_tree_01 · 黏土圆冠树",
+      "x": -3.9,
+      "z": -27.7,
+      "rotDeg": 0,
+      "scale": 1
+    },
+    {
+      "id": "custom_tree_02",
+      "type": "tree",
+      "title": "custom_tree_02 · 黏土圆冠树",
+      "x": 11.6,
+      "z": -25.3,
+      "rotDeg": 0,
+      "scale": 1
+    }
+  ]
 }

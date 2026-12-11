@@ -267,6 +267,23 @@ export const sfx = {
     tone('sine', 320, 860, 0.22, 0.11);
     noise(0.08, 0.05, 2200, 1.0);
   },
+  starDetent(starIdx = 1) {
+    const baseFreqs = [587.33, 783.99, 1046.5];
+    const f = baseFreqs[Math.min(2, Math.max(0, starIdx - 1))];
+    noise(0.08 + starIdx * 0.02, 0.12 + starIdx * 0.03, 1900 + starIdx * 500, 1.1);
+    tone('triangle', f * 0.5, f, 0.14, 0.11);
+    tone('sine', f, f * 1.5, 0.34, 0.12, 0.03);
+    if (starIdx === 3) {
+      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((freq, i) => {
+        tone('sine', freq, freq * 1.02, 0.45, 0.09, 0.04 + i * 0.035);
+      });
+    }
+  },
+  cardSwoosh() {
+    noise(0.32, 0.14, 1400, 0.65);
+    tone('sine', 280, 740, 0.28, 0.09);
+    tone('triangle', 560, 1120, 0.26, 0.06, 0.08);
+  },
   scanSweep() {
     tone('sine', 220, 960, 1.15, 0.08);
     tone('triangle', 440, 1320, 0.9, 0.035, 0.12);

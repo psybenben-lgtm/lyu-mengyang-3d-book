@@ -251,6 +251,7 @@ export class ExpeditionRailway {
     this.ridingPlayer = activeChar;
     sfx.trainWhistle?.();
     this.updateRideBanner();
+    this.onBoardStateChange?.(true);
   }
 
   alightTrain() {
@@ -267,17 +268,23 @@ export class ExpeditionRailway {
     this.ridingPlayer = null;
     this.hideRideBanner();
     sfx.pop?.(2);
+    this.onBoardStateChange?.(false);
     return { rider, x: outX, z: outZ };
   }
 
   updateRideBanner() {
     if (!this.ridingPlayer) return;
+    if (this.tourActive || getStoryDialogueUI().isOpen()) {
+      if (this.rideBar) this.rideBar.style.display = 'none';
+      return;
+    }
     if (!this.rideBar) {
       this.rideBar = document.createElement('div');
+      this.rideBar.id = 'train-ride-bar';
       this.rideBar.style.cssText = `
         position: fixed; bottom: max(76px, env(safe-area-inset-bottom, 76px)); left: 50%;
         transform: translateX(-50%); z-index: 41; display: flex; align-items: center; gap: 8px;
-        flex-wrap: wrap; justify-content: center;
+        flex-wrap: wrap; justify-content: center; max-width: min(94vw, 820px);
         background: rgba(252, 248, 238, 0.96); color: #3A322C;
         border: 2.5px solid #3A322C; border-radius: 999px; padding: 7px 14px;
         font-family: ${FONT}; font-size: 13px; box-shadow: 0 4px 0 #3A322C, 0 10px 24px rgba(0,0,0,0.18);
@@ -304,9 +311,13 @@ export class ExpeditionRailway {
       exitBtn.style.cssText = `border:1.5px solid #3A322C;background:#E0675A;color:#FFFDF8;border-radius:999px;padding:4px 11px;font-family:${FONT};font-size:12px;cursor:pointer;`;
       exitBtn.onclick = (e) => {
         e.stopPropagation();
-        const res = this.alightTrain();
-        if (res?.rider) {
-          res.rider.setPosition(res.x, res.z);
+        if (typeof this.onAlightRequest === 'function') {
+          this.onAlightRequest();
+        } else {
+          const res = this.alightTrain();
+          if (res?.rider) {
+            res.rider.setPosition(res.x, res.z);
+          }
         }
       };
       this.rideBar.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -1253,10 +1264,15 @@ export class ExpeditionRailway {
   }
 
   showTourBanner(txt) {
+    if (this.rideBar) this.rideBar.style.display = 'none';
+    if (getStoryDialogueUI().isOpen()) {
+      if (this.tourBanner) this.tourBanner.style.display = 'none';
+      return;
+    }
     if (!this.tourBanner) {
       this.tourBanner = document.createElement('div');
       this.tourBanner.style.cssText = `
-        position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%);
+        position: fixed; bottom: max(84px, env(safe-area-inset-bottom, 84px)); left: 50%; transform: translateX(-50%);
         z-index: 40; display: flex; align-items: center; gap: 10px;
         background: rgba(252, 248, 238, 0.94); color: #3A322C;
         border: 2.5px solid #3A322C; border-radius: 999px; padding: 8px 18px;
@@ -1280,6 +1296,7 @@ export class ExpeditionRailway {
 
   hideTourBanner() {
     if (this.tourBanner) this.tourBanner.style.display = 'none';
+    if (this.ridingPlayer && this.rideBar) this.rideBar.style.display = 'flex';
   }
 
   triggerBuild() {
@@ -1348,8 +1365,12 @@ export class ExpeditionRailway {
     }
     if (obj?.userData?.trainRideHit) {
       if (this.ridingPlayer) {
-        const res = this.alightTrain();
-        if (res?.rider) res.rider.setPosition(res.x, res.z);
+        if (typeof this.onAlightRequest === 'function') {
+          this.onAlightRequest();
+        } else {
+          const res = this.alightTrain();
+          if (res?.rider) res.rider.setPosition(res.x, res.z);
+        }
       } else {
         this.boardTrain(activeChar);
       }

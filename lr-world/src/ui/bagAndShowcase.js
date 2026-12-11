@@ -1573,7 +1573,7 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
       firstCard
         ? `<div class="bag-slot collected"><img src="${firstCard.meta?.image || ''}" alt="${firstCard.name}" style="border-radius:6px;"/><span class="slot-name">球星卡 ×${gachaCards.length}</span></div>`
         : `<div class="bag-slot"><span class="slot-empty">🃏</span><span class="slot-name" style="color:#ACA499">中央抽卡待抽取</span></div>`,
-      `<div class="bag-slot ${playerStore.profile?.serialNo ? 'collected' : ''}"><span class="slot-empty" style="font-size:18px;color:#5A524A;">${playerStore.profile?.serialNo || '🎟️'}</span><span class="slot-name">抽卡券 ×${playerStore.getGachaTickets?.() ?? 1}</span></div>`,
+      `<div class="bag-slot ${playerStore.profile?.serialNo ? 'collected' : ''}"><span class="slot-empty" style="font-size:18px;color:#5A524A;">${playerStore.profile?.serialNo || '🎟️'}</span><span class="slot-name">抽卡券 ×${playerStore.getGachaTickets?.() ?? 3}</span></div>`,
       `<div class="bag-slot wide ${visitedCount > 0 ? 'collected' : ''}"><div style="font-size:28px;margin-bottom:2px;">🗺️</div><span class="slot-name">已探索展区 ${visitedCount}/11</span></div>`,
     ];
     slotsEl.innerHTML = defs.join('');

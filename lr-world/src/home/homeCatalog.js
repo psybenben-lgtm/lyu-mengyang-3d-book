@@ -417,7 +417,7 @@ function buildCardPedestal(cardId) {
   glowCone.userData.noShadow = true;
   g.add(glowCone);
 
-  const cardObj = cardId ? MIXED_GACHA_CARDS.find((c) => c.id === cardId) || null : null;
+  const cardObj = cardId ? (MIXED_GACHA_CARDS.find((c) => c.id === cardId || c.id === `ani_${cardId}`) || null) : null;
   const cardPivot = new THREE.Group();
   cardPivot.position.y = 1.48;
 

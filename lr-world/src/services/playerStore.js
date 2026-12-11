@@ -7,6 +7,8 @@
 import { STARTER_UNLOCKED_HOME_PROPS, STARTER_HOME_ITEMS, HOME_PROPS_CATALOG } from '../home/homeCatalog.js';
 
 const PROFILE_KEY = 'lyu_player_profile_v1';
+export const INITIAL_GACHA_TICKETS = 3;
+export const STARDUST_PER_TICKET = 3;
 
 class LocalPlayerAdapter {
   async loadProfile() {
@@ -74,7 +76,7 @@ export class PlayerStore {
         createdAt: new Date().toISOString(),
         visitedStages: [],       // 已唤醒探索过的场景 ID
         inventory: [],           // 收集到的物品背包 [{ id, name, icon, acquiredAt, meta }]
-        stats: { goalsScored: 0, stepsWalked: 0, gachaTickets: 2, gachaDraws: 0, stardust: 0 },
+        stats: { goalsScored: 0, stepsWalked: 0, gachaTickets: INITIAL_GACHA_TICKETS, gachaDraws: 0, stardust: 0 },
         rewardGrants: ['welcome_ticket'], // 已发放过的抽卡券里程碑键，防止重复刷券
         home: {
           unlockedProps: [...STARTER_UNLOCKED_HOME_PROPS],
@@ -84,7 +86,7 @@ export class PlayerStore {
       await this.adapter.saveProfile(p);
     } else {
       p.stats = p.stats || { goalsScored: 0, stepsWalked: 0 };
-      if (typeof p.stats.gachaTickets !== 'number') p.stats.gachaTickets = 2;
+      if (typeof p.stats.gachaTickets !== 'number') p.stats.gachaTickets = INITIAL_GACHA_TICKETS;
       if (typeof p.stats.gachaDraws !== 'number') p.stats.gachaDraws = 0;
       if (typeof p.stats.stardust !== 'number') p.stats.stardust = 0;
       if (!Array.isArray(p.rewardGrants)) p.rewardGrants = ['welcome_ticket'];
@@ -145,6 +147,15 @@ export class PlayerStore {
     let changed = false;
     if (!this.profile.visitedStages.includes(stageId)) {
       this.profile.visitedStages.push(stageId);
+      // 首次打卡新展区节点：自动赠予 +1 星光值（满 3 点兑换 1 次抽卡机会）
+      if (stageId && stageId !== 'entrance' && stageId !== 'gacha') {
+        this.profile.stats = this.profile.stats || {};
+        this.profile.stats.stardust = (this.profile.stats.stardust || 0) + 1;
+        while (this.profile.stats.stardust >= STARDUST_PER_TICKET) {
+          this.profile.stats.stardust -= STARDUST_PER_TICKET;
+          this.profile.stats.gachaTickets = (this.profile.stats.gachaTickets || 0) + 1;
+        }
+      }
       changed = true;
     }
     const unlocked = this._unlockHomePropsForStageSync(stageId);
@@ -210,7 +221,7 @@ export class PlayerStore {
   }
 
   getGachaTickets() {
-    return this.profile?.stats?.gachaTickets ?? 2;
+    return this.profile?.stats?.gachaTickets ?? INITIAL_GACHA_TICKETS;
   }
 
   getStardust() {
@@ -221,8 +232,8 @@ export class PlayerStore {
     if (!this.profile) await this.init();
     this.profile.stats.stardust = (this.profile.stats.stardust || 0) + amount;
     let ticketsGranted = 0;
-    while (this.profile.stats.stardust >= 2) {
-      this.profile.stats.stardust -= 2;
+    while (this.profile.stats.stardust >= STARDUST_PER_TICKET) {
+      this.profile.stats.stardust -= STARDUST_PER_TICKET;
       this.profile.stats.gachaTickets = (this.profile.stats.gachaTickets || 0) + 1;
       ticketsGranted++;
     }
@@ -235,7 +246,7 @@ export class PlayerStore {
     return this.grantGachaTicket(count, reasonKey);
   }
 
-  getUnlockedCardCounts(total = 7) {
+  getUnlockedCardCounts(total = 37) {
     const owned = this.getCollectedCardIds();
     return { owned: owned.size, total };
   }
@@ -248,6 +259,29 @@ export class PlayerStore {
   getCollectedCardIds() {
     const inv = this.profile?.inventory || [];
     return new Set(inv.filter(x => x.category === 'gacha_card').map(x => x.id.replace(/^card_/, '')));
+  }
+
+  getCardFinish(cardId) {
+    const inv = this.profile?.inventory || [];
+    const found = inv.find((x) => x.category === 'gacha_card' && (x.id === `card_${cardId}` || x.meta?.cardId === cardId));
+    return found?.meta?.finish || 'normal';
+  }
+
+  async recordCardFinish(cardId, finishKey, rank = 0) {
+    if (!this.profile) await this.init();
+    const inv = this.profile.inventory || [];
+    const found = inv.find((x) => x.category === 'gacha_card' && (x.id === `card_${cardId}` || x.meta?.cardId === cardId));
+    if (!found) return false;
+    found.meta = found.meta || {};
+    const curRank = found.meta.finishRank ?? 0;
+    if (rank > curRank || !found.meta.finish) {
+      found.meta.finish = finishKey;
+      found.meta.finishRank = rank;
+      await this.adapter.saveProfile(this.profile);
+      this.emit();
+      return true;
+    }
+    return false;
   }
 
   // 发放抽卡兑换券（带幂等里程碑键 reasonKey）
