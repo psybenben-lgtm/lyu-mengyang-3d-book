@@ -4,6 +4,11 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 // Each joint carries one painted clay mesh. The little figures in the terraces share their moulds.
 const clay = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .81 });
 const clayBall = new THREE.SphereGeometry(1, 20, 14);
+// At crowd scale the head is ~10px across. Keep the same face and ear moulds
+// but spend geometry on the silhouette, not on tiny eyes and paws.
+const crowdBall = new THREE.SphereGeometry(1,5,4);
+const crowdHead = new THREE.SphereGeometry(1,9,6);
+const crowdEar = new THREE.ConeGeometry(1,2,6).translate(0,.15,0);
 const tinyBall = new THREE.SphereGeometry(1, 10, 8);
 const cream = 0xfff1db, ink = 0x352b37, rose = 0xedaa9c;
 const coats = {
@@ -64,6 +69,10 @@ function sculpt(parent, tiny = false) {
   const forms = [];
   const transform = new THREE.Object3D();
   function form(color, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0, shape = tiny ? tinyBall : clayBall) {
+    if (tiny === 'stand') {
+      if (shape === tinyBall) shape = sx > .25 ? crowdHead : crowdBall;
+      else if (shape === pointedEar) shape = crowdEar;
+    }
     const geo = shape.clone();
     geo.clearGroups();
     geo.deleteAttribute('uv');
@@ -239,26 +248,23 @@ export function poseAnimal(actor, x, z, y, yaw, lean, stride, arms, tilt = 0) {
 
 export function animateVisitor(actor, player) {
   const { head, limbs, tail } = actor;
-  const parts = player?.parts || {};
-  head.rotation.set((parts.Head?.rotation.x ?? 0)-.14, 0, parts.Head?.rotation.z ?? 0);
-  const stride = Math.sin(player?.walkPhase || 0) * (player?.walkW || 0);
+  head.rotation.set((player.parts.Head?.rotation.x ?? 0)-.14, 0, player.parts.Head?.rotation.z ?? 0);
   for (const {side,arm,leg} of limbs) {
     const suffix = side < 0 ? 'R' : 'L';
-    const sourceArm = parts['Arm'+suffix];
-    const sourceLeg = parts['Leg'+suffix];
-    arm.rotation.set(sourceArm ? sourceArm.rotation.x : -stride * side * .45, 0, side*.23+(sourceArm?.rotation.z ?? 0));
-    leg.rotation.x = sourceLeg ? sourceLeg.rotation.x : stride * side * .55;
+    const sourceArm = player.parts['Arm'+suffix];
+    arm.rotation.set(sourceArm?.rotation.x ?? 0,0,side*.23+(sourceArm?.rotation.z ?? 0));
+    leg.rotation.x = player.parts['Leg'+suffix]?.rotation.x ?? 0;
   }
-  tail.rotation.y = .12*Math.sin((player?.time || 0)*3.1)+.38*Math.sin(player?.walkPhase || 0)*(player?.walkW || 0);
+  tail.rotation.y = .12*Math.sin(player.time*3.1)+.38*Math.sin(player.walkPhase)*player.walkW;
 }
 
 const fanHeads = new Map();
-export function makeAnimalRow(parent, fans) {
+export function makeAnimalRow(parent, fans, detail = true) {
   const figures = joint(parent);
   for (const { species, top, raised, x } of fans) {
     const mould = joint(figures,x);
     const c = coats[species];
-    const { form, finish } = sculpt(mould, true);
+    const { form, finish } = sculpt(mould, detail);
     form(top.color,0,.182,.002,.115,.125,.091);
     form(cream,0,.254,.008,.076,.031,.076);
     for (const s of [-1,1]) {
@@ -267,15 +273,16 @@ export function makeAnimalRow(parent, fans) {
       form(c.muzzle,s*(raised?.152:.130),raised?.355:.142,.016,.037,.038,.040);
     }
     finish();
-    if (!fanHeads.has(species)) {
+    const key = species + detail;
+    if (!fanHeads.has(key)) {
       const head = new THREE.Group();
       head.position.set(0,.370,.009);
       head.scale.setScalar(.52);
       head.rotation.x = -.14;
-      makeHead(head,species,c,true);
-      fanHeads.set(species,head);
+      makeHead(head,species,c,detail);
+      fanHeads.set(key,head);
     }
-    mould.add(fanHeads.get(species).clone());
+    mould.add(fanHeads.get(key).clone());
   }
   // The whole row bounces together. Keep shared vertices and submit one draw call.
   figures.updateWorldMatrix(true,true);

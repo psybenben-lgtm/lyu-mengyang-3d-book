@@ -329,14 +329,26 @@ async function main() {
     }
 
     // -----------------------------------------------------------------------
-    // 9. 09_origin_station.png — 外环 2017·08 始发大站（图 1 车站风格 + 火车同框）
+    // 9. 09_birdseye_to_roam.png — 鸟瞰预览(detail=0) -> 平滑推镜入漫游(detail=1)
     // -----------------------------------------------------------------------
     {
       const page = await context.newPage();
-      attachErrorListeners(page, '09_origin_station');
-      await page.goto(`${baseUrl}/?qa=origin_station`, { waitUntil: 'domcontentloaded' });
+      attachErrorListeners(page, '09_birdseye_to_roam');
+      await page.goto(`${baseUrl}/?qa=birdseye_to_roam`, { waitUntil: 'domcontentloaded' });
       await waitForAppReady(page, 1200);
-      const out09 = path.join(QA_DIR, '09_origin_station.png');
+      const beforeExit = await page.evaluate(() => ({
+        overviewMode: Boolean(window.__OVERVIEW_MODE__?.()),
+        detailLevel: window.__WORLD_DETAIL_LEVEL__?.() ?? -1,
+      }));
+      await page.click('#ov-exit-btn');
+      await page.waitForFunction(() => (window.__WORLD_DETAIL_LEVEL__?.() ?? 0) >= 0.99, { timeout: 12000 });
+      await page.waitForTimeout(300);
+      const afterExit = await page.evaluate(() => ({
+        overviewMode: Boolean(window.__OVERVIEW_MODE__?.()),
+        detailLevel: window.__WORLD_DETAIL_LEVEL__?.() ?? -1,
+      }));
+      summary.checks.birdseyeToRoam = { beforeExit, afterExit };
+      const out09 = path.join(QA_DIR, '09_birdseye_to_roam.png');
       await page.screenshot({ path: out09 });
       summary.screenshots.push(out09);
       await page.close();

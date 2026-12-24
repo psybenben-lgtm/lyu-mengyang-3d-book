@@ -1,0 +1,88 @@
+/* Same paw calendar as the single-day exhibits. The two tiles show the start and end years. */
+.event-pin[data-stage=cup2034][data-phase=open] .event-heading[data-layout] time.year-range span::before {
+  content:"–"; margin:0 .12em;
+}
+.event-pin[data-stage=cup2034][data-phase=open] .exhibit-ticket[data-layout=paws] {
+  --open-size:min(2.35vw,3.05vh,33px);
+}
+.event-pin[data-stage=cup2034][data-phase=open] .exhibit-ticket[data-layout=paws] h2 time {
+  font-size:max(12px,.52em);left:-.44em;
+}
+.exhibit-letter.year-album .event-heading[data-layout] time.year-range span::before { content:none; }
+.exhibit-letter.year-album .event-heading[data-layout] time.year-range b {
+  font-size:1em; padding-bottom:.22em; border-bottom:1px dashed #f7ceae;
+}
+.exhibit-letter.year-album .event-heading[data-layout] time.year-range span { font-size:1em; }
+.exhibit-letter.year-album[data-layout] .letter-layout .letter-album nav {gap:8px}
+.exhibit-letter.year-album[data-layout] article .letter-layout .letter-thumbs {
+  display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;flex:1;
+}
+.exhibit-letter.year-album[data-layout] article .letter-thumbs button {
+  padding:0; height:37px; min-width:0; width:100%; background:#f2e7ce; color:#5e4b38;
+  box-shadow:0 2px #d6bc9c; border:1px solid #dec6a6; border-radius:9px; transform:none;
+}
+.exhibit-letter.year-album[data-layout] article .letter-thumbs button span {
+  font:800 clamp(12px,1.01vw,15px)/1 Arial,sans-serif;display:inline;color:inherit;
+}
+.exhibit-letter.year-album[data-layout] article .letter-thumbs button[aria-current=true] {
+  background:#aa5d54;color:#fffef4;box-shadow:0 2px #854b43;border-color:#854b43;
+  transform:translateY(-2px) rotate(-2deg);outline:none;
+}
+.exhibit-letter.year-album[data-layout] article .letter-thumbs button:focus-visible {outline:2px solid #283a4c}
+.exhibit-letter.year-album[data-layout] article .letter-thumbs button:not([aria-current=true]):hover {background:#ffdfa1;}
+.exhibit-letter.year-album[data-layout] article .letter-index {letter-spacing:0}
+.exhibit-letter.year-album[data-layout] article footer {font-size:13px}
+.exhibit-letter.year-album[data-layout] article .letter-album figcaption {padding-left:22px;}
+.exhibit-letter.year-album[data-layout] article header .event-trim {right:48px;top:2px;width:28px;height:28px;}
+.exhibit-letter.year-album[data-layout] article .event-heading h2 {font-size:clamp(18px,1.9vw,27px)}
+.cup-read-hint {
+  position:absolute;transform:translateX(-50%) rotate(-2deg);
+  font:bold clamp(13px,1.21vw,19px)/1.25 var(--display);
+  pointer-events:auto;touch-action:manipulation;cursor:pointer;
+  color:#2a455b;background:#fff9e6;border:1.6px solid #795431;
+  border-radius:.63em .44em .66em .45em;box-shadow:0 2px #d5a369,0 3px #76503a;
+  padding:.28em .58em;white-space:nowrap;
+}
+.cup-read-hint::before {
+  content:"";position:absolute;width:10px;height:10px;top:-6px;left:calc(50% - 5px);
+  background:inherit;border:solid #795431;border-width:1.6px 0 0 1.6px;transform:rotate(45deg)
+}
+.cup-read-hint:hover,.cup-read-hint:focus-visible {background:#ffe6af}
+.cup-read-hint::after {content:"";position:absolute;inset:-9px;}
+@media (orientation:portrait) {
+  .event-pin[data-stage=cup2034][data-phase=open] .exhibit-ticket[data-layout=paws] {
+    --open-size:min(5.2vw,3.35vh,30px)
+  }
+}
+@media(max-width:1050px) and (orientation:landscape) {
+  .event-pin[data-stage=cup2034][data-phase=open] .exhibit-ticket[data-layout=paws] {
+    --open-size:min(2.55vw,3.51vh,25px)
+  }
+}
+@media(max-width:990px){
+  .exhibit-letter.year-album[data-layout] article .letter-layout .letter-thumbs {
+    grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;
+  }
+  .exhibit-letter.year-album[data-layout] article .letter-thumbs button {height:31px}
+  .exhibit-letter.year-album[data-layout] article .letter-thumbs button span {font-size:14px}
+}
+@media(max-width:760px){
+  .exhibit-letter.year-album[data-layout] article .event-heading h2 {font-size:clamp(14px,4.55vw,23px);}
+  .exhibit-letter.year-album[data-layout] article header .event-trim {display:none}
+  .exhibit-letter.year-album[data-layout] article .letter-layout .letter-album figcaption {font-size:13px}
+  .exhibit-letter.year-album[data-layout] article .letter-album figure {margin-bottom:16px;}
+  .exhibit-letter.year-album[data-layout] article .letter-layout .letter-copy {font-size:15px}
+  .exhibit-letter.year-album[data-layout] article .letter-layout h3 {font-size:20px}
+}
+@media(max-width:380px),(max-height:520px){
+  .event-pin[data-stage=cup2034][data-phase=open] .exhibit-ticket[data-layout=paws] h2 time.year-range {
+    flex-direction:column;font-size:11px;line-height:1;left:.2em;gap:2px;border-radius:8px;
+    top:-.38em;padding:.26em .52em;
+  }
+  .event-pin[data-stage=cup2034][data-phase=open] .exhibit-ticket[data-layout=paws] h2 time.year-range span::before {content:none;}
+  .event-pin[data-stage=cup2034][data-phase=open] .exhibit-ticket[data-layout=paws] .event-binding {
+    top:1.65em;height:calc(100% - 1.69em)
+  }
+  .event-pin[data-stage=cup2034][data-phase=open] .exhibit-ticket[data-layout=paws] p {font-size:10.5px;}
+}
+.exhibit-letter.year-album[data-layout] article .letter-thumbs button {display:grid;place-items:center;line-height:1}

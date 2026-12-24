@@ -64,6 +64,7 @@ export function mountStudioInspector({
     })();
 
   let visible = isStudioUrl;
+  if (typeof window !== 'undefined') window.__STUDIO_OPEN__ = () => visible;
   let dragEnabled = true;
   let previewingCam = false;
   let currentCat = 'stages';
@@ -377,38 +378,38 @@ export function mountStudioInspector({
           }
           return;
         }
+        if (typeof obj.setPosition === 'function') {
+          obj.setPosition(item.x, item.z, item.rotDeg);
+        }
         if (typeof item.rotDeg === 'number') obj.rotY = -degToRad(item.rotDeg);
         if (typeof item.scale === 'number') {
           obj.scale = item.scale;
-          if (obj.house) obj.house.scale.setScalar(item.scale);
+          if (typeof obj.setScale === 'function') {
+            obj.setScale(item.scale);
+          } else if (obj.house) {
+            obj.house.scale.setScalar(item.scale);
+          } else if (obj.root) {
+            obj.root.scale.setScalar(item.scale);
+          }
         }
-        if (obj.root) {
+        if (obj.root && typeof obj.setPosition !== 'function') {
           obj.root.position.set(item.x, 0, item.z);
           if (typeof obj.rotY === 'number') obj.root.rotation.y = obj.rotY;
         }
+        obj.root?.updateMatrixWorld?.(true);
         obj.syncColliders?.(obj.state === 'building' || obj.state === 'ready');
-        if (item.id === 'stadium_2034') {
-          const cup = registry.stages?.get('cup2034');
-          if (cup) {
-            cup.cx = item.x + 0.35;
-            cup.cz = item.z;
-            cup.rotY = obj.rotY;
-            cup.scale = 0.78 * (item.scale ?? 1.0);
-            if (cup.root) {
-              cup.root.position.set(cup.cx, 0, cup.cz);
-              cup.root.rotation.y = cup.rotY;
-            }
-            if (cup.house) cup.house.scale.setScalar(cup.scale);
-          }
-        }
       }
     } else if (cat === 'stations') {
       const st = registry.stations?.get(item.id);
       if (st?.stGrp) {
+        const sc = item.scale ?? 1.0;
+        const hidden = Boolean(item.hidden);
         st.stGrp.position.set(item.x, 0, item.z);
         st.stGrp.rotation.y = -degToRad(item.rotDeg || 0);
-        st.stGrp.scale.setScalar(item.scale ?? 1.0);
-        st.stGrp.visible = !item.hidden;
+        st.stGrp.scale.setScalar(sc);
+        st.stGrp.userData.studioScale = sc;
+        st.stGrp.userData.studioHidden = hidden;
+        st.stGrp.visible = !hidden;
         st.hit?.position.set(item.x, 1.2, item.z);
       }
     } else if (cat === 'groundTitles') {
@@ -593,7 +594,7 @@ export function mountStudioInspector({
     saveManifestOverrides(manifest);
   }
 
-  const DISK_SIG_KEY = 'lyu_studio_disk_sig_v1';
+  const DISK_SIG_KEY = 'lyu_studio_disk_sig_v2';
   function hashLayoutText(str) {
     let h = 2166136261;
     const s = String(str || '');
@@ -628,42 +629,47 @@ export function mountStudioInspector({
       restoreCustomProp(cp);
     });
 
-    const isLocalDev =
-      typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
-    const hasLocalStorageOverride =
-      typeof localStorage !== 'undefined' &&
-      Object.keys(localStorage).some((k) => k.startsWith('lyu_book_manifest_overrides'));
-    const prevDiskSig = typeof localStorage !== 'undefined' ? localStorage.getItem(DISK_SIG_KEY) : null;
+    const studioMode =
+      typeof location !== 'undefined' && new URLSearchParams(location.search).get('studio') === '1';
+    if (studioMode) {
+      const isLocalDev =
+        typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+      const hasLocalStorageOverride =
+        typeof localStorage !== 'undefined' &&
+        Object.keys(localStorage).some((k) => k.startsWith('lyu_book_manifest_overrides'));
+      const prevDiskSig = typeof localStorage !== 'undefined' ? localStorage.getItem(DISK_SIG_KEY) : null;
 
-    fetch('./studio-layout.json', { cache: 'no-store' })
-      .then((r) => (r.ok ? r.text() : null))
-      .then((rawText) => {
-        if (!rawText) return;
-        let diskData = null;
-        try {
-          diskData = JSON.parse(rawText);
-        } catch (_) {
-          return;
-        }
-        if (!diskData || typeof diskData !== 'object') return;
-        const diskSig = hashLayoutText(rawText);
-        const shouldApplyDisk = !isLocalDev || !hasLocalStorageOverride || diskSig !== prevDiskSig;
-        if (!shouldApplyDisk) return;
-
-        applySnapshotObject(diskData, { resetDiffLists: true });
-        try {
-          localStorage.setItem(DISK_SIG_KEY, diskSig);
-          if (!isLocalDev) {
-            Object.keys(localStorage)
-              .filter((k) => k.startsWith('lyu_book_manifest_overrides'))
-              .forEach((k) => localStorage.removeItem(k));
-          } else {
-            persistManifest();
+      fetch('./studio-layout.json', { cache: 'no-store' })
+        .then((r) => (r.ok ? r.text() : null))
+        .then((rawText) => {
+          if (!rawText) return;
+          let diskData = null;
+          try {
+            diskData = JSON.parse(rawText);
+          } catch (_) {
+            return;
           }
-        } catch (_) {}
-        onAfterApplyLayout?.();
-      })
-      .catch(() => {});
+          if (!diskData || typeof diskData !== 'object') return;
+          if (diskData.version !== manifest.version) return;
+          const diskSig = hashLayoutText(rawText);
+          const shouldApplyDisk = !isLocalDev || !hasLocalStorageOverride || diskSig !== prevDiskSig;
+          if (!shouldApplyDisk) return;
+
+          applySnapshotObject(diskData, { resetDiffLists: true });
+          try {
+            localStorage.setItem(DISK_SIG_KEY, diskSig);
+            if (!isLocalDev) {
+              Object.keys(localStorage)
+                .filter((k) => k.startsWith('lyu_book_manifest_overrides'))
+                .forEach((k) => localStorage.removeItem(k));
+            } else {
+              persistManifest();
+            }
+          } catch (_) {}
+          onAfterApplyLayout?.();
+        })
+        .catch(() => {});
+    }
   }
 
   function updateSelectionRing() {
@@ -672,8 +678,8 @@ export function mountStudioInspector({
       return;
     }
     const items = getItemsForCategory(currentCat);
-    const item = items.find((it) => (it.id || 'sea_bay') === currentId) || items[0];
-    if (!item) {
+    const item = items.find((it) => (it.id || 'sea_bay') === currentId);
+    if (!item || item.hidden) {
       selGroup.visible = false;
       return;
     }
@@ -913,6 +919,9 @@ export function mountStudioInspector({
       <button id="st-overview" style="${btnCss}background:#4D7EA8;">🗺 俯瞰</button>
     </div>
 
+    <div style="margin-bottom:5px;">
+      <input id="st-filter-input" type="search" placeholder="🔍 筛选板块/小亭子/路灯/花丛/雕塑..." style="width:100%;box-sizing:border-box;background:#2C2A32;color:#F7F3E9;border:1px solid #555;border-radius:7px;padding:4px 8px;font-size:11px;" />
+    </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
       <select id="st-cat" style="background:#2C2A32;color:#F7F3E9;border:1px solid #555;border-radius:7px;padding:4px 6px;font-size:11px;"></select>
       <select id="st-item" style="background:#2C2A32;color:#F7F3E9;border:1px solid #555;border-radius:7px;padding:4px 6px;font-size:11px;"></select>
@@ -936,7 +945,7 @@ export function mountStudioInspector({
       </div>
       <div id="st-scale-row" style="display:flex;align-items:center;gap:6px;">
         <span style="width:44px;">缩放</span>
-        <input id="st-scale" type="range" min="0.40" max="2.40" step="0.02" style="flex:1;" />
+        <input id="st-scale" type="range" min="0.20" max="3.00" step="0.02" style="flex:1;" />
         <input id="st-scale-num" type="number" step="0.02" style="${numInputCss}" />
       </div>
     </div>
@@ -1056,6 +1065,7 @@ export function mountStudioInspector({
   const elCamBlendNum = $('#st-cam-blend-num');
   const elCamPreviewBtn = $('#st-cam-preview');
   const elCamCaptureBtn = $('#st-cam-capture');
+  const elFilterInput = $('#st-filter-input');
 
   function syncCamPreview() {
     if (previewingCam && visible && currentCat === 'stages' && currentId) {
@@ -1135,7 +1145,7 @@ export function mountStudioInspector({
       ['stages', `大展区板块 (${manifest.stages?.length || 0})`],
       ['stations', `外环车站 (${stationList.length})`],
       ['groundTitles', `手绘地标 (${groundTitleList.length})`],
-      ['sceneryProps', `园内造景 (${sceneryPropList.length})`],
+      ['sceneryProps', `远景缩略与园内造景 (${sceneryPropList.length})`],
       ['customProps', `仓库与外部件 (${customPropList.length})`],
       ['outfitStations', `里程碑站点 (${manifest.outfitStations?.length || 0})`],
       ['seaBay', '东南海湾 (1)'],
@@ -1218,7 +1228,11 @@ export function mountStudioInspector({
   }
 
   function populateItems() {
-    const items = getItemsForCategory(currentCat);
+    const q = (elFilterInput?.value || '').trim().toLowerCase();
+    const allItems = getItemsForCategory(currentCat);
+    const items = q
+      ? allItems.filter((it) => (`${it.id || ''} ${it.title || ''} ${it.label || ''}`).toLowerCase().includes(q))
+      : allItems;
     elItem.innerHTML = '';
     items.forEach((it) => {
       const opt = document.createElement('option');
@@ -1232,6 +1246,10 @@ export function mountStudioInspector({
     }
     elItem.value = currentId;
     syncSlidersFromItem();
+  }
+
+  if (elFilterInput) {
+    elFilterInput.oninput = () => populateItems();
   }
 
   function setStatus(msg, ok = true) {
@@ -1269,13 +1287,37 @@ export function mountStudioInspector({
     if (!item) return;
     const xVal = parseFloat(elXNum.value);
     const zVal = parseFloat(elZNum.value);
-    if (Number.isFinite(xVal)) elX.value = xVal;
-    if (Number.isFinite(zVal)) elZ.value = zVal;
+    const cur = getItemCoords(currentCat, item);
+    const nextX = Number.isFinite(xVal) ? xVal : cur.x;
+    const nextZ = Number.isFinite(zVal) ? zVal : cur.z;
+    setItemXY(currentCat, item, nextX, nextZ);
+    elX.value = nextX;
+    elZ.value = nextZ;
+    elXNum.value = round1(nextX);
+    elZNum.value = round1(nextZ);
+
     const rVal = parseFloat(elRotNum.value);
-    if (Number.isFinite(rVal)) elRot.value = rVal;
-    const sVal = parseFloat(elScaleNum.value);
-    if (Number.isFinite(sVal)) elScale.value = sVal;
-    applySliderEdits();
+    if (currentCat === 'seaBay') {
+      const nextR = Number.isFinite(rVal) ? Math.max(8, rVal) : (item.bayRadius ?? 20.0);
+      item.bayRadius = round1(nextR);
+      elRot.value = item.bayRadius;
+      elRotNum.value = item.bayRadius;
+    } else {
+      const nextRot = Number.isFinite(rVal) ? rVal : (item.rotDeg ?? 0);
+      item.rotDeg = round1(nextRot);
+      elRot.value = item.rotDeg;
+      elRotNum.value = item.rotDeg;
+      if (['stages', 'stations', 'groundTitles', 'sceneryProps', 'customProps', 'standees', 'decals'].includes(currentCat)) {
+        const sVal = parseFloat(elScaleNum.value);
+        const nextScale = Number.isFinite(sVal) ? Math.max(0.05, sVal) : (item.scale ?? 1.0);
+        item.scale = round2(nextScale);
+        elScale.value = item.scale;
+        elScaleNum.value = item.scale;
+      }
+    }
+    syncLiveObject(currentCat, item);
+    updateSelectionRing();
+    markDirty(`已调整 ${currentId} (${round1(nextX)}, ${round1(nextZ)})，请点「保存本地」`);
   }
 
   elCat.onchange = () => {
@@ -1662,6 +1704,7 @@ export function mountStudioInspector({
 
   function setVisible(flag) {
     visible = !!flag;
+    window.__STUDIO_OPEN__ = () => visible;
     panel.style.display = visible ? 'block' : 'none';
     if (!visible) {
       dropOverlay.style.display = 'none';

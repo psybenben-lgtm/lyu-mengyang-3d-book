@@ -5,6 +5,7 @@
 
 import { roughLine, subdivide, crayonGrain, rng, FONT } from '../textures.js';
 import { sfx } from '../audio.js';
+import { surfMedalArt } from '../scenes/surfCupStory.js';
 
 // 绘制手绘水彩铅笔/蜡笔风「9号蓝白条纹球衣」贴纸画布
 export function makeHandDrawnJerseyCanvas(size = 320) {
@@ -1010,16 +1011,61 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
       box-shadow: 0 2px 6px rgba(0,0,0,0.18);
       z-index: 4;
     }
-    .quick-nav-pills {
-      display: flex;
+    .gacha-coral-btn.ticket-gain-pulse {
+      animation: gachaTicketPulse 0.65s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    @keyframes gachaTicketPulse {
+      0% { transform: scale(1); filter: drop-shadow(0 5px 10px rgba(72, 56, 32, 0.22)); }
+      45% { transform: scale(1.22) translateY(-6px); filter: drop-shadow(0 8px 22px rgba(243, 168, 51, 0.85)); }
+      100% { transform: scale(1); filter: drop-shadow(0 5px 10px rgba(72, 56, 32, 0.22)); }
+    }
+    .ticket-fly-token {
+      position: fixed;
+      z-index: 95;
+      pointer-events: none;
+      display: inline-flex;
       align-items: center;
-      gap: 8px;
-      overflow-x: auto;
-      max-width: calc(100vw - 365px);
-      padding: 4px 10px 4px 2px;
-      scrollbar-width: none;
-      -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 18px), transparent 100%);
-      mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 18px), transparent 100%);
+      gap: 4px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #FFF7D6 0%, #F7C956 100%);
+      border: 2px solid #7A4E10;
+      color: #4D2F05;
+      font-family: "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif;
+      font-size: 13.5px;
+      font-weight: 800;
+      box-shadow: 0 6px 18px rgba(182, 118, 24, 0.38);
+      transform: translate(-50%, -50%);
+      will-change: left, top, transform, opacity;
+    }
+    .ticket-gain-toast {
+      position: fixed;
+      z-index: 94;
+      pointer-events: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 13px;
+      border-radius: 14px;
+      background: #FFFBF2;
+      border: 2px solid #D8AE52;
+      color: #5A3A0E;
+      font-family: "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif;
+      font-size: 12.5px;
+      font-weight: 700;
+      box-shadow: 0 6px 18px rgba(58, 50, 44, 0.22);
+      white-space: nowrap;
+      animation: ticketToastPop 2.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes ticketToastPop {
+      0% { opacity: 0; transform: translateY(10px) scale(0.86); }
+      14% { opacity: 1; transform: translateY(0) scale(1.04); }
+      24% { transform: translateY(0) scale(1); }
+      82% { opacity: 1; transform: translateY(-2px) scale(1); }
+      100% { opacity: 0; transform: translateY(-12px) scale(0.96); }
+    }
+    .quick-nav-pills {
+      display: none;
     }
     .quick-nav-pills::-webkit-scrollbar { display: none; }
     .qnav-pill {
@@ -1353,6 +1399,8 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
   const jerseyCanvas = makeHandDrawnJerseyCanvas(360);
   const jerseyDataURL = jerseyCanvas.toDataURL('image/png');
   const starThumbDataURL = makeHandDrawnStarCanvas('', 180).toDataURL('image/png');
+  const starCup2018DataURL = makeHandDrawnStarCanvas('2018', 180).toDataURL('image/png');
+  const surfMedalDataURL = surfMedalArt().toDataURL('image/png');
   const trophyCanvas = makeTrophyStickerCanvas();
   const trophyDataURL = trophyCanvas.toDataURL('image/png');
   let realScarfImg = null;
@@ -1404,14 +1452,15 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
       <span class="gc-ticket-dot" id="dock-ticket-dot">1</span>
     </button>
     <div class="left-dock-stack">
-      <button type="button" class="star-quest-pill" id="dock-star-quest-pill" title="查看星章收集任务并直达对应站台">⭐ 星章任务 <b id="dock-star-count">0</b>/8 · 领抽卡券</button>
+      <button type="button" class="star-quest-pill" id="dock-star-quest-pill" title="打开公园七大板块导览"><span id="dock-star-count" style="display:none">0</span>🗺 板块导览 · 8 大去处</button>
       <div class="quick-nav-pills" id="quick-nav-pills">
         <button type="button" class="qnav-pill" data-jump="entrance">🚪 入园口</button>
-        <button type="button" class="qnav-pill" data-jump="expedition">🚂 十周年列车</button>
         <button type="button" class="qnav-pill" data-jump="gacha">🎰 星光抽卡台</button>
         <button type="button" class="qnav-pill" data-jump="stadium_2034">🏟 2034赛场</button>
+        <button type="button" class="qnav-pill" data-jump="locker">👕 更衣室</button>
         <button type="button" class="qnav-pill" data-jump="brand_reserved">🤝 同行者大道</button>
         <button type="button" class="qnav-pill" data-jump="dream_space">✨ 造梦空间</button>
+        <button type="button" class="qnav-pill" data-jump="sea_bay">⚓ 出海码头</button>
       </div>
     </div>
   `;
@@ -1422,22 +1471,22 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
   starQuestPop.className = 'star-quest-popover';
   starQuestPop.id = 'star-quest-popover';
   starQuestPop.innerHTML = `
-    <div class="sq-head"><span>⭐ 十周年星章收集任务</span><button type="button" id="sq-close" style="border:none;background:none;font-size:16px;cursor:pointer;color:#3A322C;">✕</button></div>
-    <div class="sq-sub">每在远征站台点亮收集 <b>2 颗星章</b>，立即获赠 <b>+1 张抽卡券 🎟</b>！（点击条目直达）</div>
+    <div class="sq-head"><span>🗺 公园七大板块导览</span><button type="button" id="sq-close" style="border:none;background:none;font-size:16px;cursor:pointer;color:#3A322C;">✕</button></div>
+    <div class="sq-sub">点击任一板块立即前往漫游探索，体验全部微缩机关与彩蛋！</div>
     <div class="sq-list" id="sq-list"></div>
   `;
   starQuestPop.addEventListener('pointerdown', (e) => e.stopPropagation());
   document.body.appendChild(starQuestPop);
 
   const STAR_MILESTONES = [
-    { year: '2017·08', title: '一纸招募始发站', dest: 'recruit_origin' },
-    { year: '2018·12', title: '清华附中马约翰班', dest: 'tsinghua' },
-    { year: '2018·08', title: '德国广域星空杯', dest: 'star_movement' },
-    { year: '2023·04', title: '达姆 U14 留洋站', dest: 'expedition' },
-    { year: '2024',    title: '荷兰风车 Marveld 杯', dest: 'expedition' },
-    { year: '2025',    title: '黄潜西甲启航站', dest: 'expedition' },
-    { year: '2026',    title: '小将的今年荣耀站', dest: 'italy_flip' },
+    { year: 'GATE',    title: '入园欢迎拱门',   dest: 'entrance' },
+    { year: 'HUB',     title: '星光射门扭蛋塔', dest: 'gacha' },
     { year: '2034',    title: '苏州 2034 成长看台', dest: 'stadium_2034' },
+    { year: 'ROOM',    title: '球队温馨更衣室', dest: 'locker' },
+    { year: 'HONOR',   title: '同行者奖杯大道', dest: 'brand_reserved' },
+    { year: 'DREAM',   title: '军工造梦大营地', dest: 'dream_space' },
+    { year: 'SEA',     title: '军工外海出海码头', dest: 'sea_bay' },
+    { year: 'HOME',    title: '我的小将家园岛', dest: 'home_island' },
   ];
 
   function renderStarQuestList() {
@@ -1488,7 +1537,7 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
     const hasItems = (playerStore.profile?.inventory?.length || 0) > 0;
     bagBtn.innerHTML = '';
     bagBtn.appendChild(makeBagStickerCanvas(hasItems));
-    const tickets = playerStore.getGachaTickets?.() ?? 1;
+    const tickets = playerStore.getGachaTickets?.() ?? 0;
     const dotEl = leftDock.querySelector('#dock-ticket-dot');
     if (dotEl) {
       dotEl.textContent = String(tickets);
@@ -1551,6 +1600,8 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
     const hasScarf = inv.some(x => x.id === 'scarf_2014_sigismondi');
     const hasTrophy = inv.some(x => x.id === 'trophy_2014_sigismondi');
     const hasJersey = inv.some(x => x.id === 'jersey_no9');
+    const hasStarCup = inv.some(x => x.id === 'star_cup_2018');
+    const hasSurfMedal = inv.some(x => x.id === 'surf_salou_2026');
     const stamps = inv.filter(x => x.category === 'chronicle_stamp');
     const gachaCards = inv.filter(x => x.category === 'gacha_card');
     const visitedCount = (playerStore.profile?.visitedStages || []).length;
@@ -1558,6 +1609,12 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
 
     const firstCard = gachaCards[gachaCards.length - 1];
     const defs = [
+      hasStarCup
+        ? `<div class="bag-slot collected"><img src="${starCup2018DataURL}" alt="广域星空杯冠军星章"/><span class="slot-name">星空杯星章</span></div>`
+        : `<div class="bag-slot"><span class="slot-empty">🌟</span><span class="slot-name" style="color:#ACA499">2018星空杯待领</span></div>`,
+      hasSurfMedal
+        ? `<div class="bag-slot collected"><img src="${surfMedalDataURL}" alt="西班牙冲浪杯冠军奖章"/><span class="slot-name">冲浪杯奖章</span></div>`
+        : `<div class="bag-slot"><span class="slot-empty">🌊</span><span class="slot-name" style="color:#ACA499">冲浪杯待领</span></div>`,
       hasScarf
         ? `<div class="bag-slot collected"><img class="wide-sticker" src="${scarfDataURL}" alt="2014级意大利夺冠围巾"/><span class="slot-name">冠军围巾</span></div>`
         : `<div class="bag-slot"><span class="slot-empty">🧣</span><span class="slot-name" style="color:#ACA499">冠军围巾待领</span></div>`,
@@ -1573,7 +1630,7 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
       firstCard
         ? `<div class="bag-slot collected"><img src="${firstCard.meta?.image || ''}" alt="${firstCard.name}" style="border-radius:6px;"/><span class="slot-name">球星卡 ×${gachaCards.length}</span></div>`
         : `<div class="bag-slot"><span class="slot-empty">🃏</span><span class="slot-name" style="color:#ACA499">中央抽卡待抽取</span></div>`,
-      `<div class="bag-slot ${playerStore.profile?.serialNo ? 'collected' : ''}"><span class="slot-empty" style="font-size:18px;color:#5A524A;">${playerStore.profile?.serialNo || '🎟️'}</span><span class="slot-name">抽卡券 ×${playerStore.getGachaTickets?.() ?? 3}</span></div>`,
+      `<div class="bag-slot ${playerStore.profile?.serialNo ? 'collected' : ''}"><span class="slot-empty" style="font-size:18px;color:#5A524A;">${playerStore.profile?.serialNo || '🎟️'}</span><span class="slot-name">抽卡券 ×${playerStore.getGachaTickets?.() ?? 0}</span></div>`,
       `<div class="bag-slot wide ${visitedCount > 0 ? 'collected' : ''}"><div style="font-size:28px;margin-bottom:2px;">🗺️</div><span class="slot-name">已探索展区 ${visitedCount}/11</span></div>`,
     ];
     slotsEl.innerHTML = defs.join('');
@@ -1938,6 +1995,89 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
     });
   }
 
+  // 5) 2018 广域星空杯冠军星章收包动效
+  function playStarCupShowcase({ startScreenX, startScreenY, holdForever = false, onComplete } = {}) {
+    playItemShowcase({
+      canvas: makeHandDrawnStarCanvas('2018', 360),
+      title: '获得「广域星空杯冠军星章」！',
+      subtitle: '2009级小将 · 五战全胜，首夺欧洲冠军 🌟',
+      startScreenX,
+      startScreenY,
+      holdSec: 1.25,
+      holdForever,
+      onComplete,
+    });
+  }
+
+  // 6) 2026 西班牙萨洛冲浪杯冠军奖章收包动效
+  function playSurfShowcase({ startScreenX, startScreenY, holdForever = false, onComplete } = {}) {
+    playItemShowcase({
+      canvas: surfMedalArt(),
+      title: '获得「西班牙冲浪杯冠军奖章」！',
+      subtitle: '2014级女足小将 · 萨洛点球大战 5:3 夺冠 🌊',
+      startScreenX,
+      startScreenY,
+      holdSec: 1.25,
+      holdForever,
+      onComplete,
+    });
+  }
+
+  // 7) 抽卡券获取飞入左下角「抽卡」按钮的显眼提示动效（仅首次发放时调用）
+  function playTicketGain({ count = 1, label = '', startScreenX, startScreenY } = {}) {
+    refreshBagIcon();
+    const targetRect = gachaBtnEl.getBoundingClientRect();
+    const endX = targetRect.width > 0 ? targetRect.left + targetRect.width * 0.5 : 56;
+    const endY = targetRect.height > 0 ? targetRect.top + targetRect.height * 0.45 : window.innerHeight - 60;
+    const sx = typeof startScreenX === 'number' && Number.isFinite(startScreenX) ? startScreenX : window.innerWidth * 0.5;
+    const sy = typeof startScreenY === 'number' && Number.isFinite(startScreenY) ? startScreenY : window.innerHeight * 0.42;
+
+    const token = document.createElement('div');
+    token.className = 'ticket-fly-token';
+    token.textContent = `+${count} 张抽卡券`;
+    token.style.left = `${sx}px`;
+    token.style.top = `${sy}px`;
+    document.body.appendChild(token);
+
+    const ctrlX = (sx + endX) * 0.5 + (sx > endX ? -48 : 48);
+    const ctrlY = Math.min(sy, endY) - 70;
+    const startMs = performance.now();
+    const durMs = 620;
+
+    function tick(now) {
+      const t = Math.min(1, (now - startMs) / durMs);
+      const ease = 1 - Math.pow(1 - t, 3);
+      const omt = 1 - ease;
+      const x = omt * omt * sx + 2 * omt * ease * ctrlX + ease * ease * endX;
+      const y = omt * omt * sy + 2 * omt * ease * ctrlY + ease * ease * endY;
+      const sc = t < 0.25 ? 0.9 + t * 0.8 : Math.max(0.55, 1.1 - (t - 0.25) * 0.6);
+      token.style.left = `${x}px`;
+      token.style.top = `${y}px`;
+      token.style.transform = `translate(-50%, -50%) scale(${sc.toFixed(3)})`;
+      token.style.opacity = String(t > 0.86 ? (1 - t) / 0.14 : 1);
+      if (t < 1) {
+        requestAnimationFrame(tick);
+      } else {
+        token.remove();
+        refreshBagIcon();
+        gachaBtnEl.classList.remove('ticket-gain-pulse');
+        void gachaBtnEl.offsetWidth;
+        gachaBtnEl.classList.add('ticket-gain-pulse');
+
+        document.querySelectorAll('.ticket-gain-toast').forEach((el) => el.remove());
+        const toast = document.createElement('div');
+        toast.className = 'ticket-gain-toast';
+        const r = gachaBtnEl.getBoundingClientRect();
+        toast.style.left = `${Math.max(14, r.left || 18)}px`;
+        toast.style.bottom = `${Math.max(110, window.innerHeight - (r.top || window.innerHeight - 104) + 12)}px`;
+        toast.innerHTML = `<span style="color:#B63E26;font-weight:800;">抽卡券 +${count} 张</span>${label ? `<span style="color:#6E5A44;font-weight:600">· ${label}</span>` : ''}`;
+        document.body.appendChild(toast);
+        setTimeout(() => toast.remove(), 2200);
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+
   return {
     setVisible(v) {
       bagDesiredVisible = !!v;
@@ -1971,7 +2111,10 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
     playTrophyShowcase,
     playScarfShowcase,
     playStarShowcase,
+    playStarCupShowcase,
+    playSurfShowcase,
     playCardShowcase,
+    playTicketGain,
     isBusy() { return busy || modal.classList.contains('open'); },
   };
 }

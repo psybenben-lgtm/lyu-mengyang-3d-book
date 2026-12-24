@@ -1,0 +1,83 @@
+/* A two-tone date tile is visually separate from the event name, even in overview. */
+.event-pin:not([data-phase=open]) .exhibit-ticket[data-layout=paws] {
+  --map-size:clamp(15px,1.06vw,17px);
+  max-width:min(94vw,20.8em);min-height:3.4em;padding:.55em .85em .52em 5.08em;
+  background:#fffae9;border:1.35px solid #664d38;border-radius:1.46em 1em 1.1em 1.31em;
+  box-shadow:0 .14em #f6d8aa,0 .21em #765a44,0 .35em .45em #493b2c38;
+  transform:rotate(-.55deg);
+}
+.event-pin.is-overview .exhibit-ticket[data-layout=paws] {--map-size:clamp(13px,1.03vw,15px)}
+.event-pin:not([data-phase=open]) .exhibit-ticket[data-layout=paws] :is(.event-binding,.event-trim) {display:none;}
+.event-pin:not([data-phase=open]) .exhibit-ticket[data-layout=paws]::before {left:4.41em;top:.56em;bottom:.56em;border-color:#d9b98c;}
+.event-pin:not([data-phase=open]) .exhibit-ticket[data-layout=paws] h2 time {
+  flex-direction:column;align-items:stretch;gap:0;
+  font-size:1em;line-height:1.08;width:3.24em;left:.51em;top:50%;transform:translateY(-50%) rotate(-2deg);
+  overflow:hidden;padding:0;border:0;border-radius:.58em;box-shadow:none;
+  background:#fae4c5;color:#654333;
+}
+.event-pin:not([data-phase=open]) .exhibit-ticket[data-layout=paws] h2 time b {
+  font-size:max(.78em,11px);letter-spacing:.05em;padding:.17em 0 .12em;
+  background:var(--paw-date);color:#fff;
+}
+.event-pin:not([data-phase=open]) .exhibit-ticket[data-layout=paws] h2 time span {
+  font-size:.9em;letter-spacing:0;padding:.19em 0 .21em;
+}
+.event-pin:not([data-phase=open]) .exhibit-ticket[data-layout=paws] h2 time.year-only b {font-size:.94em;padding-block:.34em}
+.event-pin:not([data-phase=open]) .exhibit-ticket[data-layout=paws] h2 time:not(.year-only) span::before {content:none}
+.event-pin:not([data-phase=open]) .exhibit-ticket[data-layout=paws] .event-subject {font-size:max(.8em,11px);letter-spacing:.01em}
+.event-pin[data-phase=open] .exhibit-ticket[data-layout=paws] h2 time {gap:0;letter-spacing:0}
+@media (max-height:500px) and (orientation:landscape) {
+  .event-pin[data-phase=open] .exhibit-ticket[data-layout=paws] h2 time {
+    font-size:11px;left:-1.1em;top:0;
+  }
+}
+.exhibit-letter[data-layout=paws] .letter-album figure img {aspect-ratio:16/10;object-fit:contain;background:#f6f1df}
+.exhibit-letter[data-layout=paws] footer {display:flex;flex-direction:column;gap:3px;line-height:1.48}
+.exhibit-letter footer a {color:#745037;text-underline-offset:3px;width:fit-content}
+.exhibit-letter footer a:hover {color:#a03726}
+.exhibit-letter[data-layout=paws] .letter-album figure::before {pointer-events:none}
+.exhibit-letter[data-layout=paws] .letter-close::after {content:"";position:absolute;inset:-5px;border-radius:50%}
+.exhibit-letter[data-layout=paws] article .letter-thumbs button {min-width:44px}
+.exhibit-letter[data-layout=paws] .letter-index {color:#a83f29}
+/* The ring and arrow share one action. Pointer events stay inside the circle. */
+.exhibit-hotspot {
+  position:absolute;pointer-events:auto;cursor:pointer;touch-action:manipulation;
+  border:0;background:none;padding:0;margin:0;transform:translate(-50%,-50%);
+  border-radius:50%;outline:none;--weight:clamp(2.5px,.29vw,4.2px);
+}
+.exhibit-hotspot::before,.exhibit-hotspot::after{
+  content:"";position:absolute;inset:0;pointer-events:none;border-radius:50%;
+}
+.exhibit-hotspot::before {
+  border:var(--weight) solid #ffce56;
+  box-shadow:0 0 0 1.6px #fff9dd, inset 0 0 0 1.5px #fff9dd,
+    0 1.5px 1px 2px #99582276,0 0 13px 3px #ffd65897,inset 0 0 16px #ffed9c87;
+}
+.exhibit-hotspot::after {
+  inset:-7%;background:conic-gradient(transparent 0 14%,#fffde4 19% 27%,transparent 31% 60%,#fff9c8 65% 76%,transparent 82%);
+  mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));
+}
+.exhibit-hotspot i {
+  pointer-events:none;position:absolute;top:12%;left:12%;
+  width:13%;aspect-ratio:.85;background:#fffbe1;transform:translate(-50%,-50%) rotate(12deg);
+  clip-path:polygon(50% 0,64% 36%,100% 50%,64% 64%,50% 100%,36% 64%,0 50%,36% 36%);
+}
+.exhibit-hotspot i:nth-child(2){top:86%;left:85%;background:#ffcd45;width:17%;animation-delay:-.72s}
+.exhibit-hotspot i:nth-child(3){top:94%;left:76%;width:9%;animation-delay:-1.17s}
+.exhibit-hotspot:hover::before {border-color:#ffb12b}
+.exhibit-hotspot:active {scale:.96;transform-origin:0 0}
+@media(prefers-reduced-motion:no-preference) {
+ .exhibit-hotspot::before{animation:exhibit-breathe 2s ease-in-out infinite}
+ .exhibit-hotspot::after{animation:exhibit-orbit 6s linear infinite}
+ .exhibit-hotspot i{animation:exhibit-twinkle 1.8s ease-in-out infinite}
+ .exhibit-labels .exhibit-cue.cue-side{animation:exhibit-point 1.85s ease-in-out infinite}
+ .exhibit-labels .exhibit-cue.cue-left{animation-direction:reverse}
+}
+@keyframes exhibit-breathe{50%{scale:1.045;opacity:.82}}
+@keyframes exhibit-orbit{to{rotate:360deg}}
+@keyframes exhibit-twinkle{50%{scale:.65;opacity:.54}}
+@keyframes exhibit-point{50%{translate:3px 0}}
+@media (max-width:380px) {
+ .exhibit-letter[data-layout=paws] article .event-heading time{width:3.6em;font-size:12px}
+ .exhibit-letter[data-layout=paws] .letter-album figure::before{width:48px;height:48px}
+}

@@ -51,15 +51,16 @@ export function makeMidfieldDecal({ chalkColor = '#F3E8C9', midfieldLineWidth = 
   return { tex: canvasTexture(canvas), aspect: 1 };
 }
 
-export function makePenaltyPitchDecal({ chalkColor = '#F3E8C9', penaltyLineWidth = 16 } = {}) {
+// Offset in field widths, measured from the centre of the ground plane.
+export function makePenaltyPitchDecal({ chalkColor = '#F3E8C9', penaltyLineWidth = 16 } = {}, spotOffset = 20 / TEXTURE_SIZE) {
   const canvas = document.createElement('canvas');
   canvas.width = TEXTURE_SIZE;
   canvas.height = 752;
   const ctx = canvas.getContext('2d');
   const centerX = canvas.width / 2;
   const goalLine = 202;
-  const frontEdge = 484;
-  const penaltySpot = 396;
+  const penaltySpot = canvas.height / 2 + canvas.width * spotOffset;
+  const frontEdge = penaltySpot + 88;
   const radius = 138;
   const arcStart = Math.asin((frontEdge - penaltySpot) / radius);
   const arc = arcPoints(centerX, penaltySpot, radius, arcStart, Math.PI - arcStart);

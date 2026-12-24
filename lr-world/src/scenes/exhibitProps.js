@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { canvasTexture } from '../textures.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export function piece(parent, geometry, material, x, y, z) {
   const m = new THREE.Mesh(geometry, material);
@@ -30,24 +29,4 @@ export function cue(parent, text, x, y, z, width) {
   const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:canvasTexture(c),depthWrite:false,toneMapped:false}));
   tag.position.set(x,y,z);tag.scale.set(width,width*104/384,1);parent.add(tag);
   return tag;
-}
-
-export function batchFittings(group) {
-  group.updateMatrixWorld(true);
-  const local = group.matrixWorld.clone().invert();
-  const buckets = new Map();
-  group.traverse(part => {
-    if (!part.isMesh) return;
-    const geo = part.geometry.index ? part.geometry.toNonIndexed() : part.geometry.clone();
-    geo.applyMatrix4(local.clone().multiply(part.matrixWorld));
-    const batch = buckets.get(part.material) || [];
-    batch.push(geo);
-    buckets.set(part.material, batch);
-  });
-  group.clear();
-  for (const [surface, parts] of buckets) {
-    const geo = mergeGeometries(parts);
-    group.add(new THREE.Mesh(geo, surface));
-    parts.forEach(part => part.dispose());
-  }
 }

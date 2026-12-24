@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { canvasTexture } from '../textures.js';
-import { box, piece, tube } from './taoduPropKit.js';
-import { batchFittings } from './taoduPropKit.js';
+import { box, piece, tube } from './exhibitProps.js';
+import { batchFittings } from './italyAwards.js';
 import { makeAnimalRow } from './taoduAnimals.js';
 
 const clay = color => new THREE.MeshStandardMaterial({color, roughness: .78});

@@ -41,13 +41,14 @@ export class SeaBayScene {
     this.dockPosW = new THREE.Vector3(seaCfg.dockPos?.[0] ?? 28.4, 0, seaCfg.dockPos?.[1] ?? 34.9);
     this.dockYaw = seaCfg.dockYaw ?? -0.58;
 
-    // 局部坐标下的海湾内部岛屿与码头桩柱区（同步给水体 Shader 生成环绕拍岸浪花）
+    // 局部坐标下的海湾内部岛屿与码头桩柱区（按 seaBay.bayRadius=15.2 等比适配）
+    const rRatio = Math.max(0.65, this.bayRadius / 20.0);
     this.islands = [
-      { x: 5.8,  z: -4.2,  r: 2.85, isMain: true,  kind: 'lighthouse' },
-      { x: -5.6, z: 8.2,   r: 1.75, isMain: false, kind: 'islet' },
-      { x: 10.2, z: 6.8,   r: 1.65, isMain: false, kind: 'islet' },
-      { x: 0.8,  z: -11.4, r: 1.55, isMain: false, kind: 'islet' },
-      { x: this.pierEndW[0] - this.cx, z: this.pierEndW[1] - this.cz, r: 1.15, isMain: false, kind: 'pier_foam', visualHidden: true },
+      { x: 5.8 * rRatio,  z: -4.2 * rRatio,  r: 2.85 * rRatio, isMain: true,  kind: 'lighthouse' },
+      { x: -5.6 * rRatio, z: 8.2 * rRatio,   r: 1.75 * rRatio, isMain: false, kind: 'islet' },
+      { x: 10.2 * rRatio, z: 6.8 * rRatio,   r: 1.65 * rRatio, isMain: false, kind: 'islet' },
+      { x: 0.8 * rRatio,  z: -11.4 * rRatio, r: 1.55 * rRatio, isMain: false, kind: 'islet' },
+      { x: this.pierEndW[0] - this.cx, z: this.pierEndW[1] - this.cz, r: 1.05, isMain: false, kind: 'pier_foam', visualHidden: true },
     ];
 
     this.root = new THREE.Group();
@@ -311,16 +312,15 @@ export class SeaBayScene {
     const postMat = clayMat(0x8E6947, 0.88);
     const ropeMat = clayMat(0xEFE5D0, 0.88);
 
-    // 铺设栈桥木板（精准避让铁轨交叉口 +/- 1.45u，因为该处已有平交道口木板）
+    // 铺设连续木栈桥（V11.0 已移除小火车，取消旧铁路交叉口断空）
     const step = 0.46;
     const nPlanks = Math.floor(totalLen / step);
     for (let i = 0; i <= nPlanks; i++) {
       const s = i * step;
-      if (Math.abs(s - crossDist) < 1.55) continue;
       const px = lx0 + ux * s;
       const pz = lz0 + uz * s;
-      const tWater = THREE.MathUtils.clamp((s - crossDist - 1.6) / Math.max(1, totalLen - crossDist - 1.6), 0, 1);
-      const deckY = s < crossDist ? 0.05 : THREE.MathUtils.lerp(0.06, 0.24, tWater);
+      const tWater = THREE.MathUtils.clamp((s - crossDist * 0.85) / Math.max(1, totalLen - crossDist * 0.85), 0, 1);
+      const deckY = s < crossDist * 0.85 ? 0.05 : THREE.MathUtils.lerp(0.06, 0.24, tWater);
 
       const plank = new THREE.Mesh(
         roundedBoxGeo(2.05, 0.075, 0.38, 0.02),
@@ -388,6 +388,7 @@ export class SeaBayScene {
     this.clickables.push(dockHit);
 
     dockPlat.add(platTop, lampPost, lampBulb, lifebuoy, dockSign, dockHit);
+    this.dockDetails = [lampPost, lampBulb, lifebuoy, dockSign];
     pierGrp.add(dockPlat);
     this.root.add(pierGrp);
     void ropeMat;
@@ -849,5 +850,14 @@ export class SeaBayScene {
       const wy = sampleGerstnerHeight(fl.x, fl.z, this.time, this.waveScale, this.bayRadius);
       fl.mesh.position.set(fl.x, -0.10 + wy, fl.z);
     }
+  }
+
+  setDetailLevel(factor = 1) {
+    const f = THREE.MathUtils.clamp(factor, 0, 1);
+    const show = f > 0.20;
+    if (this.beaconBeam) this.beaconBeam.visible = true;
+    if (this.dockDetails) this.dockDetails.forEach((d, i) => { d.visible = i < 3 ? true : show; });
+    this.floaters.forEach((fl) => { fl.mesh.visible = true; });
+    this.gulls.forEach((g) => { g.group.visible = true; });
   }
 }

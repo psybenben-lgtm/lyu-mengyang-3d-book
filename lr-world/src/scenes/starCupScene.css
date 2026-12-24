@@ -1,0 +1,10 @@
+/* The only photograph is the supplied portrait. Give it a full page. */
+.star-cup-book .letter-album nav, .star-cup-book .letter-index strong { display:none; }
+.exhibit-letter.star-cup-book[data-layout=paws] .letter-album figure img {
+  object-fit:contain;aspect-ratio:1.09;max-height:min(46vh,435px);
+}
+@media(max-width:700px){
+  .exhibit-letter.star-cup-book[data-layout=paws] .letter-album figure img {
+    aspect-ratio:1.27;max-height:30dvh;
+  }
+}

@@ -5,10 +5,28 @@
 // ============================================================================
 
 import { STARTER_UNLOCKED_HOME_PROPS, STARTER_HOME_ITEMS, HOME_PROPS_CATALOG } from '../home/homeCatalog.js';
+import { ONBOARDING_TASK, CUP2034_YEAR_TASKS, ZONE04_EVENT_TASKS, PARK_SPOT_TASKS } from './rewardTasks.js';
 
 const PROFILE_KEY = 'lyu_player_profile_v1';
-export const INITIAL_GACHA_TICKETS = 3;
+export const INITIAL_GACHA_TICKETS = 0;
 export const STARDUST_PER_TICKET = 3;
+
+export function getLocalDateKey(d = new Date()) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function createEmptyDailyClaims() {
+  return {
+    date: getLocalDateKey(),
+    login: false,
+    share: false,
+    news: false,
+    submissionsCount: 0,
+  };
+}
 
 class LocalPlayerAdapter {
   async loadProfile() {
@@ -77,7 +95,9 @@ export class PlayerStore {
         visitedStages: [],       // 已唤醒探索过的场景 ID
         inventory: [],           // 收集到的物品背包 [{ id, name, icon, acquiredAt, meta }]
         stats: { goalsScored: 0, stepsWalked: 0, gachaTickets: INITIAL_GACHA_TICKETS, gachaDraws: 0, stardust: 0 },
-        rewardGrants: ['welcome_ticket'], // 已发放过的抽卡券里程碑键，防止重复刷券
+        rewardGrants: [],        // 已发放过的抽卡券里程碑键，防止重复刷券
+        dailyClaims: createEmptyDailyClaims(),
+        adoptedSubmissions: [],
         home: {
           unlockedProps: [...STARTER_UNLOCKED_HOME_PROPS],
           items: STARTER_HOME_ITEMS.map((it) => ({ ...it })),
@@ -89,7 +109,11 @@ export class PlayerStore {
       if (typeof p.stats.gachaTickets !== 'number') p.stats.gachaTickets = INITIAL_GACHA_TICKETS;
       if (typeof p.stats.gachaDraws !== 'number') p.stats.gachaDraws = 0;
       if (typeof p.stats.stardust !== 'number') p.stats.stardust = 0;
-      if (!Array.isArray(p.rewardGrants)) p.rewardGrants = ['welcome_ticket'];
+      if (!Array.isArray(p.rewardGrants)) p.rewardGrants = [];
+      if (!p.dailyClaims || p.dailyClaims.date !== getLocalDateKey()) {
+        p.dailyClaims = createEmptyDailyClaims();
+      }
+      if (!Array.isArray(p.adoptedSubmissions)) p.adoptedSubmissions = [];
       if (!p.home || !Array.isArray(p.home.items)) {
         p.home = {
           unlockedProps: [...STARTER_UNLOCKED_HOME_PROPS],
@@ -145,17 +169,8 @@ export class PlayerStore {
   async markStageVisited(stageId) {
     if (!this.profile) await this.init();
     let changed = false;
-    if (!this.profile.visitedStages.includes(stageId)) {
+    if (stageId && !this.profile.visitedStages.includes(stageId)) {
       this.profile.visitedStages.push(stageId);
-      // 首次打卡新展区节点：自动赠予 +1 星光值（满 3 点兑换 1 次抽卡机会）
-      if (stageId && stageId !== 'entrance' && stageId !== 'gacha') {
-        this.profile.stats = this.profile.stats || {};
-        this.profile.stats.stardust = (this.profile.stats.stardust || 0) + 1;
-        while (this.profile.stats.stardust >= STARDUST_PER_TICKET) {
-          this.profile.stats.stardust -= STARDUST_PER_TICKET;
-          this.profile.stats.gachaTickets = (this.profile.stats.gachaTickets || 0) + 1;
-        }
-      }
       changed = true;
     }
     const unlocked = this._unlockHomePropsForStageSync(stageId);
@@ -296,6 +311,118 @@ export class PlayerStore {
     await this.adapter.saveProfile(this.profile);
     this.emit();
     return true;
+  }
+
+  hasGranted(reasonKey) {
+    if (!reasonKey) return false;
+    return Boolean(this.profile?.rewardGrants?.includes(reasonKey));
+  }
+
+  getDailyState() {
+    const today = getLocalDateKey();
+    if (!this.profile) return { date: today, login: false, share: false, news: false, submissionsCount: 0 };
+    if (!this.profile.dailyClaims || this.profile.dailyClaims.date !== today) {
+      this.profile.dailyClaims = createEmptyDailyClaims();
+    }
+    return { ...this.profile.dailyClaims };
+  }
+
+  async grantExplorationTask(taskId, count = 1) {
+    if (!this.profile) await this.init();
+    const granted = await this.grantGachaTicket(count, taskId);
+    return {
+      granted,
+      count: granted ? count : 0,
+      taskId,
+      tickets: this.getGachaTickets(),
+    };
+  }
+
+  async claimDailyTask(taskKey = 'login') {
+    if (!this.profile) await this.init();
+    const normKey = taskKey.replace(/^daily_/, '');
+    if (!['login', 'share', 'news'].includes(normKey)) {
+      return { granted: false, count: 0, key: normKey, tickets: this.getGachaTickets() };
+    }
+    const today = getLocalDateKey();
+    if (!this.profile.dailyClaims || this.profile.dailyClaims.date !== today) {
+      this.profile.dailyClaims = createEmptyDailyClaims();
+    }
+    if (this.profile.dailyClaims[normKey]) {
+      return { granted: false, count: 0, key: normKey, tickets: this.getGachaTickets() };
+    }
+    this.profile.dailyClaims[normKey] = true;
+    this.profile.stats.gachaTickets = (this.profile.stats.gachaTickets || 0) + 1;
+    await this.adapter.saveProfile(this.profile);
+    this.emit();
+    return { granted: true, count: 1, key: normKey, tickets: this.getGachaTickets() };
+  }
+
+  async claimSubmission() {
+    if (!this.profile) await this.init();
+    const today = getLocalDateKey();
+    if (!this.profile.dailyClaims || this.profile.dailyClaims.date !== today) {
+      this.profile.dailyClaims = createEmptyDailyClaims();
+    }
+    const used = this.profile.dailyClaims.submissionsCount || 0;
+    const limit = 3;
+    if (used >= limit) {
+      return { granted: false, count: 0, used, limit, tickets: this.getGachaTickets() };
+    }
+    this.profile.dailyClaims.submissionsCount = used + 1;
+    this.profile.stats.gachaTickets = (this.profile.stats.gachaTickets || 0) + 1;
+    await this.adapter.saveProfile(this.profile);
+    this.emit();
+    return { granted: true, count: 1, used: used + 1, limit, tickets: this.getGachaTickets() };
+  }
+
+  async claimSubmissionAdopted(submissionId) {
+    if (!this.profile) await this.init();
+    const sid = submissionId || `adopt_${Date.now()}`;
+    const key = `adopted_${sid}`;
+    const granted = await this.grantGachaTicket(10, key);
+    if (granted) {
+      this.profile.adoptedSubmissions = this.profile.adoptedSubmissions || [];
+      if (!this.profile.adoptedSubmissions.includes(sid)) {
+        this.profile.adoptedSubmissions.push(sid);
+        await this.adapter.saveProfile(this.profile);
+      }
+    }
+    return { granted, count: granted ? 10 : 0, submissionId: sid, tickets: this.getGachaTickets() };
+  }
+
+  async claimVersionReward(versionId = 'version_museum_update', count = 5) {
+    if (!this.profile) await this.init();
+    const key = versionId.startsWith('ver_') ? versionId : `ver_${versionId}`;
+    const granted = await this.grantGachaTicket(count, key);
+    return { granted, count: granted ? count : 0, versionId, tickets: this.getGachaTickets() };
+  }
+
+  getClaimableCount() {
+    let n = 0;
+    if (!this.hasGranted(ONBOARDING_TASK.id)) n += 1;
+    if (!this.getDailyState().login) n += 1;
+    return n;
+  }
+
+  getRewardSummary() {
+    const cupDone = CUP2034_YEAR_TASKS.filter((t) => this.hasGranted(t.id)).length;
+    const z04Done = ZONE04_EVENT_TASKS.filter((t) => this.hasGranted(t.id)).length;
+    const parkDone = PARK_SPOT_TASKS.filter((t) => this.hasGranted(t.id)).length;
+    return {
+      tickets: this.getGachaTickets(),
+      onboardingDone: this.hasGranted(ONBOARDING_TASK.id),
+      cupDone,
+      cupTotal: CUP2034_YEAR_TASKS.length,
+      z04Done,
+      z04Total: ZONE04_EVENT_TASKS.length,
+      parkDone,
+      parkTotal: PARK_SPOT_TASKS.length,
+      totalDone: cupDone + z04Done + parkDone + (this.hasGranted(ONBOARDING_TASK.id) ? 1 : 0),
+      totalBuilt: CUP2034_YEAR_TASKS.length + ZONE04_EVENT_TASKS.length + PARK_SPOT_TASKS.length + 1,
+      daily: this.getDailyState(),
+      claimableCount: this.getClaimableCount(),
+    };
   }
 
   // 消耗 1 张抽卡券（若券已用完则返回 false，前端仍可降级为体验抽卡不卡流程）

@@ -2,22 +2,29 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { blobShadowTexture, rng } from '../textures.js';
 import { sfx } from '../audio.js';
-import { pressCamera, lightTexture, streamerGeometry } from './celebrationProps.js';
+import { pressCamera, lightTexture, streamerGeometry } from './italyCelebration.js';
 import { awardStand, supporterBench, cannon, blueJersey, piece, finish } from './bravaProps.js';
 
+import { exhibitGlow } from './exhibitGlow.js';
 import { BravaGoalFestivities, popIn } from './bravaGoalFestivities.js';
 
 export const GOAL_TIME = 1.32;
 const mix=THREE.MathUtils.lerp;
 const phase=(t,a,b)=>THREE.MathUtils.clamp((t-a)/(b-a),0,1);
 const ease=(t,a,b)=>THREE.MathUtils.smoothstep(t,a,b);
-const lap=new THREE.CatmullRomCurve3([[-2.59,-.54],[-2.82,.46],[-2.38,1.14],[-1.24,1.48],[.47,1.46],[2.05,1.20],[2.32,.43],[1.95,-.49],[1.13,-.65],[.30,-.33]].map(([x,z])=>new THREE.Vector3(x,0,z)),false,'centripetal');
+export const KICK_CONTACT_TIME=.78;
+const shotEnd=new THREE.Vector3(.135,0,.79);
+const lap=new THREE.CatmullRomCurve3([
+  shotEnd, ...[[-1.18,.12],[-2.02,.24],[-1.33,.85],[.33,1.13],[1.83,.94],
+    [2.12,.22],[1.95,-.49],[1.13,-.65],[.30,-.33]].map(([x,z])=>new THREE.Vector3(x,0,z)),
+],false,'centripetal');
+const takeoffYaw=Math.atan2(lap.points[1].x-shotEnd.x,lap.points[1].z-shotEnd.z);
 export const FLASH_TIME=6.83, PHOTO_TIME=7.54;
 const SETTLED_TIME=PHOTO_TIME+3.25;
 const BURST=2.09;
+const MASCOT_SCALE=1.16;
 const FLASH_LENGTH=.15;
 const PALETTE=[0xfcbd4c,0xf75d45,0x2773b2,0x43ae9f,0xffe1a9];
-const SIDELINE={x:-2.48,z:-.60};
 
 async function loadMascot(parent,id,height,shadowMap) {
   const {scene}=await new GLTFLoader().loadAsync('./models/brava-'+id+'.glb');
@@ -43,9 +50,8 @@ export class BravaCelebration {
     this.time=0;
     this.setTime=0;
     this.replaying=false;
-    this.asideAt=null;
-    this.awards=awardStand(this.root);
-    this.bench=supporterBench(this.root);
+    this.awards=awardStand(parent);
+    this.bench=supporterBench(parent);
     this.rightCannon=cannon(this.root);
     this.leftCannon=cannon(this.root);
     this.leftCannon.stand.position.set(-1.98,0,-1.31);
@@ -57,23 +63,27 @@ export class BravaCelebration {
       this.awards.stand.add(glint);glint.position.set(x,y,z);
       return glint;
     });
-    this.camera=pressCamera(this.root,-.83,1.99,star,{dark:finish(0x284873),steel:finish(0xc99b5a),glass:finish(0x28698b),cream:finish(0xffe5b5)},1);
+    const housing=finish(0x284873), trim=finish(0xc99b5a);
+    this.camera=pressCamera(this.root,2.48,1.52,star,{
+      dark:housing,steel:trim,glass:finish(0x28698b),cream:finish(0xffe5b5),
+    },1);
     this.camera.base.position.set(this.camera.x,0,this.camera.z);
-    this.camera.base.rotation.y=2.70;
-    this.camera.base.scale.setScalar(.78);
+    this.camera.base.rotation.y=Math.atan2(-this.camera.x,-.70-this.camera.z);
     this.camera.flash.visible=false;
     const panel=finish(0x253043), screen=finish(0x78a7b7), metal=finish(0xe4bd78);
     piece(this.camera.head,new THREE.BoxGeometry(.24,.15,.012),panel,-.036,.115,-.111);
     piece(this.camera.head,new THREE.BoxGeometry(.211,.119,.015),screen,-.036,.115,-.12);
     piece(this.camera.head,new THREE.BoxGeometry(.18,.074,.014),metal,.12,.36,-.064);
     piece(this.camera.head,new THREE.CylinderGeometry(.028,.028,.018,12),metal,-.14,.253,-.022);
-    this.albumHit=piece(this.camera.head,new THREE.BoxGeometry(.78,.62,.76),new THREE.MeshBasicMaterial({visible:false}),0,.16,.04);
-    this.clickables=[this.albumHit];
+    // The body stays dark blue so the tripod and lens are legible during a pulse.
+    this.glowCamera=exhibitGlow([trim,metal,screen],{intensity:.66,phase:1.6});
+    this.albumHit=piece(this.camera.base,new THREE.BoxGeometry(.91,1.32,.85),new THREE.MeshBasicMaterial({visible:false}),0,.69,.04);
+    this.albumHit.userData.action='camera';
     this.camera.flash.position.set(.12,.39,-.074);
     // The LED is on the back panel, so it reads from the spectator's position.
     this.led=piece(this.camera.head,new THREE.SphereGeometry(.027,12,10),new THREE.MeshStandardMaterial({color:0x805832,emissive:0xffad5e}),.16,.17,-.114);
     this.flashlight=new THREE.PointLight(0xffedcf,0,7,1.4);
-    this.root.add(this.flashlight);this.flashlight.position.set(-.72,1.46,1.23);
+    this.root.add(this.flashlight);this.flashlight.position.set(this.camera.x,1.46,this.camera.z);
     const random=rng(11270),geo=streamerGeometry(),mat=finish(0xffffff);
     this.strips=Array.from({length:25},(_,i)=>({
       dx:(i%2?-1:1)*(.7+random()*(i%2?3.55:1.10)),dz:(random()-.35)*2.35,peak:1.48+random()*1.25,
@@ -96,6 +106,11 @@ export class BravaCelebration {
   async init() {
     const shadow=blobShadowTexture();
     [this.lion,this.rabbit]=await Promise.all([loadMascot(this.root,'lion',1.15,shadow),loadMascot(this.root,'rabbit',1.03,shadow)]);
+    // Keep a single rig on the pitch throughout the kick, victory lap and photo.
+    this.root.parent.add(this.rabbit.root);
+    this.strikerHit=piece(this.rabbit.actor,new THREE.BoxGeometry(.77,1.16,.72),
+      new THREE.MeshBasicMaterial({visible:false}),0,.55,0);
+    this.strikerHit.userData.action='george';
     this.rabbit.bones.HandL.add(this.jersey);
     this.jersey.position.set(.037,-.012,.025);
     const materials=new Map();
@@ -130,20 +145,62 @@ export class BravaCelebration {
       }
     }
     this.lion.shadow.material.opacity=.36*opacity;
-    this.rabbit.shadow.material.opacity*=opacity;
+    this.rabbit.shadow.material.opacity=0;
     if (opacity===0) this.lion.root.visible=this.rabbit.root.visible=false;
   }
 
   start(t) {
     this.replaying=this.root.visible;
     if (this.replaying) this.fadeMascots(1);
-    this.asideAt=null;
     this.root.visible=true;
     this.frame(t);
   }
 
-  moveAside() {
-    this.asideAt=this.time;
+  reset() {
+    this.replaying=false;
+    this.root.visible=false;
+    this.setTime=this.time=0;
+    this.fadeMascots(1);
+    this.glowCamera(0,false);
+  }
+
+  buildSidelines(t) {
+    popIn(this.bench,t,.48,.56,1,this.reduced.matches);
+    popIn(this.awards.stand,t,.80,.55,1,this.reduced.matches);
+    this.awards.boot.visible=this.awards.cup.visible=false;
+    this.awardGlints.forEach(glint=>glint.visible=false);
+    this.awards.setWins(0);
+  }
+
+  poseStriker(clock,t=0,scale=1) {
+    const {root,actor,bones,shadow,hipWidth,shoulderX,shoulderY}=this.rabbit;
+    // Look to the visitor, turn, take two steps and plant the right foot.
+    const turn=ease(t,0,.41), approach=ease(t,.26,.72);
+    const load=ease(t,.49,.68), strike=ease(t,.66,KICK_CONTACT_TIME+.045);
+    const recover=ease(t,.86,1.14), follow=ease(t,KICK_CONTACT_TIME,1.07);
+    const run=ease(t,1,GOAL_TIME);
+    const step=Math.sin(approach*Math.PI*2)*(1-load);
+    const breath=(1-turn)*Math.sin(clock*3);
+    root.visible=scale>0;
+    root.scale.setScalar(scale*MASCOT_SCALE);
+    root.position.set(mix(.745,shotEnd.x,approach),0,mix(1.26,.89,approach)-.10*follow);
+    actor.position.y=.008*breath+.035*Math.abs(step);
+    actor.rotation.set(0,mix(mix(-.89,-Math.PI-.19,turn),takeoffYaw,run),-.08*step+.10*(load-recover));
+    shadow.material.opacity=.36;
+    this.jersey.visible=false;
+    bones.LegL.position.x=hipWidth;
+    bones.LegR.position.x=-hipWidth;
+    bones.ArmL.position.set(shoulderX,shoulderY,bones.ArmL.position.z);
+    stance(this.rabbit,-step);
+    bones.LegR.rotation.set(.72*step+.16*(strike-recover),0,-.09*(load-recover));
+    bones.LegL.rotation.set(-.72*step+.99*load-2.22*strike+1.23*recover,0,0);
+    bones.FootL.rotation.x+=.29*(load-strike)-.32*(strike-recover);
+    bones.Torso.rotation.x=.19*(turn-strike)-.07*(strike-recover);
+    bones.Head.rotation.set(.06*(turn-recover),.22*(1-turn),.065*(1-turn)+.02*breath);
+    bones.ArmR.rotation.x-=.67*(load-recover);
+    bones.ArmL.rotation.x+=1.14*(load-recover);
+    bones.ArmL.rotation.z=.18*(1-run)+.79*(load-recover)+.04*breath;
+    bones.ArmR.rotation.z=-.18*(1-run)-.58*(load-recover)-.04*breath;
   }
 
   advance(dt) {
@@ -155,15 +212,13 @@ export class BravaCelebration {
     const enter=(object, start, duration, size=1)=>popIn(object,setAge,start,duration,size,reduced);
     enter(this.leftCannon.stand,0,.22,.88);
     enter(this.rightCannon.stand,0,.31);
-    popIn(this.lion.root,age,.02,.34,1,reduced);
-    popIn(this.rabbit.root,age,.08,.36,1,reduced);
-    enter(this.bench,.34,.58);
-    const stage=enter(this.awards.stand,.47,.63);
-    this.awards.stand.position.y=(stage-1)*.18;
+    popIn(this.lion.root,age,.02,.34,MASCOT_SCALE,reduced);
+    this.rabbit.root.visible=true;
     const boot=enter(this.awards.boot,.87,.45);
     const cup=enter(this.awards.cup,1.07,.48);
-    this.awards.boot.position.y=.13+.10*Math.sin(boot*Math.PI);
-    this.awards.cup.position.y=.13+.13*Math.sin(cup*Math.PI);
+    this.awards.boot.position.y=.18+.10*Math.sin(boot*Math.PI);
+    this.awards.cup.position.y=.18+.13*Math.sin(cup*Math.PI);
+    this.awards.setWins(reduced ? 9 : 9*phase(age,.10,1.46));
     this.awardGlints.forEach((glint,i)=>{
       const u=Math.max(0,setAge-1.14-.56*i)%1.85;
       const shine=u<.45 ? Math.sin(Math.PI*u/.45) : 0;
@@ -171,7 +226,7 @@ export class BravaCelebration {
       glint.scale.setScalar(shine*(reduced ? .12 : .30));
       glint.material.opacity=shine*.82;
     });
-    const camera=enter(this.camera.base,1.23,.61,.78);
+    const camera=enter(this.camera.base,1.23,.61,1.19);
     this.camera.base.position.y=.15*Math.sin(camera*Math.PI);
     this.camera.tripod.scale.set(1,camera,1);
     this.camera.head.position.y=this.camera.height*camera;
@@ -221,22 +276,14 @@ export class BravaCelebration {
     const idle=ease(t,7.24,PHOTO_TIME+.36)*(reduced ? .22 : 1);
     const breath=idle*Math.sin(t*3.1);
     const idleWave=idle*Math.sin(t*4.8);
-    const exit=this.asideAt===null ? 0 : t-this.asideAt;
-    const asideWalk=phase(exit,.27,1.86);
-    const asideTravel=ease(asideWalk,0,1);
     // Two short steps to the handle, a tug, then turn towards the returning runner.
     const approach=ease(t,GOAL_TIME,1.98), cross=ease(t,2.34,4.42);
     const squat=ease(t,4.39,5.17)*(1-ease(t,5.65,6.22));
     const tug=Math.sin(Math.PI*phase(t,1.88,2.36));
     lion.root.position.set(mix(mix(2.47,1.83,approach),.02,cross),0,mix(mix(-.57,-1.00,approach),-.70,cross));
-    lion.root.position.x=mix(lion.root.position.x,SIDELINE.x,asideTravel);
-    lion.root.position.z=mix(lion.root.position.z,SIDELINE.z,asideTravel);
-    const exitSteps=Math.sin(asideWalk*Math.PI*6)*Math.sin(asideWalk*Math.PI);
-    const steps=Math.sin(approach*Math.PI*2)*(1-cross)+Math.sin(cross*Math.PI*7)+exitSteps;
+    const steps=Math.sin(approach*Math.PI*2)*(1-cross)+Math.sin(cross*Math.PI*7);
     lion.actor.position.y=Math.abs(steps)*.064;
     lion.actor.rotation.y=mix(mix(-1.91,-1.32,cross),-.17,ease(t,4.28,5.15));
-    lion.actor.rotation.y=mix(lion.actor.rotation.y,-1.53,ease(exit,.08,.42));
-    lion.actor.rotation.y=mix(lion.actor.rotation.y,-.17,ease(exit,1.65,2.06));
     lion.actor.scale.set(1+.045*squat,1-.19*squat+.013*breath,1+.05*squat);
     stance(lion,steps);
     lion.bones.Torso.rotation.x=.22*squat+.08*tug;
@@ -268,15 +315,6 @@ export class BravaCelebration {
     rabbit.actor.position.y=Math.abs(stride)*.089 + seatHeight*jump + .41*Math.sin(Math.PI*jump)-.065*land+.013*breath;
     rabbit.actor.rotation.z=-.07*stride+.06*land-.055*wave;
     rabbit.shadow.material.opacity=.36*(1-jump);
-    if (exit>0) {
-      // Turn and translate the rider with the lion's shoulders as they walk off together.
-      const turn=lion.actor.rotation.y+.17;
-      rabbit.root.position.x=lion.root.position.x-.11*(Math.cos(turn)+Math.sin(turn));
-      rabbit.root.position.z=lion.root.position.z-.11*(Math.cos(turn)-Math.sin(turn));
-      rabbit.actor.rotation.y=lion.actor.rotation.y+.02;
-      rabbit.actor.position.y+=lion.actor.position.y;
-      rabbit.actor.rotation.z+=.04*exitSteps;
-    }
     stance(rabbit,stride);
     rabbit.bones.LegL.position.x=rabbit.hipWidth+.105*seat;
     rabbit.bones.LegR.position.x=-rabbit.hipWidth-.105*seat;
@@ -298,7 +336,7 @@ export class BravaCelebration {
     this.jersey.rotation.set(.05*Math.sin(wave*Math.PI*3),-.12+.09*idleWave,-rabbit.bones.ArmL.rotation.z+.16+.39*Math.sin(wave*Math.PI*2-.45)*wave+.19*idleWave);
     const focus=Math.sin(Math.PI*phase(t,5.38,5.78));
     this.camera.head.rotation.x=.06-.36*ease(t,5.18,5.81);
-    this.led.material.emissiveIntensity=focus*3;
+    this.led.material.emissiveIntensity=focus*3+idle*(.85+.6*idleWave);
     const flash=1-phase(t,FLASH_TIME,FLASH_TIME+FLASH_LENGTH);
     const fired=t>=FLASH_TIME&&flash>0;
     this.camera.flash.visible=fired;
@@ -313,3 +351,4 @@ export class BravaCelebration {
     if(previous<FLASH_TIME&&t>=FLASH_TIME)sfx.pressShutter(0);
   }
 }
+

@@ -150,6 +150,7 @@ export class Stadium2034Scene {
 
     // 2024：东北角训练标志桶 + 助威大鼓与复古收音机（2021–2023 保持低环底座形态）
     const props22 = reg(new THREE.Group(), 2024, 1);
+    this.props22 = props22;
     this.cheerDrum = buildCheerDrumAndRadioProp();
     this.cheerDrum.position.set(6.45, 0, -3.75);
     this.cheerDrum.rotation.y = -0.58;
@@ -277,6 +278,7 @@ export class Stadium2034Scene {
     penShape.moveTo(0, 0); penShape.lineTo(0.28, -0.09); penShape.lineTo(0, -0.18); penShape.closePath();
     const penGeo = new THREE.ExtrudeGeometry(penShape, { depth: 0.015, bevelEnabled: false });
     const penCols = [STADIUM_PAL.red, STADIUM_PAL.gold, STADIUM_PAL.sky, STADIUM_PAL.navySoft];
+    this.rimPoles = [];
     let pIdx = 0;
     for (let deg = A0 + 8; deg < A1 - 6; deg += 14) {
       const rad = THREE.MathUtils.degToRad(deg);
@@ -289,6 +291,7 @@ export class Stadium2034Scene {
       fg.rotation.y = rad + Math.PI / 2;
       fg.add(new THREE.Mesh(penGeo, clayMat(penCols[pIdx % penCols.length], 0.82)));
       f26.add(pole, fg);
+      this.rimPoles.push(pole);
       this.rimPennants.push(fg);
       pIdx++;
     }
@@ -373,8 +376,9 @@ export class Stadium2034Scene {
 
     if (this.fanBodyIM && this.fanHeadIM) {
       const cnt = this.fanYears.filter((y) => y <= Y).length;
-      this.fanBodyIM.visible = cnt > 0;
-      this.fanHeadIM.visible = cnt > 0;
+      const showFans = cnt > 0 && (this.detailFactor ?? 1) > 0.05;
+      this.fanBodyIM.visible = showFans;
+      this.fanHeadIM.visible = showFans;
       this.fanBodyIM.count = cnt;
       this.fanHeadIM.count = cnt;
       if (cnt > 0) this.syncFanInstances(0);
@@ -544,5 +548,20 @@ export class Stadium2034Scene {
     this.syncFanInstances(dt);
 
     return null;
+  }
+
+  setDetailLevel(factor = 1) {
+    const f = THREE.MathUtils.clamp(factor, 0, 1);
+    this.detailFactor = f;
+    // 大鸟瞰保留 2034 看台外观壳体，中/近景切换展示新版 04_2034杯_六届赛历 完整场景
+    this.root.visible = !this.root.userData?.studioHidden && f <= 0.25;
+    const show = f > 0.15;
+    if (this.fanBodyIM) this.fanBodyIM.visible = this.fanBodyIM.count > 0;
+    if (this.fanHeadIM) this.fanHeadIM.visible = this.fanHeadIM.count > 0;
+    if (this.props22) this.props22.visible = show;
+    if (this.turnstiles) this.turnstiles.visible = show;
+    this.banners.forEach((b) => { b.visible = true; });
+    this.rimPennants.forEach((p) => { p.visible = true; });
+    if (this.rimPoles) this.rimPoles.forEach((p) => { p.visible = true; });
   }
 }

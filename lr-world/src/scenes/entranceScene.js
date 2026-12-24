@@ -25,36 +25,36 @@ import { playerStore } from '../services/playerStore.js';
 
 // 严格遵循画风色板：70% 暖灰绿/浅暖米底色 + 20% 复古哑光三原色 + 10% 奶白/原木/暖炭灰（严禁纯黑纯白荧光色）
 const PAL = {
-  cream: 0xF3EDE2,
+  cream: 0xF4ECDC,
   creamBright: 0xF7F1E5,
-  stone: 0xE2D7C1,
-  stoneDark: 0xC8BA9E,
+  stone: 0xE6DBC6,
+  stoneDark: 0xCFC2A9,
   wood: 0xC9A472,
   woodDark: 0x98744C,
   woodLight: 0xDCBE92,
-  charcoal: 0x383D47,
-  parkGreen: 0x475C4F,
+  charcoal: 0x3D434E,
+  parkGreen: 0x567060,
 
-  cobalt: 0x2854A8,
-  cobaltDeep: 0x1F3E7A,
-  cobaltMid: 0x3362B8,
-  cobaltSoft: 0x5A7FBE,
-  red: 0xD63A2F,
-  redSoft: 0xC94438,
-  terracotta: 0xC26652,
-  gold: 0xE6A83A,
-  goldDeep: 0xD99B2E,
-  butter: 0xF0D088,
+  cobalt: 0x456494,
+  cobaltDeep: 0x354E75,
+  cobaltMid: 0x5373A3,
+  cobaltSoft: 0x6F8DB8,
+  red: 0xC95749,
+  redSoft: 0xBF5A4C,
+  terracotta: 0xC4775E,
+  gold: 0xE4B868,
+  goldDeep: 0xD2A04E,
+  butter: 0xF0D898,
 
   // 磨砂玩具金属件（metalness <= 0.20, roughness >= 0.45）
-  brass: 0xDFAC46,
-  iron: 0x444A56,
+  brass: 0xDFB460,
+  iron: 0x4B525E,
 
   // 低饱和植栽与软萌小花
-  leaf: 0x94B082,
-  sage: 0xAABF98,
-  olive: 0x7E9A6E,
-  mint: 0x9CC4B2,
+  leaf: 0x8CAB7A,
+  sage: 0xA6BE92,
+  olive: 0x7A966A,
+  mint: 0x9BC0AF,
   pink: 0xE5ADA2,
   lilac: 0xBEB0D4,
 
@@ -526,6 +526,8 @@ export class EntranceScene {
     this.swayingCharms = [];
     this.holoStage = null;
     this.studioSubProps = [];
+    this.detailParts = [];
+    this.detailFactor = 1.0;
 
     // 校准后的南门碰撞圈（与外环铁路及五选一前排保持充裕净空）
     const S = SCALE_SPEC.IMPORT_110_TO_125;
@@ -1545,9 +1547,9 @@ export class EntranceScene {
       return ag;
     };
 
-    // 箭头朝向贴合第一视角正面可读性：上牌向右指前/星光广场，下牌向左指 2017 远征站，文字完全在立柱外侧无遮挡
+    // 箭头朝向贴合第一视角正面可读性：上牌向右指前/星光广场，下牌向左指 2034 赛场
     this.signArrowTop = makeArrow('直行 ↑ 星光抽卡广场', PAL.butter, '#F0D088', 1.92, 0.14);
-    this.signArrowBot = makeArrow('左转 ← 2017远征站', PAL.mint, '#9CC4B2', 1.40, Math.PI - 0.12);
+    this.signArrowBot = makeArrow('左转 ← 2034赛场', PAL.mint, '#9CC4B2', 1.40, Math.PI - 0.12);
     g.add(this.signArrowTop, this.signArrowBot);
 
     const discBracket = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.09, 8), brass);
@@ -1915,7 +1917,11 @@ export class EntranceScene {
       bg.userData.growStep = 3;
       bg.userData.growMode = 'pop';
       normalizedRoot.add(bg);
+      this.detailParts.push(bg);
     });
+
+    this.detailParts.push(tsL, tsR, centerPlanter, dirSign, ...wingLamps);
+    this.overviewHideParts = [kiosk, benchNook];
 
     registerGrowSteps(this.anim, normalizedRoot, { stepInterval: 0.10, landmarkMaxStep: 1 });
 
@@ -1933,6 +1939,7 @@ export class EntranceScene {
       const baseLocalScale = animPart ? (animPart.restScale.x || 1) : (group.scale.x || 1);
       const baseLocalRotY = group.rotation.y || 0;
       const baseLocalX = animPart ? animPart.restPos.x : group.position.x;
+      const baseLocalY = animPart ? animPart.restPos.y : group.position.y;
       const baseLocalZ = animPart ? animPart.restPos.z : group.position.z;
       const linkedColliders = colliderIndices
         .map((idx) => this.colliders[idx])
@@ -1941,28 +1948,43 @@ export class EntranceScene {
           col,
           offLx: col.lx - baseLocalX * S,
           offLz: col.lz - baseLocalZ * S,
+          baseR: col.baseR ?? col.r,
         }));
       const ref = { cat: 'sceneryProps', id };
       group.traverse((o) => { o.userData.studioRef = ref; });
 
+      const subRecord = {
+        id,
+        title,
+        group,
+        hidden: false,
+        initX,
+        initZ,
+        initRotDeg,
+        initScale: 1.0,
+        syncTransform: null,
+      };
       const syncTransform = (item) => {
         this.root.updateMatrixWorld(true);
         lpTmp.set(item.x ?? initX, 0, item.z ?? initZ);
         normalizedRoot.worldToLocal(lpTmp);
-        group.position.set(lpTmp.x, 0, lpTmp.z);
+        group.position.set(lpTmp.x, baseLocalY, lpTmp.z);
         const targetRotY = THREE.MathUtils.degToRad(-(item.rotDeg ?? initRotDeg)) - this.rotY;
         group.rotation.y = targetRotY;
         const scMul = item.scale ?? 1.0;
+        const hidden = Boolean(item.hidden);
+        subRecord.hidden = hidden;
+        group.userData.studioHidden = hidden;
 
         if (animPart) {
-          animPart.restPos.set(lpTmp.x, 0, lpTmp.z);
+          animPart.restPos.set(lpTmp.x, baseLocalY, lpTmp.z);
           animPart.restScale.setScalar(baseLocalScale * scMul);
         }
 
         if (this.state !== 'dormant' || !animPart || animPart.isLandmark) {
           group.scale.setScalar(baseLocalScale * scMul);
-          group.visible = !item.hidden;
-        } else if (item.hidden) {
+          group.visible = !hidden;
+        } else if (hidden) {
           group.visible = false;
         }
 
@@ -1970,26 +1992,19 @@ export class EntranceScene {
           const dRot = targetRotY - baseLocalRotY;
           const cosR = Math.cos(dRot);
           const sinR = Math.sin(dRot);
-          linkedColliders.forEach(({ col, offLx, offLz }) => {
+          linkedColliders.forEach(({ col, offLx, offLz, baseR }) => {
             const rx = (offLx * cosR + offLz * sinR) * scMul;
             const rz = (-offLx * sinR + offLz * cosR) * scMul;
             col.lx = lpTmp.x * S + rx;
             col.lz = lpTmp.z * S + rz;
+            col.r = baseR * scMul;
           });
           this.syncColliders(this.state === 'building' || this.state === 'ready');
         }
       };
 
-      this.studioSubProps.push({
-        id,
-        title,
-        group,
-        initX,
-        initZ,
-        initRotDeg,
-        initScale: 1.0,
-        syncTransform,
-      });
+      subRecord.syncTransform = syncTransform;
+      this.studioSubProps.push(subRecord);
     };
 
     exposeSubProp('entrance_arch', '入园 · 欢迎拱门', arch, [0, 1]);
@@ -2083,7 +2098,7 @@ export class EntranceScene {
         getStoryDialogueUI().showDialogue({
           speaker: '十周年南门签到票亭',
           speakerColor: '#C94438',
-          html: `叮铃！签到盖章完成！你的专属十周年纪念编号为 <b>${serial}</b>。<br/>前方穿过双检票闸机即可直达<b>星光抽卡广场</b>与<b>环园远征小火车</b>！`,
+          html: `叮铃！签到盖章完成！你的专属十周年纪念编号为 <b>${serial}</b>。<br/>前方穿过双检票闸机即可直达<b>星光抽卡广场</b>，畅游全园七大主题板块！`,
           hint: '点击继续游园 ▼',
         });
       });
@@ -2095,7 +2110,7 @@ export class EntranceScene {
       getStoryDialogueUI().showDialogue({
         speaker: '南门导览员 · 十周年探索乐园',
         speakerColor: '#D63A2F',
-        html: '欢迎来到<b>中国足球小将十周年探索乐园</b>！<br/>直行穿过拱门进入<b>星光广场</b>可射门抽真球星卡；右侧<b>全息换装台</b>支持五位小将自动预览与随时换装；左转通往<b>2017 远征站</b>！',
+        html: '欢迎来到<b>中国足球小将十周年探索乐园</b>！<br/>直行穿过拱门进入<b>星光广场</b>可射门抽真球星卡；右侧<b>全息换装台</b>支持五位小将自动预览与随时换装；左转通往<b>2034 成长看台</b>！',
         hint: '点击继续漫步 ▼',
       });
       return true;
@@ -2232,5 +2247,44 @@ export class EntranceScene {
     }
 
     return null;
+  }
+
+  setDetailLevel(factor = 1) {
+    const f = THREE.MathUtils.clamp(factor, 0, 1);
+    this.detailFactor = f;
+    const show = f > 0.05;
+    if (this.detailParts) {
+      for (const part of this.detailParts) {
+        if (!part) continue;
+        const studioItem = this.studioSubProps?.find((s) => s.group === part);
+        if (part.userData?.studioHidden || studioItem?.hidden) {
+          part.visible = false;
+          continue;
+        }
+        // 大角度下保留闸机、喷泉与路牌等核心入园设施，避免拱门下空洞
+        part.visible = true;
+      }
+    }
+    const showKiosk = f > 0.25;
+    if (this.overviewHideParts) {
+      for (const part of this.overviewHideParts) {
+        if (!part) continue;
+        const studioItem = this.studioSubProps?.find((s) => s.group === part);
+        part.visible = !(part.userData?.studioHidden || studioItem?.hidden) && showKiosk;
+      }
+    }
+    if (this.swayingCharms) {
+      for (const ch of this.swayingCharms) {
+        if (ch?.obj) ch.obj.visible = show;
+      }
+    }
+    if (this.holoStage) {
+      const hs = this.holoStage;
+      if (hs.scanRingGroup) hs.scanRingGroup.visible = true;
+      if (hs.orbitRingA) hs.orbitRingA.visible = true;
+      if (hs.orbitRingB) hs.orbitRingB.visible = true;
+      if (hs.holoRoot) hs.holoRoot.visible = true;
+      if (hs.particles) hs.particles.forEach((p) => { if (p?.mesh) p.mesh.visible = show; });
+    }
   }
 }

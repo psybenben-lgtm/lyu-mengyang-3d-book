@@ -1,24 +1,28 @@
 import * as THREE from 'three';
 import { RedPlayer } from '../character.js';
-import { blobShadowTexture, downArrowTexture, canvasTexture, roughLine, subdivide, FONT } from '../textures.js';
+import { blobShadowTexture, downArrowTexture, canvasTexture, roughLine, subdivide } from '../textures.js';
 import { sfx } from '../audio.js';
 import { playerStore } from '../services/playerStore.js';
 import { ItalyAwards, buildMedalFlags } from './italyAwards.js';
+import { ExhibitStory } from '../ui/exhibitStory.js';
+import { italyStory } from './italyStory.js';
+import { buildFlipTrace } from './italyExhibit.js';
 import { ItalyCelebration } from './italyCelebration.js';
+import { enableClayShadows } from './chibiFigures.js';
 
 const ITEMS = {
   trophy: { id: 'trophy_2014_sigismondi', name: '2014级意大利夺冠奖杯', category: 'trophy' },
   scarf: { id: 'scarf_2014_sigismondi', name: '2014级意大利夺冠围巾', category: 'scarf' },
 };
 const SCENE_ID = 'italy_flip';
-const GUIDE_RANGE = 4.4;
+const MAIL = [-4.28, 0, 1.48];
+const POSE = [-1.16, 0, 1.07];
 const BUILD_DURATION = 1.7;
-const LAP_DURATION = 2.38;
+const LAP_DURATION = 1.96;
 const TAKEOFF = 0.24;
 const TOUCHDOWN = 1.48;
 const FLIP_START = new THREE.Vector3(-0.65, 0, -0.90);
 const HOME = new THREE.Vector3(-1.30, 0, 0.58);
-const JINZI_HOME = new THREE.Vector3(0.25, 0, 4.15);
 const AWARDS_POS = new THREE.Vector3(3.22, 0, 1.12);
 const up = new THREE.Vector3(0, 1, 0);
 const degree = THREE.MathUtils.degToRad;
@@ -27,10 +31,10 @@ const smooth = (t) => THREE.MathUtils.smoothstep(t, 0, 1);
 const easeOut = (t) => 1 - (1 - clamp01(t)) ** 3;
 
 // 纯 3D 哑光黏土材质工厂（roughness 0.80~0.86, metalness 0.0，无塑料高光、无粗黑描边）
-function clay(hex, rough = 0.83) {
+function clay(hex, rough = 0.88) {
   return new THREE.MeshStandardMaterial({
     color: hex,
-    roughness: THREE.MathUtils.clamp(rough, 0.80, 0.86),
+    roughness: THREE.MathUtils.clamp(rough, 0.84, 0.92),
     metalness: 0.0,
   });
 }
@@ -67,7 +71,7 @@ function makeChampionsBannerTexture() {
   c.width = 512;
   c.height = 140;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#1E469A';
+  ctx.fillStyle = '#415984';
   ctx.fillRect(0, 0, 512, 140);
 
   // 柔和内描边
@@ -177,84 +181,10 @@ function makeClubPanel() {
   return canvasTexture(c);
 }
 
-function guideSprite() {
-  const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 168;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#fff3d5';
-  ctx.strokeStyle = '#d9ad6c';
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.roundRect(9, 8, 494, 132, 26);
-  ctx.fill();
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(243, 135);
-  ctx.lineTo(268, 135);
-  ctx.lineTo(256, 155);
-  ctx.closePath();
-  ctx.fill();
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#8d453d';
-  ctx.font = '42px ' + FONT;
-  ctx.fillText('孟新艺 · 7战7胜', 256, 43);
-  ctx.fillStyle = '#484760';
-  ctx.font = 'bold 49px ' + FONT;
-  ctx.fillText('点我庆祝夺冠', 256, 102);
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: canvasTexture(c), transparent: true, depthWrite: false, depthTest: false, toneMapped: false,
-  }));
-  sprite.scale.set(2.56, 0.84, 1);
-  sprite.position.set(0, 1.63, 0);
-  sprite.renderOrder = 44;
-  sprite.visible = false;
-  return sprite;
-}
-
-function hushBubble() {
-  const c = document.createElement('canvas');
-  c.width = 240;
-  c.height = 152;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#fff5df';
-  ctx.strokeStyle = '#bb8b5a';
-  ctx.lineWidth = 4;
-  ctx.lineJoin = 'round';
-  ctx.beginPath();
-  ctx.moveTo(51,12);
-  ctx.quadraticCurveTo(14,12,14,50);
-  ctx.lineTo(14,73);
-  ctx.quadraticCurveTo(14,109,51,109);
-  ctx.lineTo(78,109);
-  ctx.lineTo(67,136);
-  ctx.lineTo(108,109);
-  ctx.lineTo(187,109);
-  ctx.quadraticCurveTo(226,109,226,73);
-  ctx.lineTo(226,50);
-  ctx.quadraticCurveTo(226,12,187,12);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#66423c';
-  ctx.font = 'bold 64px ' + FONT;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('嘘~',120,63);
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: canvasTexture(c), transparent: true, depthWrite: false, toneMapped: false,
-  }));
-  sprite.visible = false;
-  sprite.center.set(0.32,0.1);
-  sprite.position.set(0,1.37,0);
-  return sprite;
-}
-
 function buildFieldFurniture(g) {
-  const charcoal = clay(0x393d45);
-  const grey = clay(0xa4abb2);
-  const rubber = clay(0x333741);
+  const charcoal = clay(0x41454d);
+  const grey = clay(0xb6bcc0);
+  const rubber = clay(0x3d424b);
   const caseGroup = new THREE.Group();
   caseGroup.position.set(-3.05, 0, -0.97);
   caseGroup.rotation.y = 0.18;
@@ -294,108 +224,48 @@ function buildFieldFurniture(g) {
 
   for (const [parent, width, depth] of [[caseGroup, 0.92, 0.67], [board, 3.18, 0.65]]) {
     const shadow = mesh(parent, new THREE.PlaneGeometry(width, depth), new THREE.MeshBasicMaterial({
-      map: blobShadowTexture(), transparent: true, opacity: 0.42, depthWrite: false,
+      map: blobShadowTexture(), transparent: true, opacity: 0.20, depthWrite: false,
     }), 0, 0.009, 0);
     shadow.rotation.x = -Math.PI / 2;
   }
+  enableClayShadows(g, { cast: true, receive: true });
 }
-
-// The imported toy has mitten hands. A small index finger extends from the
-// original fist for this gesture; the actual painted sleeve and arm follow it.
-function makeHushArm(actor) {
-  const shoulder = actor.parts.ArmR;
-  const elbow = actor.parts.ForearmR;
-  const wrist = actor.parts.HandR;
-  const head = actor.parts.Head;
-  const upperRest = elbow.position.clone();
-  const lowerRest = wrist.position.clone();
-  const upperLength = upperRest.length(), lowerLength = lowerRest.length();
-  const fingerBase = new THREE.Vector3(-0.077, 0.044, 0.049);
-  const fingerTip = new THREE.Vector3(-0.153, 0.081, 0.049);
-  const axis = fingerTip.clone().sub(fingerBase).normalize();
-  const finger = mesh(wrist,new THREE.CapsuleGeometry(0.018, fingerTip.distanceTo(fingerBase)-0.036,5,12),
-    clay(0xf5bf89),0,0,0);
-  finger.position.copy(fingerTip).lerp(fingerBase,0.5);
-  finger.quaternion.setFromUnitVectors(up,axis);
-  const handPose = new THREE.Quaternion().setFromUnitVectors(fingerTip.clone().normalize(),
-    new THREE.Vector3(0.18,0.97,0.14).normalize());
-  const offset = fingerTip.clone().applyQuaternion(handPose);
-  const target = new THREE.Vector3(), reach = new THREE.Vector3(), pole = new THREE.Vector3();
-  const armDir = new THREE.Vector3(), forearmDir = new THREE.Vector3();
-  const armPose = new THREE.Quaternion(), forearmPose = new THREE.Quaternion(), localPose = new THREE.Quaternion();
-  const armAxis = upperRest.clone().normalize(), forearmAxis = lowerRest.clone().normalize();
-  return strength => {
-    finger.visible = strength > 0.02;
-    if (!finger.visible) return;
-    finger.scale.setScalar(strength);
-    // Both shoulder and head are children of Torso. Solve the two-link chain in that space.
-    target.set(0,0.074,0.278).applyQuaternion(head.quaternion).add(head.position).sub(offset);
-    reach.subVectors(target,shoulder.position);
-    const distance = THREE.MathUtils.clamp(reach.length(),Math.abs(upperLength-lowerLength)+0.0001,
-      upperLength+lowerLength-0.0001);
-    reach.normalize();
-    pole.set(-0.85,-0.62,0.40);
-    pole.addScaledVector(reach,-pole.dot(reach)).normalize();
-    const along = (upperLength**2-lowerLength**2+distance**2)/(2*distance);
-    armDir.copy(reach).multiplyScalar(along).addScaledVector(pole,Math.sqrt(Math.max(0,upperLength**2-along**2)));
-    forearmDir.copy(reach).multiplyScalar(distance).sub(armDir).normalize();
-    armPose.setFromUnitVectors(armAxis,armDir.normalize());
-    forearmPose.setFromUnitVectors(forearmAxis,forearmDir);
-    shoulder.quaternion.slerp(armPose,strength);
-    elbow.quaternion.slerp(localPose.copy(armPose).invert().multiply(forearmPose),strength);
-    wrist.quaternion.slerp(localPose.copy(forearmPose).invert().multiply(handPose),strength);
-  };
-}
-
-const ZERO_BONE = () => ({ rotation: { x: 0, y: 0, z: 0, set() {} }, quaternion: new THREE.Quaternion() });
 
 class TournamentPlayer extends RedPlayer {
   async load(url) {
     await super.load(url);
-    const mesh = this.model.getObjectByProperty('isSkinnedMesh', true);
-    if (mesh?.skeleton) {
-      for (const bone of mesh.skeleton.bones) this.parts[bone.name] = bone;
-    }
-    this.isMascot = !this.parts.ForearmL;
-    this.limbs = ['L', 'R'].map((suffix, index) => ({
+    const mesh = this.model.getObjectByProperty('isSkinnedMesh',true);
+    for (const bone of mesh.skeleton.bones) this.parts[bone.name] = bone;
+    this.limbs = ['L','R'].map((suffix,index) => ({
       side: index === 0 ? 1 : -1,
-      arm: this.parts['Arm' + suffix] || ZERO_BONE(),
-      elbow: this.parts['Forearm' + suffix] || ZERO_BONE(),
-      wrist: this.parts['Hand' + suffix] || ZERO_BONE(),
-      thigh: this.parts['Leg' + suffix] || ZERO_BONE(),
-      shin: this.parts['Shin' + suffix] || ZERO_BONE(),
-      foot: this.parts['Foot' + suffix] || ZERO_BONE(),
+      arm: this.parts['Arm'+suffix], elbow: this.parts['Forearm'+suffix], wrist: this.parts['Hand'+suffix],
+      thigh: this.parts['Leg'+suffix], shin: this.parts['Shin'+suffix], foot: this.parts['Foot'+suffix],
     }));
   }
 
   update(dt, moving, speedNorm, camYaw) {
-    super.update(dt, moving, speedNorm, camYaw);
-    for (const { arm, side, elbow, wrist, thigh, shin, foot } of this.limbs) {
+    super.update(dt,moving,speedNorm,camYaw);
+    for (const {arm,side,elbow,wrist,thigh,shin,foot} of this.limbs) {
+      // The Tripo meshes have outstretched arms. Lower them at rest and swing them forward at the shoulder.
       const swing = arm.rotation.x;
-      if (this.isMascot) {
-        arm.rotation.set(-0.78 * swing, 0, side * (0.08 + Math.max(0, swing) * 0.25), 'XZY');
-        wrist.rotation.x = -0.08 * this.walkW;
-        thigh.rotation.x = -thigh.rotation.x * 0.82;
-        foot.rotation.x = Math.max(0, -thigh.rotation.x) * 0.34;
-      } else {
-        // The Tripo meshes have outstretched arms. Lower them at rest and swing them forward at the shoulder.
-        arm.rotation.set(0.42 * swing, side * 0.78 * swing, -side * (0.55 + Math.min(0, swing) * 0.62), 'YXZ');
-        elbow.rotation.set(0, -side * (0.12 + this.walkW * 0.24), 0);
-        wrist.quaternion.identity();
-        shin.rotation.x = Math.max(0, thigh.rotation.x) * 0.63;
-        foot.rotation.x = -0.31 * shin.rotation.x;
-      }
+      arm.rotation.set(0.42*swing,side*0.78*swing,-side*(0.55+Math.min(0,swing)*0.62),'YXZ');
+      elbow.rotation.set(0,-side*(0.12+this.walkW*0.24),0);
+      wrist.quaternion.identity();
+      shin.rotation.x = Math.max(0,thigh.rotation.x)*0.63;
+      foot.rotation.x = -0.31*shin.rotation.x;
     }
   }
 }
 
 export class ItalyFlipScene {
-  constructor(scene, world, cx, cz, { rotY = 0, scale = 1, buildSpeed = 1, onCollectReward } = {}) {
+  constructor(scene, world, cx, cz, { rotY = 0, scale = 1, buildSpeed = 1, focusRadius = 5.9, onCollectReward } = {}) {
     this.cx = cx;
     this.cz = cz;
     this.rotY = rotY;
     this.scale = scale;
     this.buildSpeed = buildSpeed;
+    this.focusRadius = focusRadius;
+    this.story = new ExhibitStory(italyStory);
     this.onCollectReward = onCollectReward;
     this.world = world;
     this.root = new THREE.Group();
@@ -406,7 +276,6 @@ export class ItalyFlipScene {
     scene.add(this.root);
     this.state = 'dormant';
     this.time = 0;
-    this.walkStart = 0;
     this.buildTime = 0;
     this.performanceTime = 0;
     this.groups = [];
@@ -432,16 +301,16 @@ export class ItalyFlipScene {
     return this.root.localToWorld(new THREE.Vector3(x, y, z));
   }
 
-  get standSpot() { return this.toWorld(-1.25, 0, 2.72); }
-  get focusTarget() { return this.toWorld(0.36, 0.72, -0.47); }
+  get standSpot() { return this.toWorld(-.52, 0, 3.12); }
+  get focusTarget() { return this.toWorld(-.68, 1.58, .46); }
 
   get clickables() {
-    if (this.state !== 'ready' || this.claiming) return [];
+    if (this.state !== 'ready' || !this.onlookersActive || this.isStoryBusy()) return [];
     const rewards = this.awards.ready
       ? this.awards.clickables.filter((obj) => obj.visible && !this.ownsReward(obj.userData.action))
       : [];
-    const actors = [this.jinzi.hitMesh];
-    if (this.onlookersActive && (!this.awards.root.visible || this.awards.ready)) {
+    const actors = [this.reader.hit];
+    if (!this.awards.root.visible || this.awards.ready) {
       actors.push(...this.mengHitList.filter(obj => obj.visible));
     }
     return [...actors, ...rewards];
@@ -469,29 +338,28 @@ export class ItalyFlipScene {
     buildFieldFurniture(this.regGroup('sideline equipment', [0, 0, 0], 0.44, 0.58, 'settle'));
     buildMedalFlags(this.regGroup('medal ceremony flags', [0, 0, 0], 0.31, 0.71, 'settle'));
     this.buildGroup2ChampionsArch();
-    const actors = this.regGroup('2014 teammates', [0, 0, 0], 0.77, 0.62, 'settle');
+    const reader = this.regGroup('赛事图文', MAIL, .58, .68, 'settle');
+    this.reader = this.story.mountAlbum(reader);
+    this.traceAnchor = this.regGroup('空翻轨迹', POSE, .98, .64, 'settle');
+    this.trace = buildFlipTrace(this.traceAnchor);
+    const actors = this.regGroup('Meng · 2014', [0, 0, 0], 0.77, 0.62, 'settle');
     this.meng = new TournamentPlayer(actors);
-    this.jinzi = new TournamentPlayer(actors);
-    await Promise.all([[this.meng, './models/brava-lion.glb'], [this.jinzi, './models/sigismondi-player-v2.glb']].map(async ([actor, url]) => {
-      await actor.load(url);
-      actor.setMainProtagonist(false);
-      actor.root.visible = true;
-      actor.model.traverse((part) => {
-        if (part.isMesh && part.material) part.material.emissiveIntensity = actor.isMascot ? 0.28 : 0.13;
-      });
-    }));
+    await this.meng.load('./models/meng-backflip.glb');
+    this.meng.setMainProtagonist(false);
     this.meng.root.name = '孟新艺';
-    this.jinzi.root.name = '小金子';
-    this.jinzi.hitMesh.userData.action = 'jinzi';
-    this.bubble = hushBubble();
-    this.jinzi.root.add(this.bubble);
-    this.jinzi.setPosition(JINZI_HOME.x, JINZI_HOME.z);
-    this.jinzi.heading = this.jinzi.targetHeading = 0.12;
-    this.poseHush = makeHushArm(this.jinzi);
-    this.poseHush(0);
+    this.meng.root.visible = true;
+    this.meng.model.traverse(part => {
+      if (!part.isMesh) return;
+      part.material.vertexColors = !!part.geometry.getAttribute('color');
+      part.material.emissiveIntensity = .008;
+      part.material.roughness = .90;
+      part.castShadow = true;
+      part.receiveShadow = true;
+    });
+    if (this.meng.shadow?.material) this.meng.shadow.material.opacity = 0.22;
     this.resetMeng();
-    this.guide = guideSprite();
-    this.meng.root.add(this.guide);
+    this.hitHeight = this.meng.hitMesh.position.y;
+    this.previewPose(0);
     this.meng.hitMesh.userData.action = 'meng';
     this.mengHitList.push(this.meng.hitMesh);
     this.meng.model.traverse((obj) => {
@@ -500,8 +368,6 @@ export class ItalyFlipScene {
         this.mengHitList.push(obj);
       }
     });
-    this.guide.userData.action = 'meng';
-    this.mengHitList.push(this.guide);
     this.awards = new ItalyAwards();
     this.awards.root.position.copy(AWARDS_POS);
     this.awards.root.rotation.y = -0.10;
@@ -523,8 +389,8 @@ export class ItalyFlipScene {
   buildGroup2ChampionsArch() {
     const g = this.regGroup('champions_arch', [-0.65, 0, -1.45], 0.20, 0.93, 'inflate');
 
-    const blueMat = clay(0x2856B6, 0.82);
-    const blueDeepMat = clay(0x203E82, 0.84);
+    const blueMat = clay(0x4d6b99, 0.88);
+    const blueDeepMat = clay(0x3b5378, 0.90);
     const bannerMat = new THREE.MeshStandardMaterial({
       map: makeChampionsBannerTexture(),
       roughness: 0.82,
@@ -594,7 +460,7 @@ export class ItalyFlipScene {
     for (const side of [-1, 1]) {
       const end = [side * 2.39, 0.08, 0.36];
       connect(g, [side * 1.76, 1.64, 0.22], end, 0.012, clay(0xeee6d6));
-      const bag = addPart(roundedBoxGeo(0.38, 0.13, 0.27, 0.045), clay(0x7c8185), end, [0, side * 0.24, 0]);
+      const bag = addPart(roundedBoxGeo(0.38, 0.13, 0.27, 0.045), clay(0x8c8e90), end, [0, side * 0.24, 0]);
       bag.name = '拱门压袋';
     }
 
@@ -602,16 +468,18 @@ export class ItalyFlipScene {
     for (const sx of [-1, 1]) {
       const sh = new THREE.Mesh(
         new THREE.PlaneGeometry(1.25, 1.05),
-        new THREE.MeshBasicMaterial({ map: blobShadowTexture(), transparent: true, depthWrite: false, opacity: 0.45, toneMapped: false })
+        new THREE.MeshBasicMaterial({ map: blobShadowTexture(), transparent: true, depthWrite: false, opacity: 0.22, toneMapped: false })
       );
       sh.rotation.x = -Math.PI / 2;
       sh.position.set(sx * halfSpan, 0.008, 0.05);
       g.add(sh);
     }
+    enableClayShadows(g, { cast: true, receive: true });
   }
 
   setupColliders() {
     this.colliderDefs = [
+      [MAIL[0], MAIL[2], this.reader.radius, false],
       [-2.13, -1.45, 0.49, false],
       [0.83, -1.45, 0.49, false],
       [-3.05, -0.97, 0.37, false],
@@ -645,11 +513,12 @@ export class ItalyFlipScene {
   replayBuild(speed = 1) {
     this.buildSpeed = speed;
     this.state = 'building';
-    this.bubble.visible = false;
     this.buildTime = 0;
+    this.story.reset();
     this.awards.reset();
     this.celebration.reset();
     this.resetMeng();
+    this.previewPose(0);
     this.groups.forEach((item) => { item.voiced = false; });
     this.applyTimeline(0);
     this.syncColliders();
@@ -659,7 +528,6 @@ export class ItalyFlipScene {
     if (this.state !== 'dormant' && this.state !== 'building') return;
     this.state = 'ready';
     this.buildTime = BUILD_DURATION;
-    this.walkStart = this.time;
     this.applyTimeline(BUILD_DURATION);
     this.syncColliders();
   }
@@ -683,6 +551,8 @@ export class ItalyFlipScene {
   }
 
   resetMeng() {
+    this.meng.root.scale.setScalar(1);
+    this.meng.body.position.z = 0;
     this.meng.setPosition(HOME.x, HOME.z);
     this.meng.heading = this.meng.targetHeading = 0.24;
     this.meng.gesture = null;
@@ -699,6 +569,7 @@ export class ItalyFlipScene {
       this.awards.setClaimed(action, this.ownsReward(action));
     }
     this.awards.reveal();
+    this.onComplete?.(this.toWorld(0, 1.2, 0));
   }
 
   async claimReward(action) {
@@ -709,10 +580,8 @@ export class ItalyFlipScene {
         ...ITEMS[action], scene: SCENE_ID, meta: { scene: SCENE_ID, tournament: 'SIGISMONDI Cup' },
       });
       if (!created) return;
-      // 保留旧版围巾附带的一次性球星券。
-      const grantedTicket = action === 'scarf' && !!(await playerStore.grantGachaTicket(1, 'italy_flip_scarf').catch(() => false));
       sfx.treasure();
-      await this.onCollectReward?.({ action, worldPos: this.awards.worldPosition(action), grantedTicket });
+      await this.onCollectReward?.({ action, worldPos: this.awards.worldPosition(action) });
     } finally {
       this.awards.setClaimed(action, this.ownsReward(action));
       this.claiming = null;
@@ -720,13 +589,12 @@ export class ItalyFlipScene {
   }
 
   isStoryBusy() {
-    return this.state === 'lap' || this.state === 'backflip' || !!this.claiming;
+    return this.state === 'lap' || this.state === 'backflip' || this.story.busy || !!this.claiming;
   }
 
   interactWithMeng(lyu) {
-    if (this.state !== 'ready') return false;
+    if (this.state !== 'ready' || !this.onlookersActive || this.isStoryBusy()) return false;
     const point = this.meng.root.getWorldPosition(new THREE.Vector3());
-    if (lyu && lyu.position.distanceTo(point) > GUIDE_RANGE * this.scale) return false;
     lyu?.faceTowards(point.x - lyu.position.x, point.z - lyu.position.z);
     this.meng.gesture = null;
     this.lap.points[0].copy(this.meng.root.position);
@@ -734,9 +602,10 @@ export class ItalyFlipScene {
     this.state = 'lap';
     this.landed = false;
     this.celebration.start(this.meng.root.position);
-    this.performanceTime = 0;
+    // Unwind the suspended pose into the run-up, using the same rig.
+    this.performanceTime = this.awards.root.visible ? 0 : -.52;
+    this.story.beginPerformance();
     this.lastStep = -1;
-    this.guide.visible = false;
     sfx.chime(2);
     return true;
   }
@@ -746,13 +615,40 @@ export class ItalyFlipScene {
     this.performanceTime = 0;
     this.meng.gesture = null;
     this.meng.root.position.copy(FLIP_START);
+    this.meng.root.scale.setScalar(1);
+    this.meng.hitMesh.position.y = this.hitHeight;
+    this.trace.update(this.time, 0, 0);
     this.meng.heading = this.meng.targetHeading = 0;
     this.meng.root.rotation.y = 0;
     this.flipWhooshed = false;
     this.landed = false;
   }
 
+  previewPose(dt, release = 0) {
+    const weight = 1 - smooth(release);
+    const actor = this.meng;
+    const moment = .68 + .017 * Math.sin(this.time * 1.82);
+    this.poseFlip(dt, THREE.MathUtils.lerp(moment, TOUCHDOWN, release));
+    actor.root.position.set(...POSE);
+    actor.root.rotation.y = actor.heading = actor.targetHeading = -3.07 + 1.27 * smooth(release);
+    actor.parts.Head.rotation.x -= .135 * weight;
+    actor.root.scale.setScalar(1 + .48 * weight);
+    actor.body.position.y += .046 * Math.sin(this.time * 2.2) * weight;
+    actor.hitMesh.position.y = this.hitHeight + 1.01 * weight;
+    this.traceAnchor.position.set(...POSE);
+    // The shared UI provides the idle ring. Only the airborne turn draws a 3D trail.
+    this.trace.update(this.time, 0, 0);
+  }
+
   updateLap(dt) {
+    if (this.performanceTime < 0) {
+      this.previewPose(dt, 1 + this.performanceTime / .52);
+      return;
+    }
+    this.trace.update(this.time, 0, 0);
+    this.meng.root.scale.setScalar(1);
+    this.meng.hitMesh.position.y = this.hitHeight;
+    this.meng.body.position.z = 0;
     const progress = clamp01(this.performanceTime / LAP_DURATION);
     const distanceFraction = progress - Math.sin(progress * Math.PI) * 0.12;
     this.lap.getPointAt(distanceFraction, this.runPoint);
@@ -771,8 +667,7 @@ export class ItalyFlipScene {
     if (progress >= 1) this.startBackflip();
   }
 
-  updateBackflip(dt) {
-    const t = this.performanceTime;
+  poseFlip(dt, t) {
     const actor = this.meng;
     const { ArmL, ArmR, LegL, LegR, Head } = actor.parts;
     actor.update(dt, false, 0, 0);
@@ -789,17 +684,12 @@ export class ItalyFlipScene {
     actor.body.position.set(0, 1.09 * flight + pivot * (1 - Math.cos(turn)) - 0.11 * gather - 0.12 * land, -pivot * Math.sin(turn));
     actor.body.scale.setScalar(1);
     actor.shadow.scale.set(0.95 - flight * 0.28, 0.75 - flight * 0.23, 1);
-    actor.shadow.material.opacity = 0.5 - flight * 0.26;
+    actor.shadow.material.opacity = 0.24 - flight * 0.14;
     const armUp = Math.sin(clamp01((t - 0.10) / 0.29) * Math.PI) * 1.88;
     const tuck = Math.pow(flight, 1.6);
     const armAngle = -0.52+armUp*0.83+0.26*land;
-    if (actor.isMascot) {
-      ArmL.rotation.set(-0.65 * tuck - armUp * 0.55, 0, 0.14 + armUp * 0.22);
-      ArmR.rotation.set(-0.65 * tuck - armUp * 0.55, 0, -(0.14 + armUp * 0.22));
-    } else {
-      ArmL.rotation.set(-0.35*tuck,-0.60*tuck,armAngle);
-      ArmR.rotation.set(-0.35*tuck,0.60*tuck,-armAngle);
-    }
+    ArmL.rotation.set(-0.35*tuck,-0.60*tuck,armAngle);
+    ArmR.rotation.set(-0.35*tuck,0.60*tuck,-armAngle);
     for (const {elbow,side,shin,foot} of actor.limbs) {
       elbow.rotation.y = -side*(0.12+0.77*tuck);
       shin.rotation.x = 1.12*tuck+0.32*land;
@@ -808,6 +698,20 @@ export class ItalyFlipScene {
     LegL.rotation.x = -1.70 * tuck - 0.39 * gather - 0.56 * land;
     LegR.rotation.x = -1.46 * tuck - 0.30 * gather - 0.51 * land;
     Head.rotation.x = 0.30 * tuck + 0.12 * land;
+    return p;
+  }
+
+  updateBackflip(dt) {
+    const actor = this.meng;
+    const t = this.performanceTime;
+    const p = this.poseFlip(dt, t);
+    // Turn side-on during the takeoff so the tuck reads in silhouette.
+    actor.heading = actor.targetHeading = actor.root.rotation.y = .63 * smooth(t / TAKEOFF);
+    if (!this.landed) {
+      const flight = 4 * p * (1 - p);
+      this.traceAnchor.position.copy(actor.root.position);
+      this.trace.update(this.time, .8 * smooth(flight / .85), .55 + 1.09 * flight, p);
+    }
     if (p > 0 && !this.flipWhooshed) {
       this.flipWhooshed = true;
       sfx.flipLift();
@@ -820,51 +724,8 @@ export class ItalyFlipScene {
     if (t >= TOUCHDOWN + 0.34) {
       this.state = 'ready';
       this.meng.playGesture('wave', 1.28);
+      this.story.completePerformance(2.13);
     }
-  }
-
-  greetJinzi() {
-    this.bubble.visible = true;
-    this.bubbleAge = 0;
-    this.bubble.material.opacity = 1;
-    this.bubble.scale.set(0.64,0.41,1);
-  }
-
-  updateTeammate(dt) {
-    if (this.bubble.visible) {
-      this.bubbleAge += dt;
-      const size = 0.58 + 0.42*easeOut(this.bubbleAge/0.18)
-        + 0.09*Math.sin(Math.PI*clamp01(this.bubbleAge/0.23));
-      this.bubble.scale.set(1.13*size,0.715*size,1);
-      this.bubble.material.opacity = 1-smooth((this.bubbleAge-1.35)/0.35);
-      this.bubble.visible = this.bubbleAge < 1.70;
-    }
-    const actor = this.jinzi;
-    const travel = 3.25, pause = 0.46, leg = travel + pause;
-    const t = (this.time - this.walkStart) % (leg * 2);
-    const forward = t < leg;
-    const phase = t % leg;
-    const progress = smooth(phase / travel);
-    const along = forward ? progress : 1-progress;
-    actor.setPosition(JINZI_HOME.x + 3.55 * along, JINZI_HOME.z - 0.26 * along);
-    const facingRight = Math.atan2(3.55, -0.26);
-    actor.heading = actor.targetHeading = facingRight;
-    const moving = phase < travel;
-    const walk = actor.walkPhase;
-    actor.update(dt, moving, 0.45, 0);
-    if (!forward) {
-      actor.walkPhase = walk - (actor.walkPhase-walk);
-      const swing = Math.sin(actor.walkPhase) * actor.walkW * 0.53;
-      actor.parts.LegL.rotation.x = -swing;
-      actor.parts.LegR.rotation.x = swing;
-      actor.parts.LegL.position.y = actor.parts.LegL.userData.restY + 0.041*Math.max(0,swing);
-      actor.parts.LegR.position.y = actor.parts.LegR.userData.restY + 0.041*Math.max(0,-swing);
-    }
-    const hush = forward ? 0 : smooth(phase/0.25)*(1-smooth((phase-travel)/pause));
-    actor.parts.Head.rotation.order = 'YXZ';
-    actor.parts.Head.rotation.y = -0.22 - 0.89*hush;
-    actor.parts.Head.rotation.x = -0.12 - 0.36*hush;
-    this.poseHush(hush);
   }
 
   update(dt, lyu) {
@@ -880,10 +741,11 @@ export class ItalyFlipScene {
       return null;
     }
 
+    const near = !!lyu && Math.hypot(lyu.position.x-this.cx, lyu.position.z-this.cz) < this.focusRadius;
+    this.story.update(dt, near);
     const rewardWasReady = this.awards.ready;
     this.awards.update(dt);
     if (rewardWasReady !== this.awards.ready) this.syncColliders();
-    this.updateTeammate(dt);
     if (this.state === 'lap' || this.state === 'backflip') {
       this.performanceTime += dt;
       if (this.state === 'lap') this.updateLap(dt);
@@ -892,15 +754,19 @@ export class ItalyFlipScene {
       this.celebration.update(dt, at, this.state==='lap', true);
       if (this.state === 'backflip' && !this.landed) {
         const focus = smooth(this.performanceTime/0.43);
-        return { target:this.toWorld(at.x,0.91+0.42*focus,at.z), pitchDeg:35-9*focus, yawDeg:-30, zoom:1.24+0.48*focus, damp:7.4 };
+        return { target:this.toWorld(at.x,1.04+0.72*focus,at.z), pitchDeg:35-9*focus, yawDeg:-50, zoom:1.18+0.43*focus, damp:7.4 };
       }
       if (this.landed && this.state !== 'lap') return this.awardCamera();
-      return { target: this.toWorld(at.x * 0.32, 0.82, at.z * 0.35 - 0.54), pitchDeg: 39, yawDeg: -32, zoom: 1.04, damp: 4.6 };
+      return { target: this.toWorld(at.x * 0.44, 1.45, at.z * 0.35 - 0.34), pitchDeg: 39, yawDeg: -32, zoom: 1.04, damp: 4.6 };
     }
 
     const point = this.meng.root.getWorldPosition(new THREE.Vector3());
-    const near = !!lyu && lyu.position.distanceTo(point) < GUIDE_RANGE * this.scale;
     this.celebration.update(dt,this.meng.root.position,false,!!lyu && lyu.position.distanceTo(point) < 9*this.scale);
+    if (!this.awards.root.visible) {
+      this.onlookersActive = near;
+      this.previewPose(dt);
+      return null;
+    }
     if (near) {
       const toPlayer = this.root.worldToLocal(lyu.position.clone());
       this.meng.faceTowards(toPlayer.x - this.meng.root.position.x, toPlayer.z - this.meng.root.position.z);
@@ -908,17 +774,22 @@ export class ItalyFlipScene {
     }
     this.onlookersActive = near;
     this.meng.update(dt, false, 0, 0);
-    const awaitingRewards = this.awards.root.visible && (!this.ownsReward('trophy') || !this.ownsReward('scarf'));
-    this.guide.visible = near && !this.claiming && !awaitingRewards && (!this.awards.root.visible || this.awards.ready);
-    this.guide.position.y = 1.76 + 0.035 * Math.sin(this.time * 2.8);
-    if (this.awards.root.visible && near && (awaitingRewards || !this.awards.ready || this.celebration.burstTime >= 0)) {
-      return this.awardCamera();
-    }
+    this.meng.parts.Head.rotation.x -= .18;
+    if (near) return this.awardCamera();
     return null;
   }
 
+  drawExhibit(camera, focused) {
+    const visible = focused && this.state === 'ready' && this.onlookersActive && !this.isStoryBusy();
+    if (!visible) return this.story.draw(camera, false);
+    const after = this.awards.root.visible;
+    const at = this.meng.root.position;
+    const center = this.toWorld(at.x + (after ? 0 : .095), after ? .70 : 2.20 + .046 * Math.sin(this.time * 2.2), at.z);
+    this.story.draw(camera, true, center, (after ? .88 : 1.08) * this.root.scale.x, after);
+  }
+
   awardCamera() {
-    return { target:this.toWorld(1.50,0.91,0.70), pitchDeg:32, yawDeg:-22, zoom:1.09, damp:4.4 };
+    return { target:this.toWorld(.20,1.36,.70), pitchDeg:32, yawDeg:-16, zoom:1.02, damp:4.4 };
   }
 }
 

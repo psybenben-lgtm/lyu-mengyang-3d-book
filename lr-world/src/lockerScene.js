@@ -195,6 +195,7 @@ export class LockerScene {
     patchMesh.rotation.x = -Math.PI / 2;
     patchMesh.position.set(0, 0.003, 0);
     patchMesh.renderOrder = 3;
+    patchMesh.userData.isCrayonPad = true;
     this.root.add(patchMesh);
 
     // 2. 未触发前轻轻上下浮动的手绘小箭头 ⇩
@@ -224,6 +225,7 @@ export class LockerScene {
     this.crayonShadow.rotation.x = -Math.PI / 2;
     this.crayonShadow.position.set(0.15, 0.005, -0.1);
     this.crayonShadow.renderOrder = 4;
+    this.crayonShadow.userData.isCrayonPad = true;
     this.root.add(this.crayonShadow);
 
     // 4. 构建敞开式哑光黏土微缩更衣室家具（仅保留左后背墙，右侧全敞开不遮挡探索人物）
@@ -306,7 +308,7 @@ export class LockerScene {
     // 按节拍从底到顶、从背墙到软装依次展开（右侧全敞开，绝不遮挡人物）
     // 1. 木纹地板底座
     const gFloor = regGroup('floor', [0, 0, 0], 0.00, 0.58, 'rise', [0, -1, 0]);
-    addM(gFloor, new THREE.BoxGeometry(6.14, 0.22, 6.14), M.cutaway, [0, -0.11, -0.07]);
+    addM(gFloor, new THREE.BoxGeometry(6.14, 0.06, 6.14), M.cutaway, [0, -0.03, -0.07]);
     addM(gFloor, new THREE.BoxGeometry(6.0, 0.04, 6.0), M.woodFloor, [0, 0.01, 0]);
 
     // 2. 奶油左后墙（右侧已敞开，顶边与地板齐平）
@@ -573,7 +575,8 @@ export class LockerScene {
     this.groups.forEach((it, idx) => {
       const p = (t - it.delay) / Math.max(0.1, it.duration);
       const g = it.group;
-      if (p <= 0) { g.visible = false; return; }
+      const isDetail = ['decor', 'cubby', 'lamp', 'stand', 'console', 'plant', 'props'].includes(it.id);
+      if (p <= 0 || (isDetail && (this.detailFactor ?? 1) <= 0.05)) { g.visible = false; return; }
       g.visible = true;
       const cl = Math.min(1, Math.max(0, p));
 
@@ -685,5 +688,20 @@ export class LockerScene {
       this.lockerAngle = THREE.MathUtils.damp(this.lockerAngle, targetA, 10, dt);
       this.doorHinge.rotation.y = this.lockerAngle;
     }
+  }
+
+  setDetailLevel(factor = 1) {
+    const f = THREE.MathUtils.clamp(factor, 0, 1);
+    this.detailFactor = f;
+    const showRoom = f > 0.25;
+    if (this.house) this.house.visible = showRoom;
+    if (this.crayonShadow) this.crayonShadow.visible = showRoom && this.buildTime > 0;
+    const show = f > 0.05;
+    const detailIds = new Set(['decor', 'cubby', 'lamp', 'stand', 'console', 'plant', 'props']);
+    this.groups.forEach((it) => {
+      if (detailIds.has(it.id)) {
+        it.group.visible = show && this.buildTime > it.delay;
+      }
+    });
   }
 }

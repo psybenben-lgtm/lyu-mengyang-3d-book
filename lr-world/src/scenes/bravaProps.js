@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { canvasTexture } from '../textures.js';
-import { batchFittings } from './celebrationProps.js';
+import { batchFittings } from './italyAwards.js';
 
 export const finish = (color, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness: .69, metalness });
 const gold = finish(0xeeb758, .24), blue = finish(0x123d86), honey = finish(0xd39e65);
@@ -54,7 +54,27 @@ export function awardStand(parent) {
   box(g,gold,1.72,1.05,.072,0,.66,-.355,.038);
   box(g,blue,1.69,1.025,.078,0,.66,-.355,.035);
   piece(g,new THREE.PlaneGeometry(1.65,.98),badge(),0,.66,-.313);
+  // A pair of empty risers awaits the awards. Each star records one of the nine wins.
+  for (const [x,z,w,d] of [[-.39,.15,.75,.47],[.44,-.02,.53,.43]]) {
+    box(g,gold,w,.036,d,x,.147,z,.016);
+    box(g,dark,w-.032,.024,d-.032,x,.17,z,.012);
+  }
+  const star=new THREE.Shape();
+  for (let i=0;i<10;i++) {
+    const a=i*Math.PI/5, r=i%2 ? .04 : .081;
+    if (i === 0) star.moveTo(0,r);
+    else star.lineTo(Math.sin(a)*r,Math.cos(a)*r);
+  }
+  star.closePath();
+  const stamp=new THREE.ShapeGeometry(star);
+  for(let i=0;i<9;i++)piece(g,stamp,ivory,(i-4)*.177,1.156,-.305);
   batchFittings(g);
+  const wins=new THREE.InstancedMesh(stamp,new THREE.MeshBasicMaterial({color:0xffb821}),9);
+  const transform=new THREE.Matrix4();
+  for(let i=0;i<9;i++)wins.setMatrixAt(i,transform.makeTranslation((i-4)*.177,1.156,-.301));
+  wins.computeBoundingSphere();
+  wins.count=0;
+  g.add(wins);
   const bootDisplay=new THREE.Group();g.add(bootDisplay);bootDisplay.position.set(-.39,.13,.18);
   box(bootDisplay,dark,.70,.06,.39,0,.030,0);
   const boot=new THREE.Group();bootDisplay.add(boot);boot.position.set(0,.05,.02);boot.rotation.y=-.16;
@@ -77,7 +97,7 @@ export function awardStand(parent) {
   piece(cup,new THREE.LatheGeometry(profile.map(p=>new THREE.Vector2(...p)),36),silver,0,-.13,0);
   for(const h of [.645,.706]){const ring=piece(cup,new THREE.TorusGeometry(h===.645?.165:.177,.009,7,32),silver,0,h-.13,0); ring.rotation.x=Math.PI/2;}
   batchFittings(cup);
-  return {stand:g,boot:bootDisplay,cup};
+  return {stand:g,boot:bootDisplay,cup,setWins(n) { wins.count=Math.floor(n); }};
 }
 export function supporterBench(parent) {
   const g=new THREE.Group(); parent.add(g);g.position.set(-2.22,0,-2.87);g.rotation.y=.09;
@@ -123,3 +143,4 @@ export function blueJersey() {
   cord(g,ivory,[[.075,-.339,.025],[.161,-.335,.001],[.241,-.33,.029],[.311,-.322,.007]],.006);
   return g;
 }
+

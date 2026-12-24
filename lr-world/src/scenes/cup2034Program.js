@@ -1,47 +1,34 @@
-// The programme follows the order of the seven entries in the museum brief.
-// Targets name real objects in the diorama; the same actions are available by keyboard.
+// One spread per final. Keep the physical calendar, score and primary cue in sync.
 export const programme = [
   {
-    year: 2021, edition: '首届', title: '小将红队夺冠', slogan: '首届启航，少年登顶',
-    score: '4 : 1', scoreLabel: '决赛全场', props: ['goal','ball','cup','one','two'],
-    actions: [
-      ['ball','goal','决赛进球'], ['one','mvp','邝兆镭领奖'], ['cup','shine','点亮冠军杯'],
-    ],
-  }, {
-    year: 2022, edition: '第二届', title: '点球决胜，小将获亚军', slogan: '点球憾负，虽败犹荣',
-    score: '1 : 1', scoreLabel: '常规时间', props: ['goal','ball','spot','one','two','penaltyBoard'],
-    actions: [
-      ['spot','penalties','点球大战'], ['one','salute','赛后致意'], ['board','scores','回看比分'],
-    ],
-  }, {
-    year: 2023, edition: '第三届', title: '小将逆转夺冠', slogan: '逆风翻盘，逆转称王',
-    score: '2 : 1', scoreLabel: '逆转夺冠', props: ['goal','ball','one','two','cup'],
-    actions: [
-      ['one','equalise','唐华健扳平'], ['two','winner','杨皓焜制胜'], ['cup','lift','升起冠军杯'],
-    ],
-  }, {
-    year: 2024, edition: '落户苏州', title: '总决赛永久落户苏州工业园区', slogan: '扎根苏州，长久赴约',
-    score: '苏 州', scoreLabel: '总决赛永久落户', props: ['desk','logo'],
-    actions: [
-      ['desk','sign','签约仪式'], ['logo','timeline','赛事时间线'],
-    ],
-  }, {
-    year: 2024, edition: '第四届', title: '决赛现场超过一万人', slogan: '万人赴约，赛场沸腾',
-    score: '10,000+', scoreLabel: '决赛现场观众', props: ['goal','medal'],
-    actions: [
-      ['goal','wave','欢呼庆祝'], ['medal','bronze','转动季军奖牌'], ['goal','info','决赛信息'],
-    ],
-  }, {
-    year: 2025, edition: '第五届', title: '2012/2013 级混编 A 队夺冠', slogan: '锋领少年，大胜夺冠',
-    score: '5 : 0', scoreLabel: '新建元2034杯 · 决赛', props: ['goal','ball','cup','one','two','three'],
-    actions: [
-      ['one','coach','李玮锋执教'], ['ball','highlights','五球集锦'], ['cup','teamLift','全队捧杯'],
-    ],
-  }, {
-    year: 2026, edition: '第六届', title: '128 队参赛，决赛到场超三万', slogan: '三万目光，梦想同频',
-    score: '30,000+', scoreLabel: '128 支参赛队', props: ['rome','one','scarf'],
-    actions: [
-      ['rome','romeLift','托起罗马奖杯'], ['one','message','少年寄语'], ['rome','roar','全场欢呼'],
-    ],
+    year:2021, edition:'首届', title:['小将红队','夺冠'], score:'4 : 1', label:'决赛',
+    cue:'点我看进球', tint:'#b9543f',
+    actions:[['ball','goal'],['one','mvp'],['cup','shine']],
+    poses:[[-2.09,1.57,.70],[1.04,.45,-.59]], ball:[-.97,1.18],
+  },{
+    year:2022, edition:'第二届', title:['点球大战','获亚军'], score:'3 : 5', label:'点球',
+    cue:'点我看点球大战', tint:'#42758b',
+    actions:[['ball','penalties'],['one','salute'],['board','scores']],
+    poses:[[-1.34,1.62,.77],[1.95,.68,-.78]], ball:[0,.86],
+  },{
+    year:2023, edition:'第三届', title:['小将逆转','夺冠'], score:'2 : 1', label:'决赛',
+    cue:'看扳平进球', tint:'#b5483e',
+    actions:[['one','equalise'],['two','winner'],['cup','lift']],
+    poses:[[-1.86,1.34,.48],[.89,1.00,-.4]], ball:[-.87,1.15],
+  },{
+    year:2024, edition:'第四届', title:['决赛观众','破万'], score:'1万+', label:'现场观众',
+    cue:'点我掀起人浪', tint:'#347b83',
+    actions:[['crowd','wave'],['medal','bronze'],['board','info']],
+    poses:[[-1.12,1.16,-.33],[.72,.58,.53]],
+  },{
+    year:2025, edition:'第五届', title:['混编 A 队','夺冠'], score:'5 : 0', label:'决赛',
+    cue:'点我看五球集锦', tint:'#347365',
+    actions:[['ball','highlights'],['one','coach'],['cup','teamLift']],
+    poses:[[-2.60,.30,.64],[-1.43,1.57,.89],[1.22,.22,-.40]], ball:[-.36,1.13],
+  },{
+    year:2026, edition:'第六届', title:['三万人到场','助威'], score:'3万+', label:'现场观众',
+    cue:'点我举起季军杯', tint:'#725582',
+    actions:[['rome','romeLift'],['one','message'],['crowd','roar']],
+    poses:[[-1.18,1.21,.25],[1.26,1.22,-.25]],
   },
 ];

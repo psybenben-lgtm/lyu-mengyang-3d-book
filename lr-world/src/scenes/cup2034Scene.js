@@ -5,272 +5,342 @@ import { group, makeProps } from './cup2034Art.js';
 import { buildCupVenue } from './cup2034Venues.js';
 import { preparePerformer, perform } from './cup2034Performance.js';
 import { createCupEffects } from './cup2034Effects.js';
+import { lineups, makeCupPlayer, fitCupPose } from './cup2034Players.js';
 import { programme } from './cup2034Program.js';
-import { markPitch } from './cup2034Markings.js';
 import { makeYearbook, bookSpot } from './cup2034Book.js';
 import { popPart, setPopAnchor, posePopPart } from './cup2034Transition.js';
 import { initAudio, sfx } from '../audio.js';
+import { poseAnimal } from './taoduAnimals.js';
+import { enableClayShadows, makeChibiAnimalPlayer } from './chibiFigures.js';
+import { PITCH } from './starCupProps.js';
+import { ExhibitStory } from '../ui/exhibitStory.js';
+import { cup2034Story } from './cup2034Story.js';
+import './cup2034Story.css';
+import { exhibitGlow } from './exhibitGlow.js';
 
-const floor=.40, TAU=Math.PI*2;
+const floor=PITCH.floor, TAU=Math.PI*2;
 const clamp=x=>Math.max(0,Math.min(1,x));
 const ease=x=>{const p=clamp(x);return p*p*(3-2*p);};
 const ramp=(x,a,b)=>ease((x-a)/(b-a));
 const mix=THREE.MathUtils.lerp;
 const runs={
-  goal:2.7,equalise:2.7,winner:2.7,penalties:6.65,highlights:5.3,
+  goal:2.7,equalise:2.7,winner:2.7,penalties:7.55,highlights:5.75,
   mvp:2.8,shine:2.25,lift:2.25,teamLift:3.15,romeLift:2.8,
-  salute:2.25,scores:2.4,sign:2.6,lights:2.35,wave:2.5,bronze:2.3,
-  coach:2.9,message:3.15,roar:2.6,timeline:6.0,info:3.6,
+  salute:2.25,scores:2.4,wave:3.25,bronze:2.3,
+  coach:2.9,message:3.15,roar:3.2,info:3,
 };
-const actorKeys=['one','two','three'];
-// Local x/z positions are on the tabletop, with the pitch surface at y=.40.
-const layout={
-  board:[-1.92,-1.39],penaltyBoard:[-.02,-1.35],goal:[1.62,-1.28],
-  ball:[-.50,.79],spot:[-.50,.79],cup:[2.52,1.02],medal:[.3,.85],
-  stadium:[-1.60,.32],desk:[.48,1.04],logo:[2.46,-.63],
-  crowd:[-1.37,-1.14],rome:[1.70,.45],scarf:[-.12,1.12],
-};
-const placements=[
-  {board:[-1.18,-1.89],goal:[3.07,-1.61],cup:[3.53,1.06],ball:[-1.51,1.03]},
-  {board:[-2.30,-1.93],penaltyBoard:[-.32,-1.85],goal:[2.88,-1.69],spot:[1.0,.94],ball:[1.0,.94]},
-  {board:[-.65,-2.01],goal:[2.80,-1.67],cup:[3.17,1.63],ball:[-2.15,1.01]},
-  {board:[-2.34,-2.13],desk:[0.05,1.08],logo:[3.46,-.22]},
-  {board:[2.16,-2.28],goal:[2.52,.97],medal:[-.91,1.37]},
-  {board:[-.47,-2.15],goal:[3.22,-1.61],cup:[2.31,1.62],ball:[-.93,1.16]},
-  {board:[-3.21,-2.32],rome:[1.86,1.17],scarf:[-.64,1.34]},
-];
-const poses=[
-  [[-2.24,1.22,1.1],[.14,-.22,-.44]],
-  [[.46,1.37,1.72],[2.88,-1.45,.05]],
-  [[-2.69,.99,1.10],[.43,.65,.74]],
-  [[-1.95,.72,.75],[1.95,.72,-.75]],
-  [[-2.54,.58,-.08],[.58,.52,.20]],
-  [[-2.51,.94,.74],[-1.34,1.00,1.32],[.70,-.35,-.62]],
-  [[-.64,1.34,.12],[3.26,.57,-.72]],
-];
+const actors=['one','two','three'];
 const shooting=new Set(['goal','equalise','winner','penalties','highlights']);
-const turnSplit=.35,turnSeconds=1.85;
-const sceneryProps=new Set(['board','penaltyBoard','goal','stadium','crowd','desk','tactics']);
-
+const pages=new Set(['previousPage','nextPage','turnPage']);
+const turnSplit=.35;
+const autoStoryDelay=1.5;
+const calm=matchMedia('(prefers-reduced-motion: reduce)');
+const layout={
+  board:[0,-3.03],goal:[0,PITCH.line],cup:[2.64,1.60],medal:[2.49,1.43],
+  crowd:[-3.79,-1.62],rome:[0,.73],tactics:[-3.12,2.14],
+  keeper:[0,PITCH.line+.27],
+};
+const radii={ball:.45,one:.77,two:.77,crowd:.85,rome:.90};
+const modulo=i=>(i+programme.length)%programme.length;
+function target(parent,x,y,z,w,h,d){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshBasicMaterial({visible:false}));
+  m.position.set(x,y,z);parent.add(m);return m;
+}
 export class Cup2034Scene extends AnniversaryStage {
   get mapLabel(){return '苏州 · 2034杯赛历';}
-  get standSpot(){return this.toWorld(4.30,0,3.72);}
-  get focusTarget(){return this.toWorld(-.24,.65,1.54);}
-  get frameWidth(){return 15.5;}
-  get patchRenderOrder(){return -2;}
+  get standSpot(){return this.toWorld(4.91,0,4.43);}
+  get focusTarget(){
+    const portrait=this.book?.portrait.matches;
+    // Leave room for the open title on short phones without shrinking the touch targets.
+    const unit=innerWidth/this.frameWidth;
+    const top=portrait?Math.min(253,166+innerWidth*.217):0;
+    const offset=portrait?Math.max(0,top+.36*innerWidth-innerHeight*.5)/(.83*unit):.12;
+    return this.toWorld(0,1.00+offset,portrait?1.27:2.05);
+  }
+  get frameWidth(){return 12.95;}
   get interactionRadius(){return 9.15*this.scale;}
   focusDistance(x,z){
-    const pitchDistance=Math.hypot(x-this.cx,z-this.cz);
-    return Math.min(pitchDistance,Math.hypot(x-this.bookCenter.x,z-this.bookCenter.z)+2.9*this.scale);
+    return Math.min(Math.hypot(x-this.cx,z-this.cz),Math.hypot(x-this.bookCenter.x,z-this.bookCenter.z)+2.9*this.scale);
   }
-
   async init(){
     await super.init();
-    this.totalDuration=1.35;
-    this.venueBase=this.addAssemblyGroup('suzhou-venues',[0,0,0],0,.72,'rise');
-    this.set=group(this.addAssemblyGroup('events',[0,-.345,0],.22,.86,'rise'));
-    this.book=makeYearbook(this.addAssemblyGroup('yearbook',[0,0,0],.08,.77,'rise'));
+    this.totalDuration=1.53;
+    this.venue=buildCupVenue(this.addAssemblyGroup('suzhou-venues',[0,0,0],0,.74,'rise'));
+    this.set=group(this.addAssemblyGroup('events',[0,0,0],.28,.85,'rise'));
+    this.book=makeYearbook(this.addAssemblyGroup('yearbook',[0,0,0],.19,.75,'rise'));
     this.bookCenter=this.toWorld(bookSpot.x,0,bookSpot.z);
-    this.pages=[];this.memories=new Map();
-    this.art=makeProps(this.set);
-    this.fx=createCupEffects(this.set);
-    this.actors=await Promise.all(['lyu','lion','rabbit'].map((v,i)=>player(this.set,v,[1.12,1.10,1.08][i])));
-    this.actors.forEach((actor,i)=>{preparePerformer(actor);this.art.props[actorKeys[i]]=actor.root;});
+    this.hit=new THREE.Vector3();this.center=new THREE.Vector3();
+    this.story=new ExhibitStory({...cup2034Story,cues:{...cup2034Story.cues}});
+    const display=group(this.addAssemblyGroup('cup-album',[0,0,0],.52,.69,'rise'));
+    this.reader=this.story.mountAlbum(display,[this.story.data.pages[4],this.story.data.pages[3]]);
+    this.reader.hit.userData.onStageClick=()=>this.story.onAction('read');
+    this.readHint=document.createElement('button');
+    this.readHint.type='button';
+    this.readHint.className='cup-read-hint';
+    this.readHint.textContent='点我看六届故事';
+    this.readHint.onclick=()=>this.story.onAction('read');
+    this.story.root.append(this.readHint);
+    this.display=display;this.displayPoint=new THREE.Vector3();
+    this.memories=new Map();
+    this.art=makeProps(this.set);this.fx=createCupEffects(this.set);
+    const kuang=await player(this.set,'kuang',1.29);
+    preparePerformer(kuang);
+    kuang.id='kuang';kuang.model=kuang.root.children[0];
+    kuang.material=kuang.model.getObjectByProperty('isSkinnedMesh',true).material;
+    kuang.material.roughness=Math.max(kuang.material.roughness??0,.88);
+    enableClayShadows(kuang.root,{cast:true,receive:true});
+    kuang.root.removeFromParent();
+    this.keeper=makeChibiAnimalPlayer(this.set,'bear',1.09,0x5f967a);
+    enableClayShadows(this.book.stand,{cast:true,receive:true});
+    enableClayShadows(display,{cast:true,receive:true});
+    const {props,tactics,shadows}=this.art;
+    // Permanent slots own the click targets and pop transforms. Only swap
+    // their contents at the fold, reusing the same figures on every visit.
+    this.slots=actors.map(key=>props[key]=group(this.set));
+    this.squad=new Map([['kuang',kuang]]);
+    this.actors=[];
+    props.keeper=this.keeper.root;props.tactics=tactics;
     this.popProps=new Map();
-    const props={...this.art.props,tactics:this.art.tactics};
     for(const [key,obj] of Object.entries(props)){
-      if(key==='scarf')continue;
-      const playerIndex=actorKeys.indexOf(key);
-      const kind=playerIndex>=0?'player':sceneryProps.has(key)?'feature':'prop';
+      if(key==='scarf'||key==='crowd')continue;
+      const kind=actors.includes(key)||key==='keeper'?'player':['board','goal','tactics'].includes(key)?'feature':'prop';
       const part=popPart(this.set,kind,0,0);
-      part.contents.add(obj);
-      this.popProps.set(key,part);
+      part.contents.add(obj);this.popProps.set(key,part);
     }
-    this.popProps.get('one').contents.add(this.art.props.scarf,this.art.medal);
-    this.art.shadows.forEach(shadow=>{shadow.material=shadow.material.clone();});
-    for(let i=0;i<3;i++)this.addLocalCollider(0,0,.1);
-    for(const offset of [-1.55,0,1.55])this.addLocalCollider(bookSpot.x+offset,bookSpot.z,.82);
-    this.action=null;this.elapsed=0;
-    this.mountChapter(0);this.book.show(0);
+    this.popProps.get('one').contents.add(props.scarf,this.art.medal);
+    shadows.forEach(shadow=>{shadow.material=shadow.material.clone();});
+    this.hits={
+      board:target(props.board,0,2.01,0,2.87,1.15,.25),
+      ball:target(props.ball,0,0,0,.73,.78,.73),
+      one:target(props.one,0,.69,0,.92,1.4,.9),
+      two:target(props.two,0,.65,0,.92,1.34,.90),
+      cup:target(props.cup,0,.63,0,1.18,1.39,.87),
+      medal:target(props.medal,0,.69,0,.94,1.42,.56),
+      rome:target(props.rome,0,.74,0,1,1.51,.9),
+      crowd:target(props.crowd,0,.87,0,1.34,1.55,1.34),
+    };
+    this.rows=[];
+    for(const side of [-1,1])for(const angle of [.54,.91,1.32,1.70,1.97]){
+      this.rows.push(target(this.set,side*4.73*Math.sin(angle),1.17,.19-3.78*Math.cos(angle),1.53,1.64,1.46));
+    }
+    this.tacticsHit=target(tactics,0,.86,0,1.13,1,.30);
+    for(const x of [-3.32,-1.64,0,1.64,3.32])this.addLocalCollider(x,.23,1.96);
+    for(const s of [-1,1])this.addLocalCollider(s*4.89,-1.04,1.22);
+    this.addLocalCollider(3.22,6.54,.8);
+    const albumContact=this.localCircles.at(-1);
+    const offsets=[-2.81,-1.4,0,1.4,2.81];
+    for(const x of offsets)this.addLocalCollider(bookSpot.x+x,bookSpot.z,.83);
+    const contacts=this.localCircles.slice(-offsets.length);
+    const placeBook=()=>{
+      this.book.layout();
+      const small=this.book.portrait.matches;
+      display.scale.setScalar(small?1.27:.92);
+      display.position.set(small?3.35:3.08,0,small?8.45:6.59);
+      albumContact.lx=display.position.x;albumContact.lz=display.position.z;
+      albumContact.r=display.scale.x*.84;
+      const {position,scale}=this.book.stand;
+      this.bookCenter=this.toWorld(position.x,0,position.z);
+      contacts.forEach((hit,i)=>{
+        hit.lx=position.x+offsets[i]*scale.x;
+        hit.lz=position.z;hit.r=.83*scale.x;
+      });
+      this.syncColliders(this.state==='ready');
+    };
+    this.book.portrait.addEventListener('change',placeBook);
+    placeBook();
+    this.elapsed=0;this.action=null;this.energy=0;this.turn=null;this.autoStoryTimer=null;
+    this.mountChapter(0);this.book.show(0);this.animate();
     this.applyTimeline(this.state==='ready'?this.totalDuration:this.buildTime,false);
   }
-
   mountChapter(index){
-    if(this.venue){
-      this.memories.set(this.selected,{lit:this.lit,signed:this.signed,awarded:this.awarded,restScore:this.restScore});
-      this.venue.root.visible=false;
+    if(this.chapter)this.memories.set(this.selected,{awarded:this.awarded,restScore:this.restScore});
+    this.selected=index;this.chapter=programme[index];
+    this.onChapterChange?.(this.chapter, this.selected);
+    const {poses,actions,ball=[0,0]}=this.chapter;
+    for(const actor of this.actors){
+      actor.glow(this.time,false);
+      actor.model.removeFromParent();
     }
-    if(!this.pages[index]){
-      const venue=buildCupVenue(this.venueBase,index);
-      venue.lettering=markPitch(venue.root,index,{...layout,...placements[index]},poses[index]);this.pages[index]=venue;
-    }
-    this.venue=this.pages[index];this.venue.root.visible=true;this.fx.reset(index);
-    this.selected=index;
-    this.chapter=programme[index];this.intro=0;
-    this.restScore=this.chapter.score;
-    this.lit=false;this.signed=false;this.awarded=false;
-    Object.assign(this,this.memories.get(index));
-    this.anchors={...layout,...placements[index]};
-    const lettering=this.venue.lettering;
+    this.actors=lineups[this.chapter.year].map((id,i)=>{
+      if(!this.squad.has(id))this.squad.set(id,makeCupPlayer(id));
+      const actor=this.squad.get(id);
+      actor.root=this.slots[i];actor.root.add(actor.model);
+      actor.glow=exhibitGlow([actor.material],{phase:i*1.5,intensity:.26});
+      return actor;
+    });
     const {props}=this.art;
+    this.venue.select(index);this.fx.reset([0,1,2,4,5,6][index]);
+    this.restScore=this.chapter.score;this.awarded=false;this.energy=0;
+    Object.assign(this,this.memories.get(index));
+    this.anchors={...layout,ball,spot:ball};
+    const visible=new Set(['board','goal',...actions.map(a=>a[0])]);
+    if(this.chapter.ball){visible.add('ball');visible.add('keeper');}
+    if(index===1)visible.add('spot');
+    if(index===4)visible.add('tactics');
+    if(index===5)visible.add('scarf');
+    actors.forEach((name,i)=>{if(poses[i])visible.add(name);});
     for(const [key,obj] of Object.entries(props)){
-      obj.visible=key==='board'||this.chapter.props.includes(key)||actorKeys.indexOf(key)>=0&&actorKeys.indexOf(key)<poses[index].length;
+      obj.visible=visible.has(key);
       if(this.anchors[key])obj.position.set(this.anchors[key][0],floor,this.anchors[key][1]);
-      obj.scale.setScalar(1);obj.rotation.set(0,0,0);
+      if(key!=='keeper')obj.scale.setScalar(1);
+      obj.rotation.set(0,0,0);
     }
-    props.goal.scale.setScalar(1.23);props.cup.scale.setScalar(1.22);
-    if(index===1)props.board.scale.setScalar(.91);
-    if(index===3){props.board.scale.setScalar(.86);props.desk.scale.setScalar(1.29);props.logo.scale.setScalar(1.22);}
-    this.art.eastWing.visible=index===6;
-    if(index===4||index===6){
-      if(index===4){props.goal.scale.setScalar(1.06);props.medal.scale.setScalar(1.32);}
-      if(index===6){
-        props.board.position.y=floor+.76;props.rome.scale.setScalar(1.29);
-      }
-    }
+    props.cup.scale.setScalar(1.24);props.rome.scale.setScalar(1.27);props.medal.scale.setScalar(1.12);
     for(const [key,part] of this.popProps){
-      const actorIndex=actorKeys.indexOf(key);
-      const [x,z]=actorIndex>=0?(poses[index][actorIndex]||[0,0]):
-        key==='tactics'?[-3.59,.37]:this.anchors[key];
+      const i=actors.indexOf(key);
+      const [x,z]=i>=0?(poses[i]||[0,0]):this.anchors[key];
       setPopAnchor(part,x,floor,z);
-      part.stagger=actorIndex>=0?actorIndex*.049:.09*clamp((x+4)/8);
+      part.stagger=i>=0?i*.041:.084*clamp((x+4)/8);
       posePopPart(part,1,1);
     }
-    this.clickables.length=0;
-    this.chapter.actions.forEach(([key,act],i)=>{
-      this.markClickable(props[key],()=>this.start(i));
-      props[key].traverse(o=>{if(o.isMesh)o.userData.cupAction=act;});
+    this.clickables=[this.book.left,this.book.right,this.book.center,this.reader.hit];
+    const bind=(obj,i)=>{
+      obj.userData.cupAction=actions[i][1];
+      obj.userData.onStageClick=()=>this.start(i);
+      this.clickables.push(obj);
+    };
+    actions.forEach(([key],i)=>{
+      bind(this.hits[key],i);
+      if(key==='crowd')this.rows.forEach(o=>bind(o,i));
     });
-    // A tap on the ball on the penalty mark or the second score also counts.
-    if(index===1){
-      this.markClickable(props.ball,()=>this.start(0));
-      props.ball.traverse(o=>{if(o.isMesh)o.userData.cupAction='penalties';});
-      this.markClickable(props.penaltyBoard,()=>this.start(2));
+    if(index===2){
+      bind(this.hits.ball,0);
+      this.hits.ball.userData.onStageClick=()=>this.start(this.primarySlot);
     }
-    if(index===6)this.markClickable(props.scarf,()=>this.start(1));
-    this.clickables=this.clickables.filter(mesh=>{
-      for(let obj=mesh;obj&&obj!==this.set;obj=obj.parent)if(!obj.visible)return false;
-      return true;
-    });
-    lettering.forEach((m,i)=>{
-      if(!m)return;
-      m.userData.cupAction=this.chapter.actions[i][1];this.markClickable(m,()=>this.start(i));
-    });
-    this.clickables.push(this.book.left,this.book.right);
-    const obstacles=[
-      ['board','cup',[-3.1,-2.37,1.10]],['board','penaltyBoard',[-4.4,-.55,.75]],
-      ['board','cup',[4.67,.93,.43]],['board','desk','logo'],
-      [[-3.95,-1.25,.85],'board','medal'],['board','cup',[-4.34,-1.48,1.0]],[[-4.35,-.25,.95],'board','rome'],
-    ][index];
-    obstacles.forEach((obstacle,i)=>{
-      const point=Array.isArray(obstacle)?obstacle:[...this.anchors[obstacle],({stadium:1.3,desk:.82,crowd:1.23,board:.77})[obstacle]||.42];
-      const c=this.localCircles[i];[c.lx,c.lz,c.r]=point;
-    });
-    this.syncColliders(this.state==='ready');
+    if(index===4)bind(this.tacticsHit,1);
+  }
+  get primarySlot(){
+    return this.selected===2&&this.restScore==='1 : 1'?1:0;
+  }
+  getSelectedIndex(){
+    return this.selected ?? 0;
+  }
+  setOnYearComplete(fn){
+    this.onYearComplete=typeof fn==='function'?fn:null;
+  }
+  cancelAutoStory(){
+    this.autoStoryTimer=null;
+  }
+  queueAutoStory(delay=autoStoryDelay){
+    if(this.state!=='ready'||!this.near||this.story?.busy||this.turn||this.dragKey){
+      this.autoStoryTimer=null;
+      return false;
+    }
+    this.autoStoryTimer=Math.max(0,delay);
+    return true;
+  }
+  selectYear(index){
+    const idx=modulo(index);
+    this.cancelAutoStory();
+    if(this.turn)this.finishTurn();
+    if(this.action)this.finish(false);
+    this.mountChapter(idx);
+    this.book?.show?.(idx);
     this.animate();
-    this.onChapterChange?.(this.chapter, index);
+    this.queueAutoStory();
+    return idx;
+  }
+  openStory(){
+    if(this.state!=='ready'||!this.near||this.story.busy||this.turn||this.dragKey)return false;
+    this.cancelAutoStory();
+    if(this.action)this.finish(false);
+    this.story.open(this.selected);
+    this.onYearComplete?.(this.chapter?.year, this.display?.getWorldPosition?.(new THREE.Vector3()) || this.center?.clone?.());
+    return true;
+  }
+  drawExhibit(camera,visible){
+    const show=visible&&this.near&&this.state==='ready'&&!this.story.busy&&!this.turn&&!this.action&&!this.dragKey;
+    let key;
+    if(show){
+      [key]=this.chapter.actions[this.primarySlot];
+      this.story.data.cues.play=this.primarySlot===1?'看制胜进球':this.chapter.cue;
+      const span=(camera.top!=null&&camera.bottom!=null)?(camera.top-camera.bottom):12;
+      const pixelsPerUnit=this.scale*camera.zoom*innerHeight/span;
+      // Leave the tabby's face clear on narrow phones in the 2025 chapter.
+      this.story.data.cueBelow=(key==='rome'||this.chapter.year===2025) && pixelsPerUnit<43;
+      this.story.data.cueOffsetX=this.story.data.cueBelow?32:0;
+      const p=this.display.getWorldPosition(this.displayPoint).project(camera);
+      const x=THREE.MathUtils.clamp((1+p.x)*innerWidth/2,59,innerWidth-59);
+      this.readHint.style.left=x+'px';
+      this.readHint.style.top=Math.min(innerHeight-39,(1-p.y)*innerHeight/2+9)+'px';
+      this.hits[key].getWorldPosition(this.center);
+    }
+    this.story.draw(camera,show,this.center,(radii[key]||.7)*this.scale);
   }
   directKey(mesh){
-    const key=mesh.userData.cupAction;
-    if(key==='previousPage'||key==='nextPage')return key;
-    return ['goal','penalties','sign','shine','bronze','lift','romeLift','teamLift'].includes(key)?key:null;
+    const k=mesh.userData.cupAction;
+    return pages.has(k)||['goal','penalties','shine','bronze','lift','romeLift','teamLift'].includes(k)?k:null;
   }
   beginDrag(key){
-    if(this.turn&&!this.turn.held)return;
-    this.cancelDrag();
+    if(this.story.busy||this.turn||this.dragKey)return false;
+    this.cancelAutoStory();
     if(this.action)this.finish(false);
     this.dragKey=key;this.dragValue=0;
-    if(key==='previousPage'||key==='nextPage'){
-      const dir=key==='nextPage'?1:-1;
-      this.beginTurn(dir);return;
-    }
-    if(key==='sign'){this.start(this.chapter.actions.findIndex(a=>a[1]===key));this.awaiting='sign';}
-    else {
-      const [target]=this.chapter.actions.find(a=>a[1]===key);
-      const p=this.art.props[target].position;this.fx.ripple(p.x,p.z,.83);
-    }
+    if(pages.has(key))this.beginTurn(key==='previousPage'?-1:1);
+    return true;
   }
   drag(key,amount){
     if(key!==this.dragKey)return;
     this.dragValue=THREE.MathUtils.clamp(amount,-1,1);
-    if(key==='previousPage'||key==='nextPage'){
-      if(Math.abs(amount)>.14){
-        const dir=amount<0?1:-1;
-        if(!this.turn||this.turn.dir!==dir){this.finishTurn();this.beginTurn(dir);}
-        if(this.turn)this.turn.p=Math.min(turnSplit-.035,Math.abs(amount)*.42);
-      }
-      return;
-    }
-    if(key==='sign'&&this.awaiting==='sign')this.input('ink',Math.abs(this.dragValue));
+    if(!pages.has(key)||!this.turn?.held)return;
+    const dir=amount<0?1:-1;
+    if(Math.abs(amount)>.13&&dir!==this.turn.dir){this.finishTurn();this.beginTurn(dir);}
+    this.turn.p=Math.min(turnSplit-.04,Math.abs(amount)*.31);
   }
   endDrag(key){
     if(key!==this.dragKey)return;
-    const amount=this.dragValue;this.dragKey=null;
-    if(key==='previousPage'||key==='nextPage'){
+    const amount=this.dragValue;this.dragKey=null;this.dragValue=0;
+    if(pages.has(key)){
       if(this.turn){this.turn.held=false;sfx.fabric();}
       return;
     }
-    if(key==='sign'){this.awaiting=null;return;}
-    this.start(this.chapter.actions.findIndex(a=>a[1]===key));
-    this.aim=amount*.88;if(!shooting.has(key))this.spin=amount*TAU;
-  }
-  beginTurn(dir){
-    const to=dir===1?(this.selected+1)%programme.length:this.selected-1;
-    if(to<0)return;
-    this.turn={to,dir,p:0,held:true,swapped:false,landed:new Set(),underlay:null};
-    this.book.start(this.selected,to,dir);this.book.progress(0);
+    if(this.start(this.chapter.actions.findIndex(a=>a[1]===key))){
+      this.aim=amount*1.19;if(!shooting.has(key))this.spin=amount*TAU;
+    }
   }
   cancelDrag(){
-    this.dragKey=null;this.dragValue=0;if(this.awaiting==='sign')this.finish(false);
+    this.dragKey=null;this.dragValue=0;
     if(this.turn?.held)this.finishTurn();
+  }
+  beginTurn(dir){
+    this.cancelAutoStory();
+    const to=modulo(this.selected+dir);
+    this.turn={to,dir,p:0,held:true,swapped:false,landed:new Set()};
+    this.book.start(this.selected,to,dir);
+    this.fx.reset([0,1,2,4,5,6][this.selected]);
   }
   finishTurn(){
     if(!this.turn)return;
-    const {underlay}=this.turn;
-    if(underlay)underlay.removeFromParent();
-    this.turn=null;
-    this.venue.sweep(1,1);
-    this.book.finish(this.selected);
-    for(const part of this.venue.parts)posePopPart(part,1,1);
+    this.turn=null;this.book.finish(this.selected);
     for(const part of this.popProps.values())posePopPart(part,1,1);
-    this.art.shadows.forEach(shadow=>{shadow.material.opacity=.57;});
-    this.venue.lettering.forEach(m=>{m.material.opacity=1;});
+    this.art.shadows.forEach(s=>s.material.opacity=.22);
+    this.venue.update(this.time,1,1,0,0);
   }
   advanceTurn(dt){
     const v=this.turn;
-    if(!v.held)v.p=clamp(v.p+dt/turnSeconds);
-    this.book.progress(ease(v.p/.83));
+    const duration=calm.matches?.54:v.to>=3?1.89:1.46;
+    if(!v.held)v.p=clamp(v.p+dt/duration);
+    this.book.progress(ease(v.p/.70));
     if(!v.swapped&&v.p>=turnSplit){
-      const ground=this.venue.ground;
-      v.underlay=new THREE.Mesh(ground.geometry,ground.material);
-      v.underlay.position.copy(ground.position);v.underlay.position.y-=.013;
-      v.underlay.rotation.copy(ground.rotation);
-      v.underlay.renderOrder=-1;this.venueBase.add(v.underlay);
       this.mountChapter(v.to);v.swapped=true;
     }
-    if(v.p>=1)this.finishTurn();
+    if(v.p>=1){
+      this.finishTurn();
+      this.queueAutoStory();
+    }
   }
-  animateTurn(){
+  animateTurn(reveal){
     const v=this.turn;
-    const reveal=v.swapped?(v.p-turnSplit)/(1-turnSplit):1-v.p/turnSplit;
-    this.venue.sweep(v.swapped?ramp(reveal,0,.48):1,v.dir);
-    for(const part of this.venue.parts)posePopPart(part,reveal,v.dir);
-    this.venue.lettering.forEach((m,i)=>{m.material.opacity=ramp(reveal,.68+i*.04,.88+i*.04);});
     for(const [key,part] of this.popProps){
       const phase=posePopPart(part,reveal,v.dir);
-      const i=actorKeys.indexOf(key);
-      if(i>=0||key==='ball'){
-        const airtime=Math.sin(Math.PI*ease(phase/.64));
-        this.art.shadows[i>=0?i:3].material.opacity=.57*ease(phase/.42)*(1-.49*airtime);
-        if(i>=0&&this.actors[i].root.visible){
-          const actor=this.actors[i];
-          const landing=Math.sin(Math.PI*ramp(phase,.57,.91));
-          actor.torso.rotation.x+=.20*landing;actor.head.rotation.x-=.16*airtime;
-          for(const limb of actor.limbs){
-            limb.arm.rotation.z+=limb.side*.53*airtime;
-            limb.thigh.rotation.x-=.34*landing;limb.shin.rotation.x+=.53*landing;
-          }
-        }
+      const i=actors.indexOf(key);
+      const shadow=i>=0?i:key==='ball'?3:key==='keeper'?4:-1;
+      if(shadow>=0)this.art.shadows[shadow].material.opacity=.22*ease(phase/.47);
+      if(i>=0&&this.actors[i]?.root.visible){
+        const actor=this.actors[i],lift=Math.sin(Math.PI*ease(phase/.64));
+        actor.torso.rotation.x+=.20*Math.sin(Math.PI*ramp(phase,.57,.91));
+        actor.head.rotation.x-=.16*lift;
+        for(const l of actor.limbs)l.arm.rotation.z+=l.side*.58*lift;
       }
       if(v.swapped&&phase>=.65&&!v.landed.has(key)&&this.art.props[key]?.visible&&(i>=0||key==='cup'||key==='rome')){
         v.landed.add(key);
@@ -280,41 +350,35 @@ export class Cup2034Scene extends AnniversaryStage {
     }
   }
   triggerCollapse(){
-    this.cancelDrag();if(this.action)this.finish(false);
-    this.finishTurn();
-    super.triggerCollapse();
+    this.cancelAutoStory();
+    this.story.reset();this.cancelDrag();if(this.action)this.finish(false);
+    this.finishTurn();super.triggerCollapse();
   }
   start(slot){
-    if(this.state!=='ready'||this.turn)return false;
+    if(this.state!=='ready'||this.story.busy||this.turn||this.dragKey||!this.chapter.actions[slot])return false;
+    this.cancelAutoStory();
     if(this.action)this.finish(false);
-    const act=this.chapter.actions[slot][1];
+    const [target,act]=this.chapter.actions[slot];
     initAudio();
     this.action=act;this.elapsed=0;this.lastBeat=-1;this.lastKick=-1;this.lastCue=-1;
-    this.shooter=0;this.kickPhase=0;this.aim=0;this.spin=0;this.energy=0;this.ink=0;
-    this.awaiting=null;
-    this.target=this.art.props[this.chapter.actions[slot][0]];
+    this.shooter=0;this.kickPhase=0;this.aim=0;this.spin=0;this.energy=0;
+    this.target=this.art.props[target];
     this.fx.ripple(this.target.position.x,this.target.position.z,1.08);
-    const sound={sign:'pencil',lights:'lightOn',wave:'cheer',roar:'cheer',coach:'tryoutWhistle',bronze:'cupSettle',mvp:'fanfare',teamLift:'fanfare',romeLift:'rise'};
+    const sound={wave:'cheer',roar:'cheer',coach:'tryoutWhistle',bronze:'cupSettle',mvp:'fanfare',teamLift:'fanfare',romeLift:'rise'};
     sfx[sound[act]||(shooting.has(act)?'dribbleTap':'chime')](1);
     this.animate();return true;
   }
-  input(value,amount){
-    if(!this.action)return;
-    if(this.awaiting==='sign'&&value==='ink'){
-      this.ink=Math.max(this.ink,amount);
-      this.elapsed=.62+1.43*this.ink;
-      if(this.ink>=.98){this.awaiting=null;sfx.stampCollect(1);}
-    }else if(value==='turn'){this.spin+=Math.PI*.70;sfx.cupSettle();}
-    else if(value==='cheer'){
-      this.energy=Math.min(1.7,this.energy+.53);const pos=this.target.position;
-      this.fx.emit(pos.x,pos.y+1.12,pos.z,'flare',.70);this.fx.ripple(pos.x,pos.z,2.24);sfx.cheer();
-    }
-    this.animate();
-  }
   playingTap(ray){
-    if(!this.target||!ray.intersectObject(this.target,true).length)return false;
-    if(['wave','roar'].includes(this.action)){this.input('cheer');return true;}
-    if(['shine','lift','bronze','teamLift','romeLift'].includes(this.action)){this.input('turn');return true;}
+    const key=this.chapter.actions.find(a=>a[1]===this.action)?.[0];
+    if(!key)return false;
+    const areas=key==='crowd'?this.rows:[this.hits[key]];
+    if(!ray.intersectObjects(areas,false).length)return false;
+    if(['wave','roar'].includes(this.action)){
+      this.energy=Math.min(1.7,this.energy+.53);this.fx.emit(0,2,-2,'flare',.80);sfx.cheer();return true;
+    }
+    if(['shine','lift','bronze','teamLift','romeLift'].includes(this.action)){
+      this.spin+=Math.PI*.70;sfx.cupSettle();return true;
+    }
     return false;
   }
   finish(commit=true){
@@ -322,22 +386,17 @@ export class Cup2034Scene extends AnniversaryStage {
     if(commit){
       if(this.action==='equalise')this.restScore='1 : 1';
       if(this.action==='winner')this.restScore='2 : 1';
-      if(this.action==='lights')this.lit=true;
-      if(this.action==='sign')this.signed=true;
       if(this.action==='mvp')this.awarded=true;
+      const wp=this.target?.getWorldPosition?.(new THREE.Vector3()) || this.center?.clone?.();
+      this.onYearComplete?.(this.chapter?.year, wp);
     }
-    this.action=null;this.awaiting=null;this.elapsed=0;
-    this.animate();
+    this.action=null;this.elapsed=0;this.spin=0;this.energy=0;this.animate();
   }
   actor(i,x,z,yaw,lift=0,lean=0,stride=0,arms=.12,tilt=0){
-    pose(this.actors[i],x,z,lift,yaw,lean,stride,arms,tilt);
-  }
-  restActors(){
-    poses[this.selected].forEach(([x,z,yaw],i)=>{
-      const breath=.009*(1+Math.sin(this.time*2.6+.9*i));
-      const tired=this.selected===1&&i===0?.13:0;
-      this.actor(i,x,z,yaw,breath,tired,0,.12);
-    });
+    const p=this.actors[i];
+    if(!p)return;
+    pose(p,x,z,lift,yaw,lean,stride,arms,tilt);
+    fitCupPose(p,stride,arms,this.time);
   }
   burst(x,y,z,amount,t){
     const stars=this.art.stars;stars.visible=amount>.005;
@@ -349,267 +408,260 @@ export class Cup2034Scene extends AnniversaryStage {
       p.rotation.set(.14,a*.45,t*2+i);p.scale.setScalar((i%3===0?.093:.058)*amount);
     });
   }
-  shot(t){
-    const a=this.action,{props,board,net}=this.art;
-    const pk=a==='penalties',series=a==='highlights';
-    const count=pk?9:series?5:1,period=pk?.64:series?.90:1.76;
-    const n=Math.min(count-1,Math.floor(t/period)),phase=clamp((t-n*period)/period);
-    const kick=ramp(phase,.17,.35),flight=ramp(phase,.32,.76);
-    const isWinner=a==='winner';
-    let who=isWinner?1:0;
-    if(series)who=n%2===0?1:2;
-    if(pk)who=n%2===0?1:0;
-    const [homeX,homeZ]=poses[this.selected][who];
-    this.shooter=who;this.kickPhase=phase;
-    const x=pk?this.anchors.spot[0]:isWinner?1.16:series?-.77+(n%3)*.54:this.anchors.ball[0];
-    const z=pk?this.anchors.spot[1]:isWinner?.75:series?1.22-(n%2)*.60:this.anchors.ball[1];
-    const cross=pk&&n===5;
-    let offset=n%2?-.67:.67;
-    if(a==='goal'||pk&&n===1)offset=this.aim;
-    if(cross)offset=1.47;
-    const tx=props.goal.position.x+offset;
-    const tz=props.goal.position.z-.24;
-    const yaw=Math.atan2(tx-x,tz-z);
-    const setFoot=ramp(phase,0,.27);
-    const stride=Math.sin(Math.PI*ramp(phase,.04,.30))*.67-Math.sin(Math.PI*ramp(phase,.26,.53))*1.26;
-    this.actor(who,mix(pk?x-.35:homeX,x-.23,setFoot),mix(pk?z+.20:homeZ,z+.12,setFoot),yaw,0,-.12*kick,stride,.39);
-    const bend=a==='winner'?.71:a==='equalise'?-.46:series?(n%3-1)*.63:.13;
-    props.ball.position.set(mix(x,tx,flight)+bend*Math.sin(flight*Math.PI),.625+(cross?.27:.40)*flight+Math.sin(flight*Math.PI)*(.52+n%2*.30),mix(z,tz,flight));
-    if(isWinner&&phase<.28){
-      const pass=ramp(phase,0,.26),[px,pz]=poses[2][0];
-      this.actor(0,px+.29*pass,pz,1.58,0,-.09,.75*Math.sin(pass*Math.PI),.46);
-      props.ball.position.set(mix(px+.38,x,pass),.64+.25*Math.sin(pass*Math.PI),mix(pz,z,pass));
-    }
-    if(phase>.25&&phase<.75&&this.lastKick!==n){
-      this.lastKick=n;sfx.kick();this.fx.ripple(x,z,.96);this.fx.emit(x,.53,z,pk?'splash':'dust',.72);
-    }
-    this.art.ball.rotation.set(t*10,0,-t*4);
-    net.scale.z=1+(!cross?.26:0)*Math.sin(Math.PI*ramp(phase,.68,.95));
-    if(pk){
-      const dive=Math.sin(Math.PI*ramp(phase,.35,.94));
-      this.actor(1-who,props.goal.position.x+(n%2?-.79:.79)*dive,props.goal.position.z+.19,0,.32*dive,-.17*dive,0,.2+1.8*dive,(n%2?-1:1)*dive*.90);
-      const taken=n+(flight>.84?1:0);
-      const boys=Math.floor(taken/2)-(taken>=6?1:0),opponent=Math.ceil(taken/2);
-      this.art.penaltyBoard.set(boys+' : '+opponent,'点球决胜');
-      this.art.board.caption(t<5.60?'点球大战情景演绎 · '+(who===0?'小将':'对手')+'主罚':'常规时间 1∶1，点球 3∶5，小将获得亚军');
-    }else{
-      let before='3 : 1',after='4 : 1',caption='红队破门，以 4∶1 赢下首届决赛';
-      if(series){before=n+' : 0';after=(n+1)+' : 0';caption='决赛进球集锦 · 第 '+(n+1)+' 球';}
-      if(a==='equalise'){before='0 : 1';after='1 : 1';caption='唐华健破门，小将扳平比分';}
-      if(isWinner){before='1 : 1';after='2 : 1';caption='杨皓焜打入制胜球，逆转夺冠';}
-      board.set(flight>.84?after:before,this.chapter.scoreLabel);
-      this.art.board.caption(caption);
-      if(!series&&phase>.74){
-        const u=ramp(phase,.74,1),wave=u*Math.max(0,Math.sin((t-period*.70)*8));
-        this.actor(who,x-.23,z+.12,mix(yaw,.12,u),.16*wave,0,0,.38+u*1.8);
-      }
-    }
-    if(flight>.84&&this.lastBeat!==n){
-      this.lastBeat=n;sfx[cross?'clack':'net']();
-      this.fx.emit(tx,props.ball.position.y,tz,pk?'splash':'flare',series?.6:.95);
-      this.fx.ripple(tx,tz,1.54);
-      if(!pk&&(!series||n===count-1)){this.fx.emit(tx,1.30,tz,'paper',1.4);sfx.cheer();}
-    }
-  }
-
   honour(t){
     const a=this.action,{props,medal,cupGold,romeGold}=this.art;
     const p=clamp(t/runs[a]),arc=Math.sin(Math.PI*p),g=a==='romeLift'?props.rome:props.cup;
     if(a==='mvp'){
-      const [homeX,homeZ]=poses[this.selected][0],reach=ramp(p,.17,.54),step=ramp(p,0,.32)*(1-ramp(p,.78,1)),x=homeX+.45*step,z=homeZ+.09*step;
+      const [homeX,homeZ]=this.chapter.poses[0],reach=ramp(p,.17,.54),step=ramp(p,0,.32)*(1-ramp(p,.78,1)),x=homeX+.45*step,z=homeZ+.09*step;
       this.actor(0,x,z,.08,0,.21*Math.sin(Math.PI*ramp(p,0,.50)),.32*Math.sin(step*TAU),.10+reach*1.68);
-      medal.visible=true;medal.position.set(x,1.20+(1-reach)*1.12,z+.29);
-      medal.scale.setScalar(ramp(p,0,.16));this.burst(x,1.39,z,arc,t);
-      this.art.board.caption('邝兆镭上前领取首届赛事 MVP 荣誉');return;
+      medal.visible=true;medal.position.set(x,.88+(1-reach)*1.33,z+.29);
+      medal.scale.setScalar(.70*ramp(p,0,.16));this.burst(x,1.39,z,arc,t);
+      return;
     }
     if(a==='teamLift'||a==='romeLift'){
       const reach=ramp(p,0,.35)*(1-ramp(p,.78,1));
       const lift=Math.sin(Math.PI*ramp(p,.22,.91));
-      const gx=a==='romeLift'?.60:.50,gz=1.04;
+      const gx=a==='romeLift'?0:.32,gz=1.08;
       g.position.x=mix(this.anchors[a==='romeLift'?'rome':'cup'][0],gx,reach);
       g.position.z=mix(this.anchors[a==='romeLift'?'rome':'cup'][1],gz,reach);
-      g.position.y=floor+reach*.80+lift*.45;
-      poses[this.selected].forEach(([x,z,yaw],i)=>{
+      g.position.y=floor+reach*.63+lift*.25;
+      this.chapter.poses.forEach(([x,z,yaw],i)=>{
         const side=[-.52,.50,.09][i],depth=[.05,.13,-.53][i];
         const stride=Math.sin(reach*TAU*1.8+i)*Math.sin(reach*Math.PI)*.63;
-        this.actor(i,mix(x,gx+side,reach),mix(z,gz+depth,reach),mix(yaw,Math.atan2(-side,-depth),reach),lift*.12,0,stride,.12+reach*2);
+        this.actor(i,mix(x,gx+side*1.10,reach),mix(z,gz+depth*1.32,reach),mix(yaw,Math.atan2(-side,-depth),reach),lift*.18,0,stride,.12+reach*1.68);
       });
-      this.art.board.caption(a==='romeLift'?'托起从罗马带回的奖杯':'教练和队员围拢，一同举起冠军杯');
     }else{
       g.position.y=floor+(a==='lift'?.80:.20)*arc;
       g.rotation.y=(a==='lift'?1.2:TAU)*ease(p);
-      this.art.board.caption(a==='lift'?'两粒进球完成逆转，冠军奖杯升起':'金光绕过杯身，点亮首届冠军奖杯');
     }
     const metal=a==='romeLift'?romeGold:cupGold;
     metal.emissive.setHex(0xffbd48);metal.emissiveIntensity=arc*(.29+.28*Math.sin(t*9)**2);
     this.burst(g.position.x,g.position.y+.72,g.position.z,arc,t);
   }
 
+  shot(t){
+    const a=this.action,{props,board,flexNet}=this.art;
+    const pk=a==='penalties',series=a==='highlights',isWinner=a==='winner';
+    const count=pk?9:series?5:1,period=pk?.755:series?.99:1.88;
+    const n=Math.min(count-1,Math.floor(t/period)),phase=clamp((t-n*period)/period);
+    const kick=ramp(phase,.16,.34),flight=ramp(phase,.32,.76);
+    let who=isWinner?1:0;
+    if(series)who=n%2===0?1:2;
+    if(pk)who=n%2===0?1:0;
+    const [homeX,homeZ]=this.chapter.poses[who];
+    this.shooter=who;this.kickPhase=phase;
+    const x=pk?0:isWinner?.91:series?[-.36,1.26,-1.25,.57,-.74][n]:this.anchors.ball[0];
+    const z=pk?this.anchors.spot[1]:isWinner?.75:series?1.13-(n%2)*.60:this.anchors.ball[1];
+    const missed=pk&&n===5;
+    let offset=(n%2?-.92:.95);
+    if(a==='goal'||pk&&n===1)offset=Math.abs(this.aim)>.12?this.aim:1.04;
+    if(missed)offset=-1.97;
+    const tx=offset,tz=PITCH.line-.31;
+    const yaw=Math.atan2(tx-x,tz-z);
+    const plant=ramp(phase,0,.28),recover=series||pk?ramp(phase,.69,1):0;
+    const reach=plant-recover;
+    const stride=Math.sin(Math.PI*ramp(phase,.04,.30))*.67-Math.sin(Math.PI*ramp(phase,.26,.53))*1.26;
+    this.actor(who,mix(homeX,x-.19,reach),mix(homeZ,z+.21,reach),mix(this.chapter.poses[who][2],yaw,reach),0,-.12*kick*reach,stride,.39);
+    const bend=isWinner?.31:a==='equalise'?-.31:series?(n%3-1)*.29:.10;
+    const drop=ramp(phase,.77,1);
+    const h=.63+(.29+n%3*.11)*flight*(1-drop)+Math.sin(flight*Math.PI)*(.57+n%2*.16);
+    props.ball.position.set(mix(x,tx,flight)+bend*Math.sin(flight*Math.PI),h,mix(z,tz,flight)+drop*.27);
+    if(isWinner&&phase<.32){
+      const pass=ramp(phase,0,.29),[px,pz]=this.chapter.poses[0];
+      this.actor(0,px+.29*pass,pz,1.58,0,-.09,.75*Math.sin(pass*Math.PI),.46);
+      props.ball.position.set(mix(px+.38,x,pass),.64+.25*Math.sin(pass*Math.PI),mix(pz,z,pass));
+    }
+    const vanish=1-ramp(phase,.84,.99);
+    const reset=ramp(t,2.29,2.52);
+    if(!series&&!pk&&t>2.5)props.ball.position.set(this.anchors.ball[0],.63,this.anchors.ball[1]);
+    const returning=series||pk?(n>0?ramp(phase,0,.13):1):ramp(t,2.52,2.7);
+    props.ball.scale.setScalar(series||pk?vanish*returning:1-reset+returning);
+    if((pk||series)&&t>count*period){
+      props.ball.position.set(this.anchors.ball[0],.63,this.anchors.ball[1]);
+      props.ball.scale.setScalar(ramp(t,count*period,count*period+.26));
+    }
+    if(phase>.25&&this.lastKick!==n){
+      this.lastKick=n;sfx.kick();this.fx.ripple(x,z,.96);this.fx.emit(x,.53,z,pk?'splash':'dust',.72);
+    }
+    this.art.ball.rotation.set(t*10,0,-t*4);
+    const dive=Math.sin(Math.PI*ramp(phase,.39,.99));
+    const dir=missed?-1:pk?(n%2===0?-1:1):-Math.sign(tx||1);
+    poseAnimal(this.keeper,dir*.76*dive,PITCH.line+.27+.14*dive,.37*dive,0,
+      .23*Math.sin(kick*Math.PI),0,.24+.88*dive,-dir*1.18*dive);
+    const hitTime=period*(n+.76),age=t-hitTime;
+    this.hit.set(tx,.92+n%3*.11,tz);
+    if(!missed)flexNet(age,this.hit);
+    board.pulse(age>0?Math.sin(Math.PI*clamp(age/.40)):0);
+    if(pk){
+      const taken=n+(flight>.92?1:0);
+      const boys=Math.floor(taken/2)-(taken>=6?1:0),opponent=Math.ceil(taken/2);
+      board.set(boys+' : '+opponent,'点球');
+    }else{
+      let before='3 : 1',after='4 : 1';
+      if(series){before=n+' : 0';after=(n+1)+' : 0';}
+      if(a==='equalise'){before='0 : 1';after='1 : 1';}
+      if(isWinner){before='1 : 1';after='2 : 1';}
+      board.set(flight>.92?after:before,'决赛');
+      if(!series&&phase>.74){
+        const u=ramp(phase,.74,1),wave=u*Math.max(0,Math.sin((t-period*.70)*8));
+        const back=ramp(t,2.07,2.7);
+        this.actor(who,mix(x-.19,homeX,back),mix(z+.21,homeZ,back),mix(yaw,.12,u),.16*wave,0,0,.38+u*1.8*(1-back));
+      }
+    }
+    if(flight>.92&&this.lastBeat!==n){
+      this.lastBeat=n;sfx[missed?'clack':'net']();
+      this.fx.emit(tx,props.ball.position.y,tz,pk?'splash':'flare',series?.6:.95);
+      this.fx.ripple(tx,tz,1.45);
+      if(!pk&&(!series||n===count-1)){
+        for(const s of [-1,1])this.fx.emit(1.96*s,1.30,tz,'paper',1.13);
+        sfx.cheer();
+      }
+    }
+    if(!pk&&age>0)this.wave=.80*Math.sin(Math.PI*clamp(age/1.34));
+  }
   ceremony(t){
-    const a=this.action,{props,table,stadiumLights,board,penaltyBoard,tactics,wish}=this.art;
+    const a=this.action,{props,board,tactics,wish}=this.art;
     const p=clamp(t/runs[a]),arc=Math.sin(Math.PI*p);
     switch(a){
-      case 'timeline':{
-        const i=Math.min(programme.length-1,Math.floor(t/.82));
-        const ch=programme[i];board.set(String(ch.year),ch.edition+' · 2034杯');
-        board.caption(ch.title);
-        if(this.lastCue!==i){this.lastCue=i;sfx.tick();this.fx.ripple(props.logo.position.x,props.logo.position.z,1.08);}
-        props.logo.rotation.y=.28*Math.sin(t*3.8);break;
-      }
-      case 'info':{
-        const phase=Math.min(2,Math.floor(t/1.14));
-        const facts=[['2024','第四届 2034 杯'],['10,000+','决赛现场观众'],['季 军','中国足球小将']];
-        board.set(...facts[phase]);board.caption('万人赴约，赛场沸腾');
-        if(this.lastCue!==phase){this.lastCue=phase;sfx.tick();this.fx.ripple(props.goal.position.x,props.goal.position.z,1.16);}
-        props.medal.rotation.y=.39*Math.sin(t*2.9);break;
-      }
+      case 'info':
+        board.set(p<.50?'1万+':'季军',p<.50?'现场观众':'中国足球小将');
+        props.medal.rotation.y=TAU*ease(p);break;
       case 'salute': {
-        const bow=Math.sin(Math.PI*ramp(p,.16,.79));
-        poses[1].forEach(([x,z],i)=>this.actor(i,x,z,.05,0,(i?.36:.51)*bow-.07,0,.30+1.22*ramp(p,.60+i*.04,.93)));
-        this.art.board.caption('小将向看台鞠躬致意，再次昂首');break;
+        const bow=Math.sin(Math.PI*ramp(p,.17,.79));
+        this.chapter.poses.forEach(([x,z],i)=>this.actor(i,x,z,.05,0,(i?.36:.51)*bow-.07,0,.30+1.22*ramp(p,.60+i*.04,.93)));
+        break;
       }
-      case 'scores': {
-        const fade=1-ramp(p,.62,.96);
-        board.face.material.opacity=(.50+.50*Math.cos(p*12)**2)*fade;
-        penaltyBoard.face.material.opacity=(.36+.64*Math.sin(p*12)**2)*fade;
-        this.art.board.caption('常规时间 1∶1 · 点球 3∶5');break;
-      }
-      case 'sign': {
-        const ink=ramp(p,.23,.79);
-        table.document.scale.x=Math.max(.025,ramp(p,0,.24));
-        table.inkStroke.scale.x=Math.max(.001,ink);
-        table.pen.position.set(-.30+.48*ink,.80+.12*(1-arc),.11-.07*ink+.04*Math.sin(ink*23));
-        this.art.board.caption('签约文件铺开，2034 杯总决赛永久落户苏州工业园区');break;
-      }
-      case 'lights':
-        stadiumLights.forEach((l,i)=>{const lit=ramp(p,i*.052,i*.052+.11);
-          l.material.emissive.setHex(0xffcd73);l.material.emissiveIntensity=lit*1.18;});
-        this.art.board.caption('从主入口开始，苏州奥体场馆灯光依次亮起');break;
+      case 'scores':
+        board.set(p<.55?'1 : 1':'3 : 5',p<.55?'常规时间':'点球');
+        board.pulse(Math.sin(Math.PI*((p*2)%1)));break;
       case 'wave':case 'roar':
-        poses[this.selected].forEach(([x,z,yaw],i)=>{
-          const hop=Math.abs(Math.sin(t*10+i*1.1))*0.24*arc;
-          this.actor(i,x,z,yaw,hop,0,0,.35+1.5*arc);
-        });
-        this.burst(this.target.position.x,1.55,this.target.position.z,arc*(a==='roar'?1.2:0.9),t);
-        this.art.board.caption(a==='wave'?'全场欢呼庆祝！2034杯迈入万人决赛之夜':'三万多名观众为场上的少年欢呼');break;
+        this.wave=arc*((a==='roar'?1.15:1)+this.energy*.53);
+        if(a==='roar')this.burst(0,1.95,-1.61,arc,t);
+        break;
       case 'bronze':
-        props.medal.rotation.y=TAU*ease(p);props.medal.position.y=floor+arc*.27;
-        this.burst(props.medal.position.x,1.04,props.medal.position.z,arc*.65,t);
-        this.art.board.caption('第四届 · 中国足球小将季军奖牌');break;
+        props.medal.rotation.y=TAU*ease(p);props.medal.position.y=floor+arc*.43;
+        this.burst(props.medal.position.x,1.04,props.medal.position.z,arc*.65,t);break;
       case 'coach': {
         const pointing=arc*(.68+.32*Math.sin(t*5));
-        const [cx,cz]=poses[5][0];this.actor(0,cx,cz,.94,0,.16*pointing,0,.25+pointing*.6);
+        const [cx,cz]=this.chapter.poses[0];
+        this.actor(0,cx,cz,.94,0,.16*pointing,0,.25+pointing*.6);
         this.actors[0].limbs[0].arm.rotation.z+=pointing*1.12;
         const dash=ramp(p,.25,.74)*(1-ramp(p,.81,1));
-        this.actor(1,-1.34+2.04*dash,1.00-.88*dash,1.95,Math.abs(Math.sin(t*10))*.07*dash,0,.78*Math.sin(t*10)*arc,.24);
-        this.actor(2,.70+1.01*dash,-.35+.49*dash,1.22,0,-.09*dash,.58*Math.sin(t*10+.5)*arc,.31);
-        props.ball.position.set(-.93+2.03*dash,.63+.09*Math.abs(Math.sin(t*8)),-.12+1.28*(1-dash));
-        tactics.visible=true;tactics.scale.setScalar(.66+.34*arc);
-        this.art.board.caption('李玮锋示意跑位，队员接应向前');break;
+        this.actor(1,-1.43+2.32*dash,1.57-.88*dash,1.95,Math.abs(Math.sin(t*10))*.07*dash,0,.78*Math.sin(t*10)*arc,.24);
+        this.actor(2,1.22+.62*dash,.22-.58*dash,1.22,0,-.09*dash,.58*Math.sin(t*10+.5)*arc,.31);
+        props.ball.position.set(-.36+1.69*dash,.63+.09*Math.abs(Math.sin(t*8)),1.13-.72*dash);
+        tactics.scale.setScalar(1+.13*arc);
+        this.fx.drawTrajectory(props.ball.position,1.99,-.49,ramp(t,.10,1.15),.01);break;
       }
       case 'message':
-        this.actor(0,poses[6][0][0],poses[6][0][1],.12,0,-.05*arc,0,.18+.87*arc);
         this.actors[0].limbs[0].arm.rotation.z+=arc*(.72+.22*Math.sin(t*9));
-        wish.visible=true;wish.scale.set(Math.max(.001,ramp(p,0,.24)*(1-ramp(p,.86,1))),1,1);
-        wish.rotation.x=.06*Math.sin(t*4);
-        this.art.board.caption('少年寄语 · 与扎西次旺一起，带着梦想上场');break;
+        wish.visible=true;wish.scale.setScalar(Math.max(.001,ramp(p,0,.24)*(1-ramp(p,.86,1))));
+        wish.rotation.x=-.4+.06*Math.sin(t*4);break;
     }
   }
   animate(){
-    const {props,board,penaltyBoard,net,table,stadiumLights,tactics,wish,medal,stars,cupGold,romeGold,shadows}=this.art;
-    const t=this.time,age=this.elapsed;
-    this.restActors();
-    const sport=this.selected!==3;
-    const [ballX,ballZ]=this.anchors.ball;
-    props.ball.position.set(ballX,.63+.048*(1+Math.sin(t*3)),ballZ);
+    const {props,board,flexNet,tactics,wish,medal,stars,cupGold,romeGold,shadows}=this.art;
+    const t=this.time,age=this.elapsed,action=this.action;
+    const idle=!action&&!this.dragKey&&!this.turn&&this.state==='ready';
+    this.chapter.poses.forEach(([x,z,yaw],i)=>{
+      this.actor(i,x,z,yaw,.011*(1+Math.sin(t*2.6+i)),this.selected===1&&i===0?.13:0);
+    });
+    this.actors.forEach((actor,i)=>actor.glow(t,idle&&this.chapter.actions.some(([k],j)=>k===actors[i]&&j!==this.primarySlot)));
+    this.wave=0;
+    poseAnimal(this.keeper,0,PITCH.line+.27,.012*(1+Math.sin(t*2.9)),0,0,0,.28);
+    props.ball.position.set(this.anchors.ball[0],.63+.036*(1+Math.sin(t*3)),this.anchors.ball[1]);
+    props.ball.scale.setScalar(1);
     this.art.ball.rotation.set(.08*Math.sin(t),t*.65,0);
     for(const key of ['rome','cup','medal']){
-      props[key].position.set(this.anchors[key][0],floor,this.anchors[key][1]);
-      props[key].position.y=floor+.019*Math.sin(t*2);
-      props[key].rotation.y=.115*Math.sin(t*.85);
+      props[key].position.set(this.anchors[key][0],floor+.03*(1+Math.sin(t*2)),this.anchors[key][1]);
+      props[key].rotation.y=.15*Math.sin(t*.85);
     }
-    net.scale.z=1;stars.visible=false;wish.visible=false;
+    flexNet(-1,this.hit);
+    stars.visible=false;wish.visible=false;
     medal.visible=this.awarded;medal.scale.setScalar(1);
-    if(this.awarded)medal.position.set(props.one.position.x,1.21,props.one.position.z+.29);
-    cupGold.emissiveIntensity=0;if(romeGold)romeGold.emissiveIntensity=0;
-    tactics.visible=this.selected===5;tactics.position.set(-3.59,floor,.37);tactics.scale.setScalar(1.07);
-    if(props.crowd.visible&&this.action!=='roar'&&this.action!=='wave'){
-      const reveal=Math.sin(Math.PI*clamp(this.intro/1.38));
-      this.art.crowd(t,.20*reveal,.66*reveal);
+    if(this.awarded){
+      medal.position.set(props.one.position.x+.17,.88,props.one.position.z+.21);
+      medal.scale.setScalar(.70);
     }
-    if(props.desk.visible){
-      table.document.scale.x=Math.max(.02,ramp(this.intro,0,.78));table.inkStroke.scale.x=this.signed?1:.001;
-      table.pen.position.set(.46,.83,.22);
+    cupGold.emissive.setHex(0xffbb43);cupGold.emissiveIntensity=idle?.14+.14*Math.sin(t*2):0;
+    romeGold.emissiveIntensity=0;tactics.scale.setScalar(1);
+    board.pulse(0);
+    board.glow(idle && (this.selected===1||this.selected===3) ? .20+.18*Math.sin(t*2.4) : 0);
+    if(!shooting.has(action)&&!['scores','info'].includes(action)){
+      board.set(this.restScore,this.chapter.label);
     }
-    const reveal=ramp(this.intro,.08,.56);
-    board.face.material.opacity=.50+.50*reveal;
-    props.penaltyBoard.scale.setScalar(.78+.22*ramp(this.intro,.31,.89));
-    penaltyBoard.face.material.opacity=1;
-    if((!shooting.has(this.action)||this.action==='penalties')&&this.action!=='timeline'&&this.action!=='info'){
-      let score=this.restScore;
-      if(this.selected===2&&!this.action&&this.intro<1.35)score=this.intro<.61?'0 : 1':'1 : 1';
-      board.set(score,this.chapter.scoreLabel);
-    }
-    if(props.penaltyBoard.visible&&this.action!=='penalties')penaltyBoard.set('3 : 5','点球决胜');
-    if(this.action){
-      if(shooting.has(this.action))this.shot(age);
-      else if(['mvp','shine','lift','teamLift','romeLift'].includes(this.action))this.honour(age);
+    const prize=props.cup.visible?props.cup:props.medal.visible?props.medal:null;
+    this.art.shimmer(idle&&prize,.84,t);
+    if(action){
+      if(shooting.has(action))this.shot(age);
+      else if(['mvp','shine','lift','teamLift','romeLift'].includes(action))this.honour(age);
       else this.ceremony(age);
-    }else this.art.board.caption(this.chapter.slogan);
-
-    if(this.awaiting==='sign')this.art.board.caption('签约仪式');
-    this.venue.update(t);
-    this.book.idle(t);
-    perform(this,runs[this.action]);
-    if(this.action&&this.spin)this.target.rotation.y+=this.spin;
-    if(this.dragKey&&!this.turn&&!['previousPage','nextPage','sign'].includes(this.dragKey)&&!shooting.has(this.dragKey)){
+    }
+    this.book.idle(t);perform(this,runs[action]);
+    if(action&&this.spin)this.target.rotation.y+=this.spin*ease(age/runs[action]);
+    if(this.dragKey&&!this.turn&&!shooting.has(this.dragKey)){
       const [key]=this.chapter.actions.find(a=>a[1]===this.dragKey);
       props[key].rotation.y+=this.dragValue*TAU;
     }
-    this.fx.trace(props.ball.position,shooting.has(this.action)&&!this.awaiting&&this.kickPhase>.28&&this.kickPhase<.88);
-    if(shooting.has(this.dragKey)){
-      this.fx.drawTrajectory(props.ball.position,props.goal.position.x+.88*this.dragValue,props.goal.position.z,1,1.01);
-    }else if(this.action==='coach'){
-      this.fx.drawTrajectory({x:-1.34,y:.423,z:1},1.78,-.69,ramp(age,.10,1.15),.01);
-    }
-    if(this.action&&!this.awaiting){
-      const celebration=['mvp','shine','lift','teamLift','romeLift','bronze','wave','roar'].includes(this.action);
-      const cue=age>1.48?2:age>.80?1:0;
-      if(cue>0&&cue!==this.lastCue&&celebration){
-        this.lastCue=cue;const pos=this.target.position,wide=['wave','roar','teamLift','romeLift'].includes(this.action);
-        const s=cue===1?-1:1;
-        this.fx.emit(pos.x+s*(wide?1.62:.54),pos.y+1.05,pos.z,'paper',wide?1.0:.68);
-        this.fx.emit(pos.x-s*(wide?1.39:.49),pos.y+1.14,pos.z,'flare',.65);
-        this.fx.ripple(pos.x,pos.z,wide?2.43:1.41);
-        if(cue===1)sfx.confettiPop();
-      }
-      if(this.action==='sign'&&age>2.07&&this.lastCue<1){
-        this.lastCue=1;this.fx.ripple(props.desk.position.x,props.desk.position.z,1.80);
-        this.fx.emit(props.desk.position.x,1.38,props.desk.position.z,'flare',.57);
+    if(action!=='coach')this.fx.trace(props.ball.position,shooting.has(action)&&this.kickPhase>.30&&this.kickPhase<.84);
+    if(shooting.has(this.dragKey))this.fx.drawTrajectory(props.ball.position,1.19*this.dragValue,PITCH.line,1,.82);
+    if(action){
+      const celebration=['mvp','shine','lift','teamLift','romeLift','bronze','wave','roar'].includes(action);
+      const cue=age>1.47?2:age>.73?1:0;
+      if(celebration){
+        this.wave=Math.max(this.wave,.83*Math.sin(Math.PI*clamp(age/runs[action])));
+        if(cue>0&&cue!==this.lastCue){
+          this.lastCue=cue;const wide=['wave','roar','teamLift','romeLift'].includes(action);
+          const pos=wide?this.set.position:this.target.position,s=cue===1?-1:1;
+          this.fx.emit(pos.x+s*(wide?2.55:.54),pos.y+1.13,pos.z,'paper',wide?1.2:.68);
+          this.fx.emit(pos.x-s*(wide?2.28:.49),pos.y+1.35,pos.z,'flare',.82);
+          this.fx.ripple(pos.x,pos.z,wide?2.26:1.24);
+          if(cue===1)sfx.confettiPop();
+        }
       }
     }
     if(props.scarf.visible){
       props.scarf.position.copy(props.one.position);props.scarf.quaternion.copy(props.one.quaternion);
     }
-    const targets=[props.one,props.two,props.three,props.ball];
+    const targets=[props.one,props.two,props.three,props.ball,props.keeper];
     shadows.forEach((shadow,i)=>{
-      const target=targets[i];shadow.visible=target.visible&&sport;
-      if(shadow.visible){shadow.position.set(target.position.x,.405,target.position.z);shadow.scale.setScalar(i===3?.53:1);}
+      const target=targets[i];shadow.visible=target.visible&&target.scale.x>.02;
+      if(shadow.visible){
+        shadow.position.set(target.position.x,.409,target.position.z);
+        shadow.scale.setScalar(i===3?.55*target.scale.x:1);
+      }
     });
+    const v=this.turn;
+    const reveal=!v?1:v.swapped?(v.p-turnSplit)/(1-turnSplit):1-v.p/turnSplit;
+    if(v)this.animateTurn(reveal);
+    const opening=calm.matches ? 1 : v?.swapped ? ramp(reveal,.53,.94) :
+      this.state==='building' ? ramp(this.buildTime,.85,1.46) : 1;
+    this.venue.update(t,reveal,v?.dir||1,calm.matches?0:this.wave,age,v?.swapped?ramp(reveal,0,.45):1,opening);
   }
-  update(dt){
+  update(dt,player){
     super.update(dt);
-    if(this.state==='dormant'||!this.venue)return null;
-    this.intro+=dt;
+    this.near=!!player&&this.state!=='dormant'&&this.focusDistance(player.position.x,player.position.z)<this.interactionRadius;
+    if(this.state==='dormant'||!this.venue){this.cancelAutoStory();return null;}
+    this.story.update(dt,this.near&&!this.turn);
+    if(!this.near||this.state!=='ready'||this.story.busy||this.action||this.dragKey){
+      this.cancelAutoStory();
+    }else if(this.autoStoryTimer!==null&&!this.turn){
+      this.autoStoryTimer-=dt;
+      if(this.autoStoryTimer<=0){
+        this.autoStoryTimer=null;
+        this.openStory();
+      }
+    }
     if(this.turn)this.advanceTurn(dt);
     if(this.action){
-      this.energy=Math.max(0,this.energy-dt*.68);
-      if(this.awaiting==='sign'&&!this.ink)this.elapsed=Math.min(.62,this.elapsed+dt);
-      if(!this.awaiting)this.elapsed+=dt;
-      if(this.elapsed>=runs[this.action]){this.finish();return null;}
+      this.energy=Math.max(0,this.energy-dt*.68);this.elapsed+=dt;
+      if(this.elapsed>=runs[this.action])this.finish();
     }
     this.animate();
-    if(this.turn)this.animateTurn();
     this.fx.update(this.time,dt);return null;
+  }
+  setDetailLevel(factor=1){
+    const f=THREE.MathUtils.clamp(factor,0,1);
+    this.root.visible=!this.root.userData?.studioHidden&&f>0.25;
   }
 }

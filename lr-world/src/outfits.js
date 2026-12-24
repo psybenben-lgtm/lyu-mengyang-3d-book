@@ -113,11 +113,22 @@ vec3 outfitShade(vec3 color, out float coverage, out float glint) {
 `;
 
 export function attachOutfits(actor) {
+  if (!actor) return null;
+  if (actor.__attachedOutfits) return actor.__attachedOutfits;
   const from = { value: 0 };
   const to = { value: 0 };
   const reveal = { value: 0 };
+  const patchedMats = new Set();
   const install = (mesh, avatar, offset) => {
+    if (!mesh?.material) return;
+    if (mesh.material.userData?.__kitInstalled && !patchedMats.has(mesh.material)) {
+      mesh.material = mesh.material.clone();
+    }
     const material = mesh.material;
+    if (patchedMats.has(material)) return;
+    patchedMats.add(material);
+    material.userData = material.userData || {};
+    material.userData.__kitInstalled = true;
     const originalCompile = material.onBeforeCompile;
     const cacheKey = material.customProgramCacheKey?.() || '';
     material.onBeforeCompile = function (shader, renderer) {
@@ -126,13 +137,17 @@ export function attachOutfits(actor) {
         uKitFrom: from, uKitTo: to, uKitReveal: reveal,
         uKitAvatar: { value: avatar }, uKitOffset: { value: offset },
       });
-      shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vKitRest, vKitRestNormal;\nuniform vec3 uKitOffset;')
-        .replace('#include <project_vertex>', 'vKitRest = position + uKitOffset;\nvKitRestNormal = normal;\n#include <project_vertex>');
-      shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\n' + kitShader)
-        .replace('#include <map_fragment>', '#include <map_fragment>\nfloat kitCoverage, kitGlint;\ndiffuseColor.rgb = outfitShade(diffuseColor.rgb, kitCoverage, kitGlint);')
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance = mix(totalEmissiveRadiance, emissive * diffuseColor.rgb, kitCoverage);\ntotalEmissiveRadiance += kitGlint * vec3(.55, .39, .17);');
+      if (!shader.vertexShader.includes('vKitRest')) {
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vKitRest, vKitRestNormal;\nuniform vec3 uKitOffset;')
+          .replace('#include <project_vertex>', 'vKitRest = position + uKitOffset;\nvKitRestNormal = normal;\n#include <project_vertex>');
+      }
+      if (!shader.fragmentShader.includes('outfitShade')) {
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', '#include <common>\n' + kitShader)
+          .replace('#include <map_fragment>', '#include <map_fragment>\nfloat kitCoverage, kitGlint;\ndiffuseColor.rgb = outfitShade(diffuseColor.rgb, kitCoverage, kitGlint);')
+          .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance = mix(totalEmissiveRadiance, emissive * diffuseColor.rgb, kitCoverage);\ntotalEmissiveRadiance += kitGlint * vec3(.55, .39, .17);');
+      }
     };
     material.customProgramCacheKey = () => cacheKey + ':player-outfits';
     material.needsUpdate = true;
@@ -149,15 +164,19 @@ export function attachOutfits(actor) {
       if (obj.isMesh && obj.material) install(obj, 2, new THREE.Vector3());
     });
   } else {
-    return {
+    const noop = {
       get selected() { return 0; },
       reveal() {},
       finish() {},
     };
+    actor.__attachedOutfits = noop;
+    return noop;
   }
-  return {
+  const ctrl = {
     get selected() { return from.value; },
     reveal(pattern, progress) { to.value = pattern; reveal.value = progress; },
     finish() { from.value = to.value; reveal.value = 0; },
   };
+  actor.__attachedOutfits = ctrl;
+  return ctrl;
 }

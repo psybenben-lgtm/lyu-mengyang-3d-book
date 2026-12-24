@@ -1,6 +1,6 @@
 # 漫游带球与蓄力踢球交接
 
-此功能基于 `999406d` 的草坪版本，开发分支为 `feature/charged-dribble`。
+历史功能记录，基线为 `999406d`，原分支为 `feature/charged-dribble`。仅在调整漫游输入、球体或相关回归时参考。
 
 ## 操作与验收
 
@@ -12,9 +12,9 @@
 
 ## 合入和调参
 
-- 在集成分支应用 `0003-feat-add-default-dribbling-and-charged-kicks.patch`。命令为 `git am -3 <补丁绝对路径>`，基线是草坪版本 `999406d`。
+原合入材料为 `0003-feat-add-default-dribbling-and-charged-kicks.patch`。集成分支已有相关代码，排查版本来源时再对照补丁，不重复应用。
 - [dribbleSystem.js](../lr-world/src/dribbleSystem.js) 维护趟球距离、脚步、蓄力阈值、飞行和新球弹出。`MIN_CHARGE`、`FULL_CHARGE` 和 `RESPAWN_DELAY` 以秒计，`launch()` 中的水平速度和抬球速度决定弧线。
 - [groundPressInput.js](../lr-world/src/groundPressInput.js) 根据按住时间和拖动距离区分三种操作。[main.js](../lr-world/src/main.js) 把输入接到现有漫游、角色切换和展项状态。点球舞台的射门演出有自己的球，由原有逻辑驱动。
-- 在 `lr-world` 运行 `node --test tests/dribble.test.js` 和 `npm.cmd run build`。桌面浏览器已核验拖拽、长按起脚和新旧球同时可见，另核验了手机尺寸下的长按画面。触屏真机需在合入验收时复核长按和拖拽手感。
+改变带球或输入时，在 `lr-world` 用 `node --test tests/dribble.test.js` 核对逻辑，按改动范围检查构建、长按、拖动和取消。桌面、手机模拟与触屏真机分别记录结果。
 
 带球节奏参考了用轻触保持控球、加速时增加趟球距离、转向时缩短触球距离的训练思路。[FIFA Training Centre 控球训练](https://www.fifatrainingcentre.com/en/practice/elite-sessions/in-possession/mastering-ball-control.php) · [英足总带球跑训练](https://www.thefa.com/bootroom/resources/coaching/how-to-encourage-running-with-the-ball)

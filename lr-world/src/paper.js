@@ -1,7 +1,7 @@
 // 同一张地面承载封面方格纸、漫游条纹草坪与东南军工海湾有机沙滩过渡，彻底消灭长方形硬底垫与闪模。
 import * as THREE from 'three';
 
-export function bayCoastSDF(wx, wz, cx = 45.2, cz = 35.8, bayRadius = 20.0) {
+export function bayCoastSDF(wx, wz, cx = 29.0, cz = -0.2, bayRadius = 12.6) {
   const dx = wx - cx;
   const dz = wz - cz;
   const r = Math.hypot(dx, dz);
@@ -14,13 +14,13 @@ export function createPaperGround(
   size = 600,
   cell = 0.42,
   turfColor,
-  { stripeColor = turfColor, stripeWidth = 2.7, discRadius = 46.0, seaBay = null } = {}
+  { stripeColor = turfColor, stripeWidth = 2.6, discRadius = 34.0, seaBay = null } = {}
 ) {
   const geo = new THREE.PlaneGeometry(size, size, 1, 1);
   geo.rotateX(-Math.PI / 2);
-  const bayCx = seaBay?.cx ?? 45.2;
-  const bayCz = seaBay?.cz ?? 35.8;
-  const bayR = seaBay?.bayRadius ?? 20.0;
+  const bayCx = seaBay?.cx ?? 29.0;
+  const bayCz = seaBay?.cz ?? -0.2;
+  const bayR = seaBay?.bayRadius ?? 12.6;
   const mat = new THREE.ShaderMaterial({
     uniforms: {
       uCell: { value: cell },
@@ -92,23 +92,23 @@ export function createPaperGround(
         blades *= 1.0 - smoothstep(0.018, 0.085, pixel);
         vec3 col = grass * (1.0 + clumps + blades);
 
-        float lw = max(0.16, pixel * 1.4);
-        float centerLine = (1.0 - smoothstep(0.0, lw, abs(world.x))) * step(abs(world.y), 28.0);
-        float centerRing = 1.0 - smoothstep(0.0, lw, abs(length(world) - 13.0));
-        float chalkMask = clamp(max(centerLine * 0.55, centerRing * 0.85), 0.0, 1.0);
+        float lw = max(0.14, pixel * 1.2);
+        float centerLine = (1.0 - smoothstep(0.0, lw, abs(world.x))) * step(abs(world.y), 20.0);
+        float centerRing = 1.0 - smoothstep(0.0, lw, abs(length(world) - 10.5));
+        float chalkMask = clamp(max(centerLine * 0.45, centerRing * 0.72), 0.0, 1.0);
         vec3 chalkCol = vec3(0.965, 0.945, 0.875);
-        col = mix(col, chalkCol, chalkMask * 0.26);
+        col = mix(col, chalkCol, chalkMask * 0.10);
 
         // 东南军工外海自然有机沙滩岸线过渡（土地自然压住水面边缘，无硬底垫、无共面闪模）
         if (uBayEnabled > 0.5 && uTurfBlend > 0.01) {
           float dCoast = bayCoastDist(world);
           float sandJitter = (noise(world * 0.85) - 0.5) * 0.55;
           float dS = dCoast + sandJitter;
-          vec3 drySand = vec3(0.937, 0.902, 0.824); // #EFE6D2
-          vec3 wetSand = vec3(0.839, 0.745, 0.584); // #D6BE95
+          vec3 drySand = vec3(0.875, 0.812, 0.690);
+          vec3 wetSand = vec3(0.775, 0.682, 0.525);
           float toSand = 1.0 - smoothstep(0.75, 2.75, dS);
           float toWet = 1.0 - smoothstep(-0.15, 0.85, dS);
-          col = mix(col, drySand, toSand * 0.92);
+          col = mix(col, drySand, toSand * 0.90);
           col = mix(col, wetSand, toWet * 0.85);
         }
         return col;

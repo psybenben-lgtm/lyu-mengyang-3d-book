@@ -37,31 +37,93 @@ export function createWorldLabelsUI({
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        padding: 4px 11px 5px;
+        padding: 4px 5px 4px 8px;
         border-radius: 999px;
-        border: 2px solid rgba(58, 38, 22, 0.72);
-        background: rgba(255, 251, 240, 0.92);
-        box-shadow: 0 3px 0 rgba(58, 38, 22, 0.16);
-        color: #2f2014;
+        border: 2px solid #E2BE72;
+        background: linear-gradient(180deg, #FFFDF6 0%, #FFF6E2 100%);
+        box-shadow: 0 0 0 2px rgba(255, 250, 238, 0.92), 0 6px 18px rgba(48, 36, 20, 0.20);
+        color: #3A2616;
         font-family: "ZCOOL KuaiLe", "PingFang SC", "Microsoft YaHei", sans-serif;
         font-size: 13px;
         font-weight: 800;
-        letter-spacing: 0.4px;
+        letter-spacing: 0.2px;
         white-space: nowrap;
         pointer-events: auto;
         cursor: pointer;
         user-select: none;
-        transition: opacity 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+        transition: opacity 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
+      }
+      .world-label-pill::before {
+        content: '';
+        position: absolute;
+        left: 50%;
+        bottom: -9px;
+        transform: translateX(-50%);
+        border-left: 7px solid transparent;
+        border-right: 7px solid transparent;
+        border-top: 8px solid #E2BE72;
+        pointer-events: none;
+      }
+      .world-label-pill::after {
+        content: '';
+        position: absolute;
+        left: 50%;
+        bottom: -6px;
+        transform: translateX(-50%);
+        border-left: 5px solid transparent;
+        border-right: 5px solid transparent;
+        border-top: 6px solid #FFF7E5;
+        pointer-events: none;
       }
       .world-label-pill:hover {
-        border-color: #c2410c;
-        box-shadow: 0 4px 10px rgba(194, 65, 12, 0.22);
+        border-color: #D29E48;
+        box-shadow: 0 0 0 2px rgba(255, 252, 245, 0.98), 0 8px 22px rgba(48, 36, 20, 0.26);
+      }
+      .world-label-pill:hover .wl-cta {
+        filter: brightness(1.06);
+      }
+      .world-label-pill .wl-pin {
+        width: 16px;
+        height: 16px;
+        flex-shrink: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .world-label-pill .num-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 19px;
+        height: 19px;
+        padding: 0 4px;
+        border-radius: 999px;
+        color: #fffdf8;
+        font-size: 10.5px;
+        font-weight: 800;
+        letter-spacing: 0;
+        flex-shrink: 0;
+      }
+      .world-label-pill .wl-cta {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 2px 9px;
+        border-radius: 999px;
+        background: linear-gradient(180deg, #D95538 0%, #B93A20 100%);
+        box-shadow: inset 0 1px 0 rgba(255, 232, 214, 0.35), 0 2px 4px rgba(130, 38, 18, 0.22);
+        color: #FFFDF8;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.2px;
+        margin-left: 2px;
+        flex-shrink: 0;
       }
       .world-label-pill .dot {
         width: 8px;
         height: 8px;
         border-radius: 50%;
-        border: 1.5px solid rgba(58, 38, 22, 0.65);
+        border: 1.5px solid rgba(58, 38, 22, 0.45);
         flex-shrink: 0;
       }
       .world-label-pill .sub {
@@ -70,19 +132,24 @@ export function createWorldLabelsUI({
         color: #7c5638;
       }
       .world-label-pill.is-nearest {
-        background: rgba(255, 248, 224, 0.97);
-        border-color: #b45309;
-        font-size: 14px;
+        border-color: #D29E48;
+        font-size: 13.5px;
       }
       .world-label-pill.is-overview {
         font-size: 12px;
-        padding: 3px 9px 4px;
-        background: rgba(255, 252, 244, 0.94);
+        padding: 3px 4px 3px 7px;
       }
       @media (max-width: 680px) {
         .world-label-pill {
           font-size: 11px;
-          padding: 3px 8px;
+          padding: 3px 4px 3px 6px;
+        }
+        .world-label-pill .wl-pin,
+        .world-label-pill .wl-cta { display: none; }
+        .world-label-pill .num-badge {
+          min-width: 18px;
+          height: 18px;
+          font-size: 10px;
         }
         .world-label-pill .sub { display: none; }
       }
@@ -94,11 +161,16 @@ export function createWorldLabelsUI({
   layer.className = 'world-labels-layer';
   document.body.appendChild(layer);
 
+  const PIN_SVG = `<span class="wl-pin" aria-hidden="true"><svg viewBox="0 0 20 20" width="15" height="15"><path d="M10 1.8a5.6 5.6 0 0 0-5.6 5.6c0 4.1 4.8 9.6 5.3 10.2a.4.4 0 0 0 .6 0c.5-.6 5.3-6.1 5.3-10.2A5.6 5.6 0 0 0 10 1.8Z" fill="#E3B34C" stroke="#A6741D" stroke-width="1.3"/><circle cx="10" cy="7.4" r="2.2" fill="#FFFBF2"/></svg></span>`;
+
   const items = zones.map((z) => {
     const el = document.createElement('button');
     el.type = 'button';
     el.className = 'world-label-pill';
-    el.innerHTML = `<span class="dot" style="background:${z.color || '#f59e0b'}"></span><span>${z.label}</span>`;
+    const badgeHtml = z.num
+      ? `<span class="num-badge" style="background:${z.color || '#f59e0b'}">${z.num}</span>`
+      : `<span class="dot" style="background:${z.color || '#f59e0b'}"></span>`;
+    el.innerHTML = `${PIN_SVG}${badgeHtml}<span>${z.label}</span><span class="wl-cta">点击进入</span>`;
     el.addEventListener('click', (e) => {
       e.stopPropagation();
       onSelectZone?.(z);
@@ -109,7 +181,7 @@ export function createWorldLabelsUI({
 
   function update(playerPos) {
     const activeCam = getCamera ? getCamera() : camera;
-    const show = isVisible ? isVisible() : true;
+    const show = forceVisible && (isVisible ? isVisible() : true);
     const overview = isOverview ? isOverview() : false;
     const trainRide = !overview && (isTrainRide ? isTrainRide() : false);
     // 铁律：角色漫游态全程隐藏 HTML 区名胶囊；
@@ -174,8 +246,15 @@ export function createWorldLabelsUI({
     });
   }
 
+  let forceVisible = true;
+  const setVisible = (v) => {
+    forceVisible = !!v;
+    if (!forceVisible) layer.style.opacity = '0';
+  };
+
   return {
     update,
+    setVisible,
     dispose() {
       layer.remove();
     },

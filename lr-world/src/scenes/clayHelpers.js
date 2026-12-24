@@ -158,7 +158,7 @@ export function makeCrayonPadSprite(radius, colorHex = '#EFE6D2', seed = 42) {
   // 统一使用温和浅暖沙米色软垫，彻底废除地面五彩补丁与地面大字
   ctx.lineCap = 'round';
   for (let i = -20; i < 48; i++) {
-    ctx.strokeStyle = '#EFE6D2';
+    ctx.strokeStyle = '#D8C39E';
     ctx.globalAlpha = 0.20 + rand() * 0.14;
     ctx.lineWidth = 14 + rand() * 10;
     const y0 = i * 11;
@@ -176,7 +176,7 @@ export function makeCrayonPadSprite(radius, colorHex = '#EFE6D2', seed = 42) {
       map: canvasTexture(c),
       transparent: true,
       depthWrite: false,
-      opacity: 0.58,
+      opacity: 0.26,
       toneMapped: false,
       polygonOffset: true,
       polygonOffsetFactor: -2,
@@ -372,7 +372,7 @@ export class CartridgeAnimator {
     this.host.buildTime = 0;
     if (this.host.portalArrow) this.host.portalArrow.visible = false;
     this.parts.forEach((p) => {
-      p.obj.visible = true;
+      p.obj.visible = !p.obj.userData?.studioHidden;
       if (p.isLandmark) {
         p.obj.scale.copy(p.restScale);
         applyDormantClayState(p.obj, 0);
@@ -388,7 +388,7 @@ export class CartridgeAnimator {
     this.host.state = 'ready';
     if (this.host.portalArrow) this.host.portalArrow.visible = false;
     this.parts.forEach((p) => {
-      p.obj.visible = true;
+      p.obj.visible = !p.obj.userData?.studioHidden;
       p.obj.scale.copy(p.restScale);
       p.obj.position.copy(p.restPos);
       if (p.isLandmark) applyDormantClayState(p.obj, 1);
@@ -406,6 +406,9 @@ export class CartridgeAnimator {
     h.buildTime += dt * (h.buildSpeed || 1);
     let done = true;
     this.parts.forEach((p, i) => {
+      if (p.obj.userData?.studioHidden) {
+        p.obj.visible = false;
+      }
       if (p.isLandmark) {
         const colorP = THREE.MathUtils.clamp((h.buildTime - p.delay * 0.5) / 0.65, 0, 1);
         applyDormantClayState(p.obj, colorP);

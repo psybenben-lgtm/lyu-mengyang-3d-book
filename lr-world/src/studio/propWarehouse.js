@@ -4,6 +4,8 @@
 // ============================================================================
 import * as THREE from 'three';
 import { clayMat, roundedBoxGeo, makeSignTex } from '../scenes/clayHelpers.js';
+import { makeTetheredBalloon } from '../scenes/parkBalloon.js';
+import balloonLabels from '../config/balloonLabels.json';
 
 export const WAREHOUSE_CATALOG = [
   { type: 'mailbox',  name: '复古小邮箱',   icon: '📮', defaultScale: 1.0 },
@@ -176,23 +178,7 @@ export function createWarehousePropMesh(type) {
     face.position.set(0, 1.44, 0.06);
     g.add(post, panel, face);
   } else {
-    // balloon
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.18, 12), clayMat(0x526A58, 0.86));
-    base.position.y = 0.09;
-    const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 2.5, 6), creamMat);
-    rope.position.y = 1.35;
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.62, 18, 14), coralMat);
-    ball.scale.set(1, 1.18, 1);
-    ball.position.y = 2.80;
-    const badge = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.62, 0.32),
-      new THREE.MeshBasicMaterial({
-        map: makeSignTex(['10TH'], { w: 220, h: 110, bg: '#FFF9EC', fg: '#C95D48', border: '#E0966B', fs: 52, radius: 18 }),
-        toneMapped: false,
-      })
-    );
-    badge.position.set(0, 2.82, 0.64);
-    g.add(base, rope, ball, badge);
+    return makeTetheredBalloon(balloonLabels.plaza_balloon_01, 2.80, .62).group;
   }
 
   g.traverse((o) => {

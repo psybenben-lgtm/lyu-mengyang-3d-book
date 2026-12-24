@@ -8,27 +8,43 @@
 body:has(.brava-album[open]) > :not(#app,dialog,script) { display: none !important; }
 body:has(.brava-album[open]) #app > :not(canvas) { display: none !important; }
 .brava-album figure {
-  padding: clamp(4px, .65vmin, 7px); margin: 0; line-height: 0;
-  background: white; border-radius: 3px; box-shadow: 0 10px 48px #12202751;
+  padding: clamp(5px, 1vmin, 10px); margin: 0; text-align: center;
+  background: #fff9e9; border-radius: 12px; box-shadow: 0 4px #d9a56e, 0 10px 48px #12202751;
   animation: brava-print-in .26s ease-out both; touch-action: pan-y;
 }
-.brava-album img {
-  display: block; width: auto; height: auto; max-width: min(86vw, 980px);
-  max-height: min(78vh, 900px); max-height: min(78dvh, 900px); object-fit: contain;
+.brava-album figure img {
+  display: block; margin: auto; width: auto; height: auto; max-width: min(86vw, 980px);
+  max-height: min(76vh, 900px, calc(100vh - 163px));
+  max-height: min(76dvh, 900px, calc(100dvh - 163px)); object-fit: contain;
+  border-radius: 6px;
 }
-.brava-album button { border: 0; cursor: pointer; touch-action: manipulation; }
+.brava-album figcaption {
+  color: #34485b; font-size: clamp(13px, 2vmin, 18px);
+  padding-top: .55em; font-weight: 700; line-height: 1.35;
+}
+.brava-album button {
+  cursor: pointer; touch-action: manipulation; padding: 0;
+  color: #614430; background: #fff8e4; border: 2px solid #614430;
+  border-radius: 50%; width: 42px; height: 42px; box-shadow: 0 2px #d6a366;
+  font: 700 28px/1 system-ui;
+}
 .brava-album button:focus-visible { outline: 2px solid white; outline-offset: 2px; }
 .brava-close {
-  position: absolute; right: max(18px,env(safe-area-inset-right)); top: max(16px,env(safe-area-inset-top));
-  border-radius: 50%; width: 42px; height: 42px; background: #273532b3;
-  color: white; font: 300 30px/1 system-ui; z-index:1;
+  position: absolute; right: max(16px,env(safe-area-inset-right)); top: max(14px,env(safe-area-inset-top));
+  z-index: 1;
 }
-.brava-album nav { display: flex; margin-top: 4px; }
-.brava-album nav button { width: 32px; height: 40px; padding: 0; background: transparent; }
-.brava-album nav button::after {
-  content: ''; display: block; margin: auto; width: 7px; height: 7px; background: #ffffff65;
-  border: 1px solid #fffc; border-radius: 50%;
+.brava-album nav, .brava-album nav div {
+  display: flex; align-items: center; gap: clamp(6px, 2vw, 13px);
 }
-.brava-album nav button[aria-current=true]::after { background: white; }
+.brava-album nav { margin: 20px 0 6px; }
+.brava-album nav div button {
+  width: 46px; height: 51px; border-radius: 8px; overflow: hidden;
+  border: 3px solid #fff8e4; opacity: .8; box-shadow: 0 2px 8px #16253366;
+}
+.brava-album nav div img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.brava-album nav button[aria-current=true] {
+  border-color: #ffcf5e; transform: translateY(-4px); opacity: 1;
+}
 @keyframes brava-print-in { from { opacity: 0; transform: translateY(12px) scale(.96); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .brava-album figure { animation: none; } }
+

@@ -63,27 +63,25 @@ export async function runQAHarness(qaMode, ctx) {
   const {
     scene, camera, cover, paper, setGroundTurfBlend, setHubWorldVisible,
     parkSceneryRoot, world, playableRoster, lyu, redPlayer,
-    spawnPos, camRig, allStageEntries, anniversaryBackdrops,
+    spawnPos, camRig, allStageEntries,
     stages, cfgs, bagUI, miniMap, topTools, gachaUI,
     portalBootIntro, dribbleSystem, playerStore, tutorialEl,
     MAP_LIMIT_X, MAP_LIMIT_Z, walkRadius,
     seaBayScene, perspCam, handleEnterBoat, setBoatSailingNow, plazaPerimeterProps,
     homeIslandScene, enterHomeIsland, exitHomeIsland,
-    enterGachaCloseup, fitItalyCamera, syncCameraProjection, applyCameraTransform,
+    enterGachaCloseup, setOverviewMode, applyWorldDetailLevel, getBirdsEyePose,
+    syncCameraProjection, applyCameraTransform,
     getState, setState, f3Debug, openStarterPicker,
   } = ctx;
 
   const {
     gacha: gachaScene,
-    expedition: expeditionRailway,
     stadium_2034: stadium2034Scene,
     cup2034: cup2034Scene,
-    pitch: pitchScene,
     locker: lockerScene,
-    italy_flip: italyFlipScene,
   } = stages;
-  const pitchCfg = cfgs.pitch;
   window.__QA_STAGES__ = stages;
+  window.__QA_CTX__ = { scene, camera, perspCam, camRig, playableRoster, lyu, redPlayer, setState, getState, applyCameraTransform, syncCameraProjection };
 
   let qaFreeze = false;
 
@@ -144,15 +142,15 @@ export async function runQAHarness(qaMode, ctx) {
       inst.forceBuilt?.();
       inst.update?.(0.15, lyu);
     }
-    anniversaryBackdrops.forEach((b) => b.forceBuilt?.());
     cup2034Scene.forceBuilt?.();
     cup2034Scene.mountChapter?.(6);
     stadium2034Scene.forceBuilt?.(2026);
+    applyWorldDetailLevel?.(1);
     scene.updateMatrixWorld(true);
 
     const report = [];
     for (const { cfg, inst } of allStageEntries) {
-      if (cfg.id === 'expedition' || cfg.id === 'cup2034' || cfg.id === 'sea_bay') continue;
+      if (cfg.id === 'cup2034' || cfg.id === 'sea_bay') continue;
       const rootObj = inst.root || inst.group;
       let localW = 0; let localD = 0; let localH = 0; let minY = 0; let maxY = 0;
       if (rootObj) {
@@ -182,10 +180,11 @@ export async function runQAHarness(qaMode, ctx) {
     window.__QA_MEASURE__ = report;
     console.log('[QA_MEASURE]', JSON.stringify(report));
     f3Debug?.setEnabled?.(true);
-    camRig.curPitch = camRig.goalPitch = 68;
-    camRig.curYaw = camRig.goalYaw = -32;
-    camRig.curZoom = camRig.goalZoom = window.innerWidth < 680 ? 0.090 : 0.102;
-    camRig.curTarget.set(6.5, 0.45, 4.5);
+    const be = getBirdsEyePose?.() || { pitchDeg: 55, yawDeg: -30, zoom: 0.21, target: new THREE.Vector3(1.8, 0, 1.6) };
+    camRig.curPitch = camRig.goalPitch = be.pitchDeg;
+    camRig.curYaw = camRig.goalYaw = be.yawDeg;
+    camRig.curZoom = camRig.goalZoom = be.zoom;
+    camRig.curTarget.set(be.target.x, 0.45, be.target.z);
     camRig.goalTarget.copy(camRig.curTarget);
   } else if (qaMode === 'entrance_pick5') {
     setState({ appState: 'roam', tutorialShown: true });
@@ -193,6 +192,7 @@ export async function runQAHarness(qaMode, ctx) {
       inst.forceBuilt?.();
       inst.update?.(0.15, lyu);
     }
+    applyWorldDetailLevel?.(1);
     openStarterPicker?.({ immediate: true });
   } else if (qaMode === 'overview_f3') {
     setState({ appState: 'roam', tutorialShown: true, overviewMode: true, cameraMode: 'free_explore' });
@@ -206,19 +206,20 @@ export async function runQAHarness(qaMode, ctx) {
       inst.forceBuilt?.();
       inst.update?.(0.15, lyu);
     }
-    anniversaryBackdrops.forEach((b) => b.forceBuilt?.());
     cup2034Scene.forceBuilt?.();
     cup2034Scene.mountChapter?.(6);
     cup2034Scene.book?.show?.(6);
     stadium2034Scene.forceBuilt?.(2026);
+    applyWorldDetailLevel?.(0);
     lyu.setPosition(spawnPos.x, spawnPos.z);
-    lyu.update(0.016, false, 0, THREE.MathUtils.degToRad(-32));
+    lyu.update(0.016, false, 0, THREE.MathUtils.degToRad(-30));
     f3Debug?.setEnabled?.(true);
     f3Debug?.update?.();
-    camRig.curPitch = camRig.goalPitch = 68;
-    camRig.curYaw = camRig.goalYaw = -32;
-    camRig.curZoom = camRig.goalZoom = window.innerWidth < 680 ? 0.090 : 0.102;
-    camRig.curTarget.set(6.5, 0.45, 4.5);
+    const be = getBirdsEyePose?.() || { pitchDeg: 55, yawDeg: -30, zoom: 0.21, target: new THREE.Vector3(1.8, 0, 1.6) };
+    camRig.curPitch = camRig.goalPitch = be.pitchDeg;
+    camRig.curYaw = camRig.goalYaw = be.yawDeg;
+    camRig.curZoom = camRig.goalZoom = be.zoom;
+    camRig.curTarget.set(be.target.x, 0.45, be.target.z);
     camRig.goalTarget.copy(camRig.curTarget);
   } else if (qaMode === 'gacha_and_2034') {
     setState({ appState: 'roam', tutorialShown: true });
@@ -234,16 +235,17 @@ export async function runQAHarness(qaMode, ctx) {
     cup2034Scene.mountChapter?.(6);
     cup2034Scene.book?.show?.(6);
     stadium2034Scene.forceBuilt?.(2026);
+    applyWorldDetailLevel?.(1);
     const gx = cfgs.gacha.x;
     const gz = cfgs.gacha.z;
     const sx = cfgs.stadium_2034.x;
     const sz = cfgs.stadium_2034.z;
     lyu.setPosition((gx + sx) * 0.42, (gz + sz) * 0.42 + 2.0);
     lyu.faceTowards(-0.4, 0.8);
-    lyu.update(0.05, false, 0, THREE.MathUtils.degToRad(-32));
+    lyu.update(0.05, false, 0, THREE.MathUtils.degToRad(-30));
     camRig.curPitch = camRig.goalPitch = 48;
     camRig.curYaw = camRig.goalYaw = -28;
-    camRig.curZoom = camRig.goalZoom = 0.42;
+    camRig.curZoom = camRig.goalZoom = 0.46;
     camRig.curTarget.set((gx + sx) * 0.48, 0.55, (gz + sz) * 0.48);
     camRig.goalTarget.copy(camRig.curTarget);
   } else if (qaMode === 'brand_and_dream') {
@@ -256,16 +258,17 @@ export async function runQAHarness(qaMode, ctx) {
       inst.forceBuilt?.();
       inst.update?.(0.15, lyu);
     }
+    applyWorldDetailLevel?.(1);
     const bx = cfgs.brand_reserved.x;
     const bz = cfgs.brand_reserved.z;
     const dx = cfgs.dream_space.x;
     const dz = cfgs.dream_space.z;
     lyu.setPosition((bx + dx) * 0.5, (bz + dz) * 0.5 + 0.8);
     lyu.faceTowards(0.2, 0.9);
-    lyu.update(0.05, false, 0, THREE.MathUtils.degToRad(-32));
+    lyu.update(0.05, false, 0, THREE.MathUtils.degToRad(-30));
     camRig.curPitch = camRig.goalPitch = 48;
-    camRig.curYaw = camRig.goalYaw = -32;
-    camRig.curZoom = camRig.goalZoom = 0.44;
+    camRig.curYaw = camRig.goalYaw = -30;
+    camRig.curZoom = camRig.goalZoom = 0.48;
     camRig.curTarget.set((bx + dx) * 0.5, 0.5, (bz + dz) * 0.5);
     camRig.goalTarget.copy(camRig.curTarget);
   } else if (qaMode === 'tutorial') {
@@ -374,26 +377,6 @@ export async function runQAHarness(qaMode, ctx) {
     camRig.goalTarget.copy(camRig.curTarget);
   } else if (qaMode === 'entrance') {
     focusStageQA('entrance', false);
-  } else if (qaMode === 'expedition') {
-    setState({ appState: 'roam', tutorialShown: true });
-    bagUI.setVisible(true);
-    miniMap.setVisible(true);
-    topTools.setVisible(true);
-    expeditionRailway.forceBuilt();
-    if (expeditionRailway.train) {
-      expeditionRailway.train.u = expeditionRailway.angleToU(-112);
-      expeditionRailway.train.dwellTimer = 1.6;
-      expeditionRailway.train.dwellStationIdx = 2;
-    }
-    expeditionRailway.update(0.05, lyu);
-    const tp = expeditionRailway.getTrainPose?.();
-    lyu.setPosition((tp?.pos?.x || -8) * 0.78, (tp?.pos?.z || -26) * 0.78);
-    lyu.update(0.016, false, 0, THREE.MathUtils.degToRad(-32));
-    camRig.curPitch = camRig.goalPitch = 46;
-    camRig.curYaw = camRig.goalYaw = -28;
-    camRig.curZoom = camRig.goalZoom = 0.52;
-    camRig.curTarget.set(tp?.pos?.x || -8.0, 0.65, (tp?.pos?.z || -32.0) + 2.2);
-    camRig.goalTarget.copy(camRig.curTarget);
   } else if (qaMode === 'stadium_2034') {
     cup2034Scene.forceBuilt();
     cup2034Scene.mountChapter?.(6);
@@ -402,8 +385,6 @@ export async function runQAHarness(qaMode, ctx) {
     stadium2034Scene.forceBuilt(2026);
     focusStageQA('stadium_2034', false);
     stadium2034Scene.forceBuilt(2026);
-  } else if (qaMode === 'tsinghua') {
-    focusStageQA('tsinghua', false);
   } else if (qaMode === 'brand_reserved') {
     focusStageQA('brand_reserved', true);
   } else if (qaMode === 'dream_space') {
@@ -416,34 +397,16 @@ export async function runQAHarness(qaMode, ctx) {
     lyu.setPosition(sz.cx + 12.5, sz.cz + 6.0);
     lyu.faceTowards(-0.4, 0.9);
     camRig.curPitch = camRig.goalPitch = 52;
-    camRig.curYaw = camRig.goalYaw = -32;
+    camRig.curYaw = camRig.goalYaw = -30;
     camRig.curZoom = camRig.goalZoom = 0.98;
     camRig.curTarget.set(sz.cx + 6.0, 0.45, sz.cz + 3.0);
     camRig.goalTarget.copy(camRig.curTarget);
   } else if (qaMode === 'portal') {
     setState({ appState: 'roam', tutorialShown: true });
-    lyu.setPosition(9.8, -4.2);
-    lyu.faceTowards(pitchCfg.x - 9.8, pitchCfg.z - (-4.2));
-    camRig.curTarget.set(11.6, 0.45, -5.6);
+    lyu.setPosition(8.0, -3.5);
+    lyu.faceTowards(cfgs.brand_reserved.x - 8.0, cfgs.brand_reserved.z - (-3.5));
+    camRig.curTarget.set(9.2, 0.45, -4.6);
     camRig.goalTarget.copy(camRig.curTarget);
-  } else if (qaMode === 'pitch') {
-    focusStageQA('pitch', false);
-  } else if (qaMode === 'shoot') {
-    setState({ appState: 'roam', tutorialShown: true });
-    qaFreeze = true;
-    pitchScene.forceBuilt();
-    pitchScene.triggerShoot(lyu);
-    for (let k = 0; k < 36; k++) {
-      const shotCam = pitchScene.update(0.04, lyu);
-      lyu.update(0.04, k < 15, 1.0, THREE.MathUtils.degToRad(-46));
-      if (shotCam) {
-        camRig.curPitch = camRig.goalPitch = shotCam.pitchDeg;
-        camRig.curYaw = camRig.goalYaw = shotCam.yawDeg;
-        camRig.curZoom = camRig.goalZoom = shotCam.zoom;
-        camRig.curTarget.copy(shotCam.target);
-        camRig.goalTarget.copy(shotCam.target);
-      }
-    }
   } else if (qaMode === 'locker') {
     focusStageQA('locker', false);
   } else if (qaMode === 'locker_hint') {
@@ -529,39 +492,6 @@ export async function runQAHarness(qaMode, ctx) {
     camRig.curZoom = camRig.goalZoom = 1.14;
     camRig.curTarget.copy(lockerScene.focusTarget);
     camRig.goalTarget.copy(lockerScene.focusTarget);
-  } else if (qaMode === 'showcase_scarf') {
-    setState({ appState: 'roam', tutorialShown: true });
-    qaFreeze = true;
-    bagUI.setVisible(true);
-    miniMap.setVisible(true);
-    topTools.setVisible(true);
-    expeditionRailway.forceBuilt();
-    italyFlipScene.forceBuilt();
-    const sp = italyFlipScene.standSpot;
-    lyu.setPosition(sp.x, sp.z);
-    lyu.update(0.016, false, 0, THREE.MathUtils.degToRad(-30));
-    camRig.curPitch = camRig.goalPitch = 40;
-    camRig.curYaw = camRig.goalYaw = -30;
-    camRig.curZoom = camRig.goalZoom = 1.08;
-    camRig.curTarget.copy(italyFlipScene.focusTarget);
-    camRig.goalTarget.copy(camRig.curTarget);
-    await bagUI.playScarfShowcase({ holdForever: true });
-  } else if (qaMode === 'showcase_star') {
-    // 验收状态：十周年大事记星星徽章中央手绘闪光收入背包展示定格！
-    setState({ appState: 'roam', tutorialShown: true });
-    qaFreeze = true;
-    bagUI.setVisible(true);
-    miniMap.setVisible(true);
-    topTools.setVisible(true);
-    expeditionRailway.forceBuilt();
-    lyu.setPosition(-1.2, -24.5);
-    lyu.update(0.016, false, 0, THREE.MathUtils.degToRad(-32));
-    camRig.curPitch = camRig.goalPitch = 42;
-    camRig.curYaw = camRig.goalYaw = -32;
-    camRig.curZoom = camRig.goalZoom = 1.12;
-    camRig.curTarget.set(0, 0.55, -24.5);
-    camRig.goalTarget.copy(camRig.curTarget);
-    bagUI.playStarShowcase({ year: '2017', title: '梦想启航', count: 1, grantedTicket: true, holdForever: true });
   } else if (qaMode === 'showcase_card' || qaMode === 'gacha_pedestal') {
     setState({ appState: 'roam', tutorialShown: true });
     qaFreeze = true;
@@ -633,15 +563,16 @@ export async function runQAHarness(qaMode, ctx) {
       inst.forceBuilt?.();
       inst.update?.(0.15, lyu);
     }
-    anniversaryBackdrops.forEach((b) => b.forceBuilt());
     cup2034Scene.forceBuilt();
     cup2034Scene.mountChapter?.(6);
     cup2034Scene.book?.show?.(6);
     stadium2034Scene.forceBuilt(2026);
-    camRig.curPitch = camRig.goalPitch = 68;
-    camRig.curYaw = camRig.goalYaw = -32;
-    camRig.curZoom = camRig.goalZoom = window.innerWidth < 680 ? 0.105 : 0.118;
-    camRig.curTarget.set(0.0, 0.45, -2.5);
+    applyWorldDetailLevel?.(0);
+    const be = getBirdsEyePose?.() || { pitchDeg: 55, yawDeg: -30, zoom: 0.21, target: new THREE.Vector3(1.8, 0, 1.6) };
+    camRig.curPitch = camRig.goalPitch = be.pitchDeg;
+    camRig.curYaw = camRig.goalYaw = be.yawDeg;
+    camRig.curZoom = camRig.goalZoom = be.zoom;
+    camRig.curTarget.set(be.target.x, 0.45, be.target.z);
     camRig.goalTarget.copy(camRig.curTarget);
     portalBootIntro.pauseAtActForQA(4.25);
   } else if (qaMode === 'roam') {
@@ -670,57 +601,18 @@ export async function runQAHarness(qaMode, ctx) {
       inst.forceBuilt?.();
       inst.update?.(0.15, lyu);
     }
-    anniversaryBackdrops.forEach((b) => b.forceBuilt());
     cup2034Scene.forceBuilt();
     cup2034Scene.mountChapter?.(6);
     cup2034Scene.book?.show?.(6);
     stadium2034Scene.forceBuilt(2026);
+    applyWorldDetailLevel?.(0);
     lyu.setPosition(spawnPos.x, spawnPos.z);
-    lyu.update(0.016, false, 0, THREE.MathUtils.degToRad(-32));
-    redPlayer.setPosition(spawnPos.x + 2.2, spawnPos.z + 0.8);
-    redPlayer.update(0.016, false, 0, THREE.MathUtils.degToRad(-32));
-    camRig.curPitch = camRig.goalPitch = 68;
-    camRig.curYaw = camRig.goalYaw = -32;
-    camRig.curZoom = camRig.goalZoom = window.innerWidth < 680 ? 0.115 : 0.130;
-    camRig.curTarget.set(0.0, 0.45, -1.5);
-    camRig.goalTarget.copy(camRig.curTarget);
-  } else if (['italy_flip', 'italy_dialogue', 'italy_replay_dialogue', 'italy_backflip', 'italy_reward', 'italy_live', 'scarf_3d'].includes(qaMode)) {
-    setState({ appState: 'roam', tutorialShown: true });
-    qaFreeze = qaMode !== 'italy_live';
-    bagUI.setVisible(true);
-    miniMap.setVisible(true);
-    italyFlipScene.forceBuilt();
-    const sp = italyFlipScene.standSpot;
-    lyu.setPosition(sp.x, sp.z);
-    lyu.faceTowards(italyFlipScene.cx - sp.x, italyFlipScene.cz - sp.z);
-    lyu.update(0.12, false, 0, THREE.MathUtils.degToRad(-30));
-    camRig.curPitch = camRig.goalPitch = 40;
-    camRig.curYaw = camRig.goalYaw = -30;
-    camRig.curZoom = camRig.goalZoom = fitItalyCamera(1.02);
-    camRig.curTarget.copy(italyFlipScene.focusTarget);
-    if (qaMode === 'italy_backflip') {
-      italyFlipScene.startBackflip();
-      const peak = italyFlipScene.update(0.84, lyu);
-      camRig.curTarget.copy(peak.target);
-      camRig.curZoom = camRig.goalZoom = fitItalyCamera(peak.zoom);
-      camRig.curPitch = camRig.goalPitch = peak.pitchDeg;
-    } else if (qaMode === 'italy_reward' || qaMode === 'scarf_3d') {
-      italyFlipScene.startBackflip();
-      let rewardCamera;
-      for (let n = 0; n < 110; n += 1) rewardCamera = italyFlipScene.update(0.05, lyu);
-      if (rewardCamera) {
-        camRig.curPitch = camRig.goalPitch = rewardCamera.pitchDeg;
-        camRig.curYaw = camRig.goalYaw = rewardCamera.yawDeg;
-        camRig.curZoom = camRig.goalZoom = fitItalyCamera(rewardCamera.zoom);
-        camRig.curTarget.copy(rewardCamera.target);
-      }
-      if (qaMode === 'scarf_3d') {
-        camRig.curZoom = camRig.goalZoom = 1.5;
-        camRig.curTarget.copy(italyFlipScene.awards.worldPosition('scarf'));
-      }
-    } else {
-      italyFlipScene.update(0.16, lyu);
-    }
+    lyu.update(0.016, false, 0, THREE.MathUtils.degToRad(-30));
+    const be = getBirdsEyePose?.() || { pitchDeg: 55, yawDeg: -30, zoom: 0.21, target: new THREE.Vector3(1.8, 0, 1.6) };
+    camRig.curPitch = camRig.goalPitch = be.pitchDeg;
+    camRig.curYaw = camRig.goalYaw = be.yawDeg;
+    camRig.curZoom = camRig.goalZoom = be.zoom;
+    camRig.curTarget.set(be.target.x, 0.45, be.target.z);
     camRig.goalTarget.copy(camRig.curTarget);
   } else if (qaMode === 'gacha_closeup') {
     setState({ appState: 'roam', tutorialShown: true });
@@ -761,6 +653,7 @@ export async function runQAHarness(qaMode, ctx) {
       inst.forceBuilt?.();
       inst.update?.(0.15, lyu);
     }
+    applyWorldDetailLevel?.(1);
     if (seaBayScene) {
       for (let k = 0; k < 18; k++) seaBayScene.update(0.10);
       const sp = seaBayScene.dockPosW;
@@ -771,8 +664,8 @@ export async function runQAHarness(qaMode, ctx) {
     }
     camRig.curPitch = camRig.goalPitch = 42;
     camRig.curYaw = camRig.goalYaw = -30;
-    camRig.curZoom = camRig.goalZoom = 0.36;
-    camRig.curTarget.set(36.0, 0.45, 32.0);
+    camRig.curZoom = camRig.goalZoom = 0.42;
+    camRig.curTarget.set(26.0, 0.45, 19.0);
     camRig.goalTarget.copy(camRig.curTarget);
   } else if (qaMode === 'boat_fp') {
     setState({ appState: 'roam', tutorialShown: true });
@@ -784,6 +677,7 @@ export async function runQAHarness(qaMode, ctx) {
       inst.forceBuilt?.();
       inst.update?.(0.15, lyu);
     }
+    applyWorldDetailLevel?.(1);
     if (seaBayScene && perspCam) {
       handleEnterBoat?.('fp');
       setBoatSailingNow?.(true);
@@ -800,30 +694,20 @@ export async function runQAHarness(qaMode, ctx) {
       perspCam.position.copy(bp.pos);
       perspCam.lookAt(bp.pos.x + lx * 16.0, bp.pos.y + ly * 16.0, bp.pos.z + lz * 16.0);
     }
-  } else if (qaMode === 'origin_station') {
-    setState({ appState: 'roam', tutorialShown: true });
-    qaFreeze = true;
-    bagUI.setVisible(true);
-    miniMap.setVisible(true);
-    topTools.setVisible(true);
+  } else if (qaMode === 'birdseye_to_roam') {
+    setState({ appState: 'roam', tutorialShown: true, overviewMode: true, cameraMode: 'free_explore' });
     for (const { inst } of allStageEntries) {
       inst.forceBuilt?.();
       inst.update?.(0.15, lyu);
     }
-    expeditionRailway.setTrainToAngle?.(133);
-    expeditionRailway.update(0.25, lyu);
-    const st0 = expeditionRailway.stations?.[0];
-    const sx = st0?.areaX ?? -25.8;
-    const sz = st0?.areaZ ?? 24.4;
-    lyu.setPosition(sx + 4.4, sz - 4.0);
-    lyu.faceTowards(-3.4, 3.2);
-    lyu.playGesture('wave', 2.0);
-    lyu.update(0.05, false, 0, THREE.MathUtils.degToRad(-32));
-    camRig.curPitch = camRig.goalPitch = 42;
-    camRig.curYaw = camRig.goalYaw = -32;
-    camRig.curZoom = camRig.goalZoom = 0.62;
-    camRig.curTarget.set(sx + 2.8, 0.85, sz - 2.4);
-    camRig.goalTarget.copy(camRig.curTarget);
+    cup2034Scene.forceBuilt?.();
+    cup2034Scene.mountChapter?.(6);
+    cup2034Scene.book?.show?.(6);
+    stadium2034Scene.forceBuilt?.(2026);
+    lyu.setPosition(spawnPos.x, spawnPos.z);
+    lyu.faceTowards(1, -1);
+    topTools.setVisible(true);
+    setOverviewMode?.(true, { instant: true, force: true });
   } else if (qaMode === 'home_island') {
     setState({ appState: 'roam', tutorialShown: true });
     qaFreeze = true;

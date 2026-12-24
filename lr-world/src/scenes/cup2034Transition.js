@@ -66,6 +66,7 @@ export function posePopPart(part, reveal, direction) {
 // visible beneath it. The lifted crease uses the same progress as the ink edge.
 export function foldPitch(material) {
   const sweep = { value: 1 }, direction = { value: 1 };
+  material.customProgramCacheKey = () => 'foldPitch';
   material.onBeforeCompile = shader => {
     shader.uniforms.pitchSweep = sweep;
     shader.uniforms.pitchDirection = direction;

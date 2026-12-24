@@ -5,12 +5,12 @@ import { bayWobbleOffset } from './water/stylizedWaterCore.js';
 import { Lyu, SkinnedMascotCharacter } from './character.js';
 import { World } from './world.js';
 import { Cover } from './cover.js';
-import { ITALY_REWARDS } from './scenes/italyFlipScene.js';
 import { createStageSuite } from './scenes/stageRegistry.js';
 import { mountScaleDebugOverlay } from './scenes/clayHelpers.js';
 import { buildDistrictGrounds } from './scenes/districtGrounds.js';
 import { buildParkScenery } from './scenes/parkScenery.js';
 import { buildPlazaPerimeterProps } from './scenes/plazaPerimeterProps.js';
+import { buildNorthExpeditionRailway } from './scenes/northExpeditionRail.js';
 import { createPortalBootIntro } from './ui/portalBootIntro.js';
 import { DribbleSystem } from './dribbleSystem.js';
 import { createGroundPressInput } from './groundPressInput.js';
@@ -20,7 +20,7 @@ import { initAudio, setSound, soundOn, sfx } from './audio.js';
 import { loadManifest } from './config/bookManifest.js';
 import { playerStore } from './services/playerStore.js';
 import { presenceService } from './services/presenceService.js';
-import { mountStudioInspector } from './studio/studioInspector.js';
+import { mountDevStudioIfEnabled } from './studio/studioToggle.js';
 import { HomeIslandScene } from './home/homeIslandScene.js';
 import { clayMat, roundedBoxGeo, makeSignTex } from './scenes/clayHelpers.js';
 import { createCurtainTransition } from './ui/curtainTransition.js';
@@ -30,8 +30,20 @@ import { createMiniMapUI } from './ui/miniMap.js';
 import { createWorldLabelsUI } from './ui/worldLabels.js';
 import { getStoryDialogueUI } from './ui/dialogueBox.js';
 import { createTopToolsAndLightingUI } from './ui/lightingControl.js';
+import { createZoneInfoCardUI } from './ui/zoneInfoCard.js';
 import { createStarterPicker } from './ui/starterPicker.js';
 import { createSkyAtmosphere } from './skyAtmosphere.js';
+import { EventLabels } from './ui/eventLabels.js';
+import { exhibitEntries, labelPreviews } from './config/exhibitEntries.js';
+import { createExhibitNavUI, ZONE04_ORDER } from './ui/exhibitNav.js';
+import { createOnboardingGuide } from './ui/onboardingGuide.js';
+import { createExhibitRewardHUD } from './ui/exhibitRewardHUD.js';
+import { createQuestCenterUI } from './ui/questCenterUI.js';
+import { getExplorationTask } from './services/rewardTasks.js';
+import { createClayPostPass } from './scenes/clayPostPass.js';
+import { createShareModal } from './ui/shareModal.js';
+import { createMailboxModal } from './ui/mailboxModal.js';
+import { shareService } from './services/shareService.js';
 
 // 绘制首次引导蒙层的蜡笔小雪豹 + 点触小手（饱满柔和，边缘带 SVG 蜡笔毛边滤镜，无脏麻点）
 function paintTutorialIllo() {
@@ -157,47 +169,40 @@ async function boot() {
     return aspect < 1 ? Math.max(9.6, 7.6 / aspect) : 9.0;
   }
 
-  function fitItalyCamera(zoom) {
-    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
-    return aspect < 0.75 ? zoom * 0.84 : zoom;
-  }
-
-  const perspCam = new THREE.PerspectiveCamera(56, window.innerWidth / Math.max(1, window.innerHeight), 0.12, 360);
-  let cameraMode = 'roam'; // 'roam' | 'first_person' | 'free_explore' | 'train_ride'
-  let trainRidingNow = false;
+  const perspCam = new THREE.PerspectiveCamera(28, window.innerWidth / Math.max(1, window.innerHeight), 0.12, 360);
+  let cameraMode = 'roam'; // 'roam' | 'first_person' | 'free_explore'
   let boatSailingNow = false;
+  let appState = 'cover';
+  let inspectingGacha = false;
+  let overviewMode = false;
   let boatLookYaw = 0;
   let boatLookPitch = 0;
   let boatDragging = false;
   let boatLastX = 0;
   let boatLastY = 0;
-  let fpYaw = THREE.MathUtils.degToRad(-32);
+  let fpYaw = THREE.MathUtils.degToRad(-30);
   let fpPitch = -0.06;
   let fpDragging = false;
   let fpLastX = 0;
   let fpLastY = 0;
-  let freeYaw = -32;
-  let freePitch = 68;
+  let freeYaw = -7;
+  let freePitch = 32;
   let freeOrbiting = false;
-  let activeSceneDrag = null; // 'recruit' | 'cup2034' | null
+  let activeSceneDrag = null; // 'cup2034' | null
   let cupDragKey = null;
   let cupDragX = 0;
   let cupDragMoved = 0;
-  let rideYawOffset = 0;
-  let ridePitchOffset = -0.08;
-  let rideDragging = false;
-  let rideLastX = 0;
-  let rideLastY = 0;
-  let alightFocusTimer = 0;
-  const alightFocusTarget = new THREE.Vector3();
   const isBoatFPCam = () => Boolean(boatSailingNow && seaBayScene?.getSailCamMode?.() === 'fp');
-  const getActiveCamera = () => ((cameraMode === 'first_person' || cameraMode === 'train_ride' || trainRidingNow || isBoatFPCam()) && appState === 'roam' && !overviewMode && !inspectingGacha ? perspCam : camera);
+  const getActiveCamera = () => (appState === 'cover' || appState === 'checking' ? camera : perspCam);
 
   function syncCameraProjection(mode) {
     const aspect = window.innerWidth / Math.max(1, window.innerHeight);
     perspCam.aspect = aspect;
+    const isFp = (cameraMode === 'first_person' || isBoatFPCam()) && appState === 'roam' && !overviewMode && !inspectingGacha;
+    perspCam.fov = isFp ? 56 : (overviewMode ? 28 : 32);
     perspCam.updateProjectionMatrix();
     const viewH = getBaseViewH(mode) / Math.max(0.10, camRig.curZoom);
+    camRig.perspDist = (viewH * 0.5) / Math.tan(THREE.MathUtils.degToRad(perspCam.fov * 0.5));
     const viewW = viewH * aspect;
     camera.left = -viewW / 2;
     camera.right = viewW / 2;
@@ -213,6 +218,13 @@ async function boot() {
     camera.quaternion.setFromEuler(euler);
     const offset = new THREE.Vector3(0, 0, camRig.dist).applyQuaternion(camera.quaternion);
     camera.position.copy(camRig.curTarget).add(offset);
+
+    const isFp = (cameraMode === 'first_person' || isBoatFPCam()) && appState === 'roam' && !overviewMode && !inspectingGacha;
+    if (!isFp) {
+      perspCam.quaternion.copy(camera.quaternion);
+      const pOffset = new THREE.Vector3(0, 0, camRig.perspDist || 52).applyQuaternion(perspCam.quaternion);
+      perspCam.position.copy(camRig.curTarget).add(pOffset);
+    }
   }
 
   // 明朗通透且阴影层次分明的四光源手账照明系统（加深真实软影立体感）
@@ -397,6 +409,32 @@ async function boot() {
   }
 
   let openStarterPickerRef = null;
+  let bagUI = null;
+  let gachaUI = null;
+  let topTools = null;
+  let exhibitRewardHUD = null;
+  let questCenterUI = null;
+
+  async function grantExplorationReward(taskId, worldPos = null, customLabel = '') {
+    if (!taskId) return false;
+    const task = getExplorationTask(taskId);
+    const count = task?.reward || 1;
+    const res = await playerStore.grantExplorationTask(taskId, count);
+    if (!res.granted) return false;
+    const sp = worldPos ? projectWorldToScreen(worldPos) : null;
+    bagUI?.playTicketGain?.({
+      count,
+      label: customLabel || task?.shortLabel || '',
+      startScreenX: sp?.x,
+      startScreenY: sp?.y,
+    });
+    exhibitRewardHUD?.pulseLit?.(taskId);
+    questCenterUI?.refresh?.();
+    gachaUI?.syncStatsUI?.();
+    topTools?.setQuestBadge?.(playerStore.getClaimableCount());
+    return true;
+  }
+
   const stageSuite = await createStageSuite({
     scene,
     world,
@@ -408,61 +446,135 @@ async function boot() {
     getBagUI: () => bagUI,
     getGachaUI: () => gachaUI,
     getActiveChar: () => activeChar,
+    getPlayableRoster: () => playableRoster,
     enterGachaCloseup: () => enterGachaCloseup(),
     openStarterPicker: (opts) => openStarterPickerRef?.(opts),
+    onExploreReward: grantExplorationReward,
   });
 
-  const { stages, cfgs, allStageEntries, modularInteractives, anniversaryBackdrops, outfitShow } = stageSuite;
+  const { stages, cfgs, allStageEntries, modularInteractives } = stageSuite;
   const {
     gacha: gachaCfg,
-    expedition: expeditionCfg,
-    recruit_origin: recruitCfg,
-    star_movement: starMovementCfg,
-    italy_flip: italyFlipCfg,
-    hangzhou_tryout: hangzhouCfg,
-    pitch: pitchCfg,
-    porta_festa: portaFestaCfg,
     locker: lockerCfg,
     entrance: entranceCfg,
     stadium_2034: stadium2034Cfg,
-    tsinghua: tsinghuaCfg,
+    trophy_gallery: trophyCfg,
     brand_reserved: brandCfg,
     dream_space: dreamCfg,
   } = cfgs;
   const {
-    italy_flip: italyFlipScene,
     gacha: gachaScene,
-    pitch: pitchScene,
     locker: lockerScene,
-    expedition: expeditionRailway,
     entrance: entranceScene,
     stadium_2034: stadium2034Scene,
     cup2034: cup2034Scene,
-    recruit_origin: recruitScene,
-    tsinghua: tsinghuaScene,
-    star_movement: starMovementScene,
-    vienna_cup: viennaScene,
-    kohler_cup: kohlerScene,
-    taodu_cup: taoduScene,
-    hangzhou_tryout: hangzhouTryout,
-    porta_festa: portaFestaScene,
+    trophy_gallery: trophyGalleryScene,
     brand_reserved: brandPlazaScene,
     dream_space: dreamSpaceScene,
+    recruit: recruitScene,
+    star_cup: starCupScene,
+    italy_flip: italyFlipScene,
+    lamasia_2026: lamasiaScene,
+    pitch: pitchScene,
+    espanyol_2026: espanyolScene,
+    porta_festa: portaFestaScene,
+    surf_cup: surfCupScene,
     sea_bay: seaBayScene,
   } = stages;
+  const clayPostPass = createClayPostPass({ renderer, scene, stages, keyLight });
+  lamasiaScene?.bindActors?.(playableRoster);
+  espanyolScene?.bindActors?.(playableRoster);
 
   const districtGroundsRoot = buildDistrictGrounds(scene, manifest);
-  const parkSceneryRoot = buildParkScenery(scene, expeditionRailway.railCurve, manifest, {
-    stationPositions: expeditionRailway.getStationWorldPositions?.() || [],
+  const northRailway = manifest.railway ? buildNorthExpeditionRailway(scene, manifest.railway) : null;
+  const parkSceneryRoot = buildParkScenery(scene, northRailway?.trackCurve || null, manifest, {
+    stationPositions: [],
   });
   const plazaPerimeterProps = buildPlazaPerimeterProps(scene, {
     onBurstFx: (x, y, z, n) => fxParticles?.burst(x, y, z, n),
   });
-  (expeditionRailway.stations || []).forEach((st) => {
-    if (st?.id) registry.stations.set(st.id, st);
+  // 在相机变换完成后更新，确保漫游、拍照和 QA 共用同一帧的字牌朝向。
+  function cameraForRender() {
+    const active = getActiveCamera();
+    plazaPerimeterProps.faceBalloons(active);
+    if (studioCtrl?.customRoot?.visible) {
+      registry.customProps.forEach(group => {
+        if (group.visible) group.faceBalloon?.(active);
+      });
+    }
+    return active;
+  }
+  // 注册双体系【近景交互 / 远景缩略】独立可控条目到 F2 列表最前端
+  if (cup2034Scene) {
+    cup2034Scene.root?.traverse?.((o) => {
+      o.userData.studioRef = { cat: 'sceneryProps', id: 'cup2034_closeup' };
+    });
+    registry.sceneryProps.set('cup2034_closeup', {
+      id: 'cup2034_closeup',
+      title: '03 2034杯【近景交互】· 六届赛历',
+      group: cup2034Scene.root,
+      initX: Math.round((cup2034Scene.cx ?? -15.1) * 100) / 100,
+      initZ: Math.round((cup2034Scene.cz ?? 0.3) * 100) / 100,
+      initRotDeg: Math.round(-THREE.MathUtils.radToDeg(cup2034Scene.rotY || 0) * 10) / 10,
+      initScale: cup2034Scene.scale ?? 0.88,
+      syncTransform: (item) => {
+        cup2034Scene.cx = item.x ?? cup2034Scene.cx;
+        cup2034Scene.cz = item.z ?? cup2034Scene.cz;
+        cup2034Scene.rotY = THREE.MathUtils.degToRad(-(item.rotDeg || 0));
+        cup2034Scene.scale = item.scale ?? 0.88;
+        if (cup2034Scene.root) {
+          cup2034Scene.root.position.set(cup2034Scene.cx, 0, cup2034Scene.cz);
+          cup2034Scene.root.rotation.y = cup2034Scene.rotY;
+          cup2034Scene.root.userData.studioHidden = Boolean(item.hidden);
+          cup2034Scene.root.visible = !item.hidden && worldDetailLevel > 0.25;
+        }
+        if (cup2034Scene.house) {
+          cup2034Scene.house.scale.setScalar(cup2034Scene.scale);
+        }
+        if (cup2034Scene.book?.stand) {
+          const bp = cup2034Scene.book.stand.position;
+          cup2034Scene.bookCenter = cup2034Scene.toWorld(bp.x, 0, bp.z);
+        }
+        cup2034Scene.syncColliders?.(cup2034Scene.state === 'ready');
+      },
+    });
+  }
+  const ZONE04_IDS = ZONE04_ORDER.map((x) => x.id);
+  const ZONE04_THUMB_LABELS = {
+    recruit: '04-1【远景缩略】2017 一纸招募',
+    star_cup: '04-2【远景缩略】2018 星空杯',
+    italy_flip: '04-3【远景缩略】2026 意大利夺冠',
+    lamasia_2026: '04-4【远景缩略】2026 拉玛西亚',
+    pitch: '04-5【远景缩略】2026 Brava 点球',
+    espanyol_2026: '04-6【远景缩略】2026 西班牙人',
+    porta_festa: '04-7【远景缩略】2026 日本双冠',
+    surf_cup: '04-8【远景缩略】2026 冲浪杯',
+  };
+  ZONE04_IDS.forEach((id) => {
+    const proxy = stages[id]?.thumbProxy;
+    const cfg = cfgs[id];
+    if (!proxy) return;
+    registry.sceneryProps.set(`thumb_${id}`, {
+      id: `thumb_${id}`,
+      title: ZONE04_THUMB_LABELS[id] || `04【远景缩略】${id}`,
+      group: proxy.root,
+      initX: cfg?.x ?? proxy.root.position.x,
+      initZ: cfg?.z ?? proxy.root.position.z,
+      initRotDeg: cfg?.rotDeg ?? 0,
+      initScale: 1.0,
+      syncTransform: (item) => {
+        proxy.setPosition(item.x, item.z, item.rotDeg);
+        proxy.setScale(item.scale ?? 1.0);
+        proxy.root.userData.studioHidden = Boolean(item.hidden);
+        proxy.setVisibilityFactor(proxy.alpha);
+      },
+    });
   });
   (districtGroundsRoot?.groundTitleItems || []).forEach((gt) => {
     registry.groundTitles.set(gt.id, gt);
+  });
+  (districtGroundsRoot?.studioSubProps || []).forEach((sp) => {
+    registry.sceneryProps.set(sp.id, sp);
   });
   (parkSceneryRoot?.sceneryItems || []).forEach((sp) => {
     registry.sceneryProps.set(sp.id, sp);
@@ -471,6 +583,18 @@ async function boot() {
     registry.sceneryProps.set(sp.id, sp);
   });
   (entranceScene?.studioSubProps || []).forEach((sp) => {
+    registry.sceneryProps.set(sp.id, sp);
+  });
+  (gachaScene?.studioSubProps || []).forEach((sp) => {
+    registry.sceneryProps.set(sp.id, sp);
+  });
+  (trophyGalleryScene?.studioSubProps || []).forEach((sp) => {
+    registry.sceneryProps.set(sp.id, sp);
+  });
+  (brandPlazaScene?.studioSubProps || []).forEach((sp) => {
+    registry.sceneryProps.set(sp.id, sp);
+  });
+  (dreamSpaceScene?.studioSubProps || []).forEach((sp) => {
     registry.sceneryProps.set(sp.id, sp);
   });
 
@@ -553,8 +677,9 @@ async function boot() {
 
   // 主园内的「我的小将家园」实体小广场 + 绘本拱门传送区域（位于入园大道东侧开阔绿地）
   const homePortalGroup = new THREE.Group();
-  homePortalGroup.position.set(3.4, 0, 15.8);
-  homePortalGroup.rotation.y = -0.38;
+  homePortalGroup.position.set(2.8, 0, 12.6);
+  homePortalGroup.rotation.y = -0.35;
+  const homePortalDetailNodes = [];
 
   // 鹅卵石踏垫小广场
   const hpPad = new THREE.Mesh(new THREE.CylinderGeometry(1.68, 1.82, 0.1, 24), clayMat(0xe8dbc0, 0.88));
@@ -584,12 +709,14 @@ async function boot() {
     const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffe494 }));
     lantern.position.set(px, 1.78, 0.2);
     homePortalGroup.add(lantern);
+    homePortalDetailNodes.push(lantern);
 
     // 柱旁花箱盆栽
     const planter = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.2, 0.24, 12), clayMat(0xb88654, 0.86));
     planter.position.set(px * 1.38, 0.22, 0.36);
     planter.castShadow = true;
     homePortalGroup.add(planter);
+    homePortalDetailNodes.push(planter);
     for (let j = 0; j < 3; j++) {
       const fl = new THREE.Mesh(
         new THREE.SphereGeometry(0.1, 8, 6),
@@ -597,6 +724,7 @@ async function boot() {
       );
       fl.position.set(px * 1.38 + (j - 1) * 0.1, 0.4, 0.36 + (j % 2) * 0.06);
       homePortalGroup.add(fl);
+      homePortalDetailNodes.push(fl);
     }
   });
 
@@ -634,6 +762,7 @@ async function boot() {
   hpGlow.userData.noShadow = true;
   homePortalGroup.add(hpGlow);
   homePortalGroup.userData.veil = hpGlow;
+  homePortalDetailNodes.push(hpGlow);
 
   // 门楣牌匾（strict PlaneGeometry）
   const hpSign = new THREE.Mesh(
@@ -648,6 +777,8 @@ async function boot() {
   );
   hpSign.position.set(0, 2.02, 0.22);
   homePortalGroup.add(hpSign);
+  homePortalDetailNodes.push(hpSign);
+  homePortalGroup.userData.detailNodes = homePortalDetailNodes;
 
   const hpHit = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.6, 1.6), new THREE.MeshBasicMaterial({ visible: false }));
   hpHit.position.y = 1.25;
@@ -666,32 +797,129 @@ async function boot() {
   let seatedCustomSeat = null;
   let pendingCustomPropClick = null;
   let hubWorldRevealed = false;
-  function setHubWorldVisible(flag) {
-    hubWorldRevealed = !!flag;
-    gachaScene.root.visible = hubWorldRevealed;
-    entranceScene.root.visible = hubWorldRevealed;
-    allStageEntries.forEach(({ inst }) => {
-      const r = inst.root || inst.group;
-      if (r) r.visible = hubWorldRevealed && !r.userData?.studioHidden;
-    });
-    anniversaryBackdrops.forEach((b) => { if (b.root) b.root.visible = hubWorldRevealed; });
-    outfitShow?.stations?.forEach((s) => { if (s.root) s.root.visible = hubWorldRevealed; });
-    world.setStandeesVisible(hubWorldRevealed);
+  let worldDetailLevel = 1.0;
+  let overviewShowAllDetails = false;
+  function getBirdsEyePose() {
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    const baseZoom = Math.max(0.19, 0.256 * Math.min(1, aspect / 1.45));
+    return {
+      pitchDeg: 37,
+      yawDeg: -7,
+      zoom: baseZoom,
+      target: new THREE.Vector3(2.8, 0.5, 0.4),
+    };
+  }
+  function applyWorldDetailLevel(level = 1) {
+    const f = THREE.MathUtils.clamp(level, 0, 1);
+    worldDetailLevel = f;
+    const showDetails = f > 0.05;
+    gachaScene?.setDetailLevel?.(f);
+    entranceScene?.setDetailLevel?.(f);
+    stadium2034Scene?.setDetailLevel?.(f);
+    cup2034Scene?.setDetailLevel?.(f);
+    lockerScene?.setDetailLevel?.(f);
+    trophyGalleryScene?.setDetailLevel?.(f);
+    brandPlazaScene?.setDetailLevel?.(f);
+    dreamSpaceScene?.setDetailLevel?.(f);
+    recruitScene?.setDetailLevel?.(f);
+    starCupScene?.setDetailLevel?.(f);
+    italyFlipScene?.setDetailLevel?.(f);
+    lamasiaScene?.setDetailLevel?.(f);
+    pitchScene?.setDetailLevel?.(f);
+    espanyolScene?.setDetailLevel?.(f);
+    portaFestaScene?.setDetailLevel?.(f);
+    surfCupScene?.setDetailLevel?.(f);
+    seaBayScene?.setDetailLevel?.(f);
+    northRailway?.setDetailLevel?.(f);
+    districtGroundsRoot?.setDetailLevel?.(f);
+    parkSceneryRoot?.setDetailLevel?.(f);
+    plazaPerimeterProps?.setDetailLevel?.(f);
+    world.setStandeesVisible(hubWorldRevealed && showDetails);
     world.decals.forEach((d) => {
-      const vis = hubWorldRevealed && !d.hidden;
+      const vis = hubWorldRevealed && !d.hidden && (d.hubOnly ? true : showDetails);
       if (d.holder) d.holder.visible = vis;
       if (d.mesh) d.mesh.visible = vis;
     });
-    if (studioCtrl?.customRoot) studioCtrl.customRoot.visible = hubWorldRevealed;
+    if (homePortalGroup?.userData?.detailNodes) {
+      homePortalGroup.userData.detailNodes.forEach((n) => { n.visible = showDetails; });
+    }
+    if (studioCtrl?.customRoot) {
+      studioCtrl.customRoot.visible = hubWorldRevealed && showDetails && !homeIslandScene.isActive();
+    }
+    if (playableRoster?.length) {
+      playableRoster.forEach((ch) => {
+        if (ch !== activeChar && ch?.root) {
+          ch.root.visible = hubWorldRevealed && !homeIslandScene.isActive() && showDetails;
+        }
+      });
+    }
+  }
+  window.__WORLD_DETAIL_LEVEL__ = () => worldDetailLevel;
+
+  let focusedExhibitId = null;
+
+  function setExhibitFullVisible(inst, show) {
+    if (!inst) return;
+    if (typeof inst.setSceneVisible === 'function') inst.setSceneVisible(show);
+    else if (inst.root) inst.root.visible = show;
+  }
+
+  function setHubWorldVisible(flag) {
+    hubWorldRevealed = !!flag;
+    const isolatingZ04 = Boolean(focusedExhibitId && ZONE04_IDS.includes(focusedExhibitId));
+    const isolatingCup = focusedExhibitId === 'cup2034';
+    const hideOthers = isolatingZ04 || isolatingCup;
+    gachaScene.root.visible = hubWorldRevealed && !hideOthers;
+    entranceScene.root.visible = hubWorldRevealed && !hideOthers;
+    allStageEntries.forEach(({ cfg, inst }) => {
+      const id = cfg?.id;
+      if (inst.thumbProxy?.root) {
+        inst.thumbProxy.root.visible = hubWorldRevealed && focusedExhibitId === null;
+      }
+      if (ZONE04_IDS.includes(id)) {
+        setExhibitFullVisible(inst, hubWorldRevealed && focusedExhibitId === id);
+        return;
+      }
+      const r = inst.root || inst.group;
+      if (!r) return;
+      if (id === 'locker') {
+        r.visible = false;
+        return;
+      }
+      if (isolatingCup) {
+        r.visible = id === 'cup2034' && hubWorldRevealed && !r.userData?.studioHidden;
+        return;
+      }
+      if (isolatingZ04) {
+        r.visible = false;
+        return;
+      }
+      if (id === 'stadium_2034') {
+        r.visible = hubWorldRevealed && !r.userData?.studioHidden && worldDetailLevel <= 0.25;
+      } else if (id === 'cup2034') {
+        r.visible = hubWorldRevealed && !r.userData?.studioHidden && worldDetailLevel > 0.25;
+      } else {
+        r.visible = hubWorldRevealed && !r.userData?.studioHidden;
+      }
+    });
+    const showDetails = worldDetailLevel > 0.05;
+    world.setStandeesVisible(hubWorldRevealed && showDetails);
+    world.decals.forEach((d) => {
+      const vis = hubWorldRevealed && !d.hidden && (d.hubOnly ? true : showDetails);
+      if (d.holder) d.holder.visible = vis;
+      if (d.mesh) d.mesh.visible = vis;
+    });
+    if (studioCtrl?.customRoot) studioCtrl.customRoot.visible = hubWorldRevealed && showDetails;
     if (seaBayScene?.root) seaBayScene.root.visible = hubWorldRevealed;
-    if (plazaPerimeterProps?.root) plazaPerimeterProps.root.visible = hubWorldRevealed;
+    if (northRailway?.railGroup) northRailway.railGroup.visible = hubWorldRevealed;
+    if (plazaPerimeterProps?.root) plazaPerimeterProps.root.visible = false;
     if (districtGroundsRoot) districtGroundsRoot.visible = hubWorldRevealed;
-    if (expeditionRailway?.root) expeditionRailway.root.visible = hubWorldRevealed;
     if (parkSceneryRoot) parkSceneryRoot.visible = hubWorldRevealed;
-    if (homePortalGroup) homePortalGroup.visible = hubWorldRevealed && !homeIslandScene.isActive();
+    if (homePortalGroup) homePortalGroup.visible = false;
+    paper.visible = !hubWorldRevealed;
     setGroundBayEnabled(paper, hubWorldRevealed);
     hubOnlyHolders.forEach((h) => { h.visible = hubWorldRevealed && !h.userData?.studioHidden; });
-    scene.background?.set?.(hubWorldRevealed ? '#D1D9C3' : '#FBFBF9');
+    scene.background?.set?.(hubWorldRevealed ? '#B3CCA2' : '#FBFBF9');
     skyAtmosphere.setVisible(hubWorldRevealed);
   }
   setHubWorldVisible(false);
@@ -701,7 +929,6 @@ async function boot() {
   lockerScene.setJerseyClaimed(alreadyHasJersey);
 
   // ==================== 状态与切换控制函数 ====================
-  let appState = 'cover';
   let stateTimer = 0;
   let tutorialShown = false;
 
@@ -720,12 +947,12 @@ async function boot() {
   const MAP_LIMIT_X = manifest.worldBounds?.limitX || 50;
   const MAP_LIMIT_Z = manifest.worldBounds?.limitZ || 48;
 
-  const seaBayCfg = manifest.seaBay || { cx: 45.2, cz: 35.8, bayRadius: 20.0, pierStart: [16.2, 16.8], dockPos: [28.4, 34.9] };
+  const seaBayCfg = manifest.seaBay || { cx: 29.0, cz: -0.2, bayRadius: 12.6, pierStart: [12.6, -0.2], dockPos: [19.8, -0.2] };
   function isOnPierCorridor(x, z) {
-    const ax = seaBayCfg.pierStart?.[0] ?? 16.2;
-    const az = seaBayCfg.pierStart?.[1] ?? 16.8;
-    const bx = (seaBayCfg.dockPos?.[0] ?? 28.4) + 0.6;
-    const bz = (seaBayCfg.dockPos?.[1] ?? 34.9) + 0.4;
+    const ax = seaBayCfg.pierStart?.[0] ?? 12.6;
+    const az = seaBayCfg.pierStart?.[1] ?? -0.2;
+    const bx = (seaBayCfg.dockPos?.[0] ?? 19.8) + 0.6;
+    const bz = (seaBayCfg.dockPos?.[1] ?? -0.2) + 0.4;
     const vx = bx - ax, vz = bz - az;
     const lenSq = vx * vx + vz * vz || 1;
     const t = THREE.MathUtils.clamp(((x - ax) * vx + (z - az) * vz) / lenSq, 0, 1);
@@ -739,8 +966,8 @@ async function boot() {
     pos.z = THREE.MathUtils.clamp(pos.z, -MAP_LIMIT_Z, MAP_LIMIT_Z);
     if (isOnPierCorridor(pos.x, pos.z)) {
       const rPier = Math.hypot(pos.x, pos.z);
-      if (rPier > 47.5) {
-        const s = 47.5 / rPier;
+      if (rPier > 31.5) {
+        const s = 31.5 / rPier;
         pos.x *= s;
         pos.z *= s;
       }
@@ -765,7 +992,6 @@ async function boot() {
   }
 
   // 3D 抽卡孵化台特写检视状态
-  let inspectingGacha = false;
   let gachaZoomMul = 1.0;
   let gachaPitchOffset = 0;
   let gachaDragging = false;
@@ -773,27 +999,49 @@ async function boot() {
   let gachaDragY = 0;
   let gachaDragMoved = 0;
 
-  // 全景大俯瞰视角状态（一键拉高俯瞰游乐园全图 11 大板块布局形态，支持拖拽平移 / 滚轮缩放 / 轻点飞降）
-  let overviewMode = false;
-  let overviewZoom = 0.118;
-  const overviewTarget = new THREE.Vector3(0.0, 0, -1.5);
+  // 鸟瞰全景预览状态 & 平滑推进过场动画
+  let overviewZoom = 0.198;
+  const overviewTarget = new THREE.Vector3(2.8, 0, 1.8);
   let overviewDragging = false;
   let overviewDragX = 0;
   let overviewDragY = 0;
   let overviewDragMoved = 0;
+  window.__OVERVIEW_MODE__ = () => overviewMode;
+  const dollyTransition = {
+    active: false,
+    startMs: 0,
+    t: 0,
+    dur: 1.32,
+    toOverview: false,
+    fromPitch: 55,
+    fromYaw: -30,
+    fromZoom: 0.198,
+    fromTarget: new THREE.Vector3(2.8, 0.45, 1.8),
+    toPitch: 48,
+    toYaw: -30,
+    toZoom: 1.06,
+    toTarget: new THREE.Vector3(0, 0.45, 0),
+    detailFrom: 0,
+    detailTo: 1,
+  };
 
+  let shareModal = null;
+  let mailboxModal = null;
   function isSceneModalBusy() {
     return (
-      pitchScene.state === 'shooting' ||
-      pitchScene.isAlbumOpen ||
       claimingJersey ||
       bagUI.isBusy() ||
-      expeditionRailway.tourActive ||
       getStoryDialogueUI().isOpen() ||
       gachaUI.isOverlayOpen() ||
       overviewMode ||
+      dollyTransition.active ||
       parkFlyover.isActive() ||
-      starterPicker?.isActive?.()
+      starterPicker?.isActive?.() ||
+      onboardingGuide?.isOpen?.() ||
+      questCenterUI?.isOpen?.() ||
+      shareModal?.isOpen?.() ||
+      mailboxModal?.isOpen?.() ||
+      allStageEntries.some(({ inst }) => inst?.story?.isOpen || inst?.isAlbumOpen)
     );
   }
 
@@ -809,6 +1057,7 @@ async function boot() {
     boatLookYaw = 0;
     boatLookPitch = 0;
     seaBayScene.enterBoat(activeChar, { camMode });
+    grantExplorationReward('exp_sea_bay', seaBayScene.dockPosW);
   }
 
   function handleExitBoat() {
@@ -832,7 +1081,7 @@ async function boot() {
   }
 
   function canRoam() {
-    return appState === 'roam' && !inspectingGacha && !isSceneModalBusy() && !italyFlipScene.isStoryBusy() && !seaBayScene?.isSailing?.();
+    return appState === 'roam' && !inspectingGacha && !isSceneModalBusy() && !seaBayScene?.isSailing?.();
   }
 
   function beginKickCharge() {
@@ -851,36 +1100,129 @@ async function boot() {
     if (dribbleSystem.active) dribbleSystem.disable();
   }
 
-  function setOverviewMode(flag) {
+  function setOverviewMode(flag, opts = {}) {
     if (appState !== 'roam') return;
     const next = typeof flag === 'boolean' ? flag : !overviewMode;
-    if (next === overviewMode) return;
+    if (next === overviewMode && !opts.force) return;
     initAudio();
+    const birdsEye = getBirdsEyePose();
     if (next) {
       if (inspectingGacha) exitGachaCloseup();
       standUpFromCustomSeat({ nudgeForward: false });
       releaseCustomPropFocus();
       getStoryDialogueUI().hideDialogue();
+      zoneInfoCard?.hide?.();
       suspendDribble();
       hasMoveTarget = false;
       pendingLockerOpen = false;
+      focusedExhibitId = null;
+      parkSceneryRoot?.setIsolationFocus?.(null);
       overviewMode = true;
-      overviewZoom = window.innerWidth < 680 ? 0.105 : 0.118;
-      overviewTarget.set(0.0, 0, -2.5);
-      freeYaw = -32;
-      freePitch = 68;
-      bagUI.setVisible(false);
-      miniMap.setVisible(false);
+      overviewShowAllDetails = false;
+      cameraMode = 'free_explore';
+      overviewZoom = birdsEye.zoom;
+      overviewTarget.copy(birdsEye.target);
+      freeYaw = birdsEye.yawDeg;
+      freePitch = birdsEye.pitchDeg;
       topTools.setOverviewActive(true);
+      topTools.setCameraModeActive?.('free_explore');
+      topTools.setExpandAllActive?.(false);
+      if (opts.instant) {
+        dollyTransition.active = false;
+        camRig.curPitch = camRig.goalPitch = birdsEye.pitchDeg;
+        camRig.curYaw = camRig.goalYaw = birdsEye.yawDeg;
+        camRig.curZoom = camRig.goalZoom = birdsEye.zoom;
+        camRig.curTarget.set(birdsEye.target.x, 0.45, birdsEye.target.z);
+        camRig.goalTarget.copy(camRig.curTarget);
+        applyWorldDetailLevel(0);
+      } else {
+        dollyTransition.active = true;
+        dollyTransition.startMs = performance.now();
+        dollyTransition.t = 0;
+        dollyTransition.dur = 0.95;
+        dollyTransition.toOverview = true;
+        dollyTransition.fromPitch = camRig.curPitch;
+        dollyTransition.fromYaw = camRig.curYaw;
+        dollyTransition.fromZoom = camRig.curZoom;
+        dollyTransition.fromTarget.copy(camRig.curTarget);
+        dollyTransition.toPitch = birdsEye.pitchDeg;
+        dollyTransition.toYaw = birdsEye.yawDeg;
+        dollyTransition.toZoom = birdsEye.zoom;
+        dollyTransition.toTarget.set(birdsEye.target.x, 0.45, birdsEye.target.z);
+        dollyTransition.detailFrom = worldDetailLevel;
+        dollyTransition.detailTo = 0;
+      }
     } else {
       overviewMode = false;
       overviewDragging = false;
+      overviewShowAllDetails = false;
+      cameraMode = cameraMode === 'first_person' ? 'first_person' : 'roam';
       topTools.setOverviewActive(false);
+      topTools.setCameraModeActive?.(cameraMode);
+      topTools.setExpandAllActive?.(false);
+      const defCam = manifest.defaultCamera || { pitchDeg: 48, yawDeg: -30, zoom: 1.06 };
+      const cp = opts.camPose || null;
+      const toPitch = cp?.pitchDeg ?? defCam.pitchDeg;
+      const toYaw = cp?.yawDeg ?? defCam.yawDeg;
+      const toZoom = cp?.zoom ?? defCam.zoom ?? 1.06;
+      const tgtVec = opts.target ? opts.target.clone() : new THREE.Vector3(activeChar.position.x, 0.45, activeChar.position.z);
+      if (opts.instant) {
+        dollyTransition.active = false;
+        camRig.curPitch = camRig.goalPitch = toPitch;
+        camRig.curYaw = camRig.goalYaw = toYaw;
+        camRig.curZoom = camRig.goalZoom = toZoom;
+        camRig.curTarget.copy(tgtVec);
+        camRig.goalTarget.copy(tgtVec);
+        applyWorldDetailLevel(1);
+      } else {
+        dollyTransition.active = true;
+        dollyTransition.startMs = performance.now();
+        dollyTransition.t = 0;
+        dollyTransition.dur = 1.32;
+        dollyTransition.toOverview = false;
+        dollyTransition.fromPitch = camRig.curPitch;
+        dollyTransition.fromYaw = camRig.curYaw;
+        dollyTransition.fromZoom = camRig.curZoom;
+        dollyTransition.fromTarget.copy(camRig.curTarget);
+        dollyTransition.toPitch = toPitch;
+        dollyTransition.toYaw = toYaw;
+        dollyTransition.toZoom = toZoom;
+        dollyTransition.toTarget.copy(tgtVec);
+        dollyTransition.detailFrom = worldDetailLevel;
+        dollyTransition.detailTo = 1;
+      }
       if (appState === 'roam' && !inspectingGacha) {
         bagUI.setVisible(true);
         miniMap.setVisible(true);
       }
     }
+  }
+
+  function computeStageJumpTarget(charPos, focusTarget, camPose = null) {
+    const base = new THREE.Vector3(charPos.x, 0.45, charPos.z);
+    if (!focusTarget) return base;
+    return base.lerpVectors(base, focusTarget, camPose?.blend ?? 0.64);
+  }
+
+  function glideCameraTo({ target, camPose = null, dur = 0.56 } = {}) {
+    if (appState !== 'roam' || !target) return;
+    const defCam = manifest.defaultCamera || { pitchDeg: 48, yawDeg: -30, zoom: 1.06 };
+    const cp = camPose || null;
+    dollyTransition.active = true;
+    dollyTransition.startMs = performance.now();
+    dollyTransition.t = 0;
+    dollyTransition.dur = dur;
+    dollyTransition.toOverview = false;
+    dollyTransition.fromPitch = camRig.curPitch;
+    dollyTransition.fromYaw = camRig.curYaw;
+    dollyTransition.fromZoom = camRig.curZoom;
+    dollyTransition.fromTarget.copy(camRig.curTarget);
+    dollyTransition.toPitch = cp?.pitchDeg ?? defCam.pitchDeg;
+    dollyTransition.toYaw = cp?.yawDeg ?? defCam.yawDeg;
+    dollyTransition.toZoom = cp?.zoom ?? defCam.zoom ?? 1.06;
+    dollyTransition.toTarget.copy(target);
+    dollyTransition.detailFrom = worldDetailLevel;
+    dollyTransition.detailTo = 1;
   }
 
   function enterGachaCloseup() {
@@ -890,10 +1232,12 @@ async function boot() {
     standUpFromCustomSeat({ nudgeForward: false });
     releaseCustomPropFocus();
     getStoryDialogueUI().hideDialogue();
+    zoneInfoCard?.hide?.();
     topTools.setPanelOpen(false);
     suspendDribble();
     hasMoveTarget = false;
     pendingLockerOpen = false;
+    focusedExhibitId = null;
     setHubWorldVisible(true);
     gachaScene.forceBuilt();
     playerStore.markStageVisited('gacha');
@@ -905,6 +1249,7 @@ async function boot() {
     inspectingGacha = true;
     gachaZoomMul = 1.0;
     gachaPitchOffset = 0;
+    topTools.setVisible(false);
     bagUI.setVisible(false);
     miniMap.setVisible(false);
     gachaUI.setCloseupVisible(true);
@@ -914,9 +1259,12 @@ async function boot() {
     inspectingGacha = false;
     gachaDragging = false;
     gachaUI.setCloseupVisible(false);
-    if (appState === 'roam' && !overviewMode && !homeIslandScene.isActive()) {
-      bagUI.setVisible(true);
-      miniMap.setVisible(true);
+    if (appState === 'roam' && !homeIslandScene.isActive()) {
+      topTools.setVisible(true);
+      if (!overviewMode) {
+        bagUI.setVisible(true);
+        miniMap.setVisible(true);
+      }
     }
   }
 
@@ -927,6 +1275,7 @@ async function boot() {
     if (overviewMode) setOverviewMode(false);
     if (inspectingGacha) exitGachaCloseup();
     getStoryDialogueUI().hideDialogue();
+    zoneInfoCard?.hide?.();
     topTools.setPanelOpen(false);
     suspendDribble();
     hasMoveTarget = false;
@@ -948,8 +1297,6 @@ async function boot() {
       const r = inst.root || inst.group;
       if (r) r.visible = false;
     });
-    anniversaryBackdrops.forEach((b) => { if (b.root) b.root.visible = false; });
-    outfitShow?.stations?.forEach((s) => { if (s.root) s.root.visible = false; });
     world.standees.forEach((s) => { if (s.group) s.group.visible = false; });
     world.decals.forEach((d) => {
       if (d.holder) d.holder.visible = false;
@@ -962,6 +1309,7 @@ async function boot() {
     bagUI.setVisible(false);
     miniMap.setVisible(false);
     topTools.setVisible(false);
+    zoneInfoCard?.hide?.();
     worldLabels?.setVisible?.(false);
 
     homeIslandScene.enter({ buildMode });
@@ -1007,15 +1355,7 @@ async function boot() {
       const r = inst.root || inst.group;
       if (r) r.visible = true;
     });
-    anniversaryBackdrops.forEach((b) => { if (b.root) b.root.visible = true; });
-    outfitShow?.stations?.forEach((s) => { if (s.root) s.root.visible = true; });
-    world.standees.forEach((s) => { if (s.group) s.group.visible = !s.hidden; });
-    world.decals.forEach((d) => {
-      const vis = !d.hidden && !d.holder?.userData?.studioHidden;
-      if (d.holder) d.holder.visible = vis;
-      if (d.mesh) d.mesh.visible = vis;
-    });
-    if (studioCtrl?.customRoot) studioCtrl.customRoot.visible = true;
+    applyWorldDetailLevel(1);
     playableRoster.forEach((ch) => { ch.root.visible = true; });
 
     setHubWorldVisible(true);
@@ -1046,9 +1386,44 @@ async function boot() {
     });
   }
 
+  // 自由探索四周轻微毛玻璃边缘 + 展区切换轻盈淡入淡出缓冲遮罩（纯 CSS，零卡顿）
+  const frostVignetteEl = document.createElement('div');
+  frostVignetteEl.id = 'free-roam-frost';
+  frostVignetteEl.style.cssText = [
+    'position:fixed', 'inset:0', 'z-index:12', 'pointer-events:none',
+    'opacity:0', 'transition:opacity 0.36s ease',
+    'background:radial-gradient(ellipse 76% 72% at 50% 48%, rgba(250,247,238,0) 64%, rgba(246,242,230,0.22) 100%)',
+    'backdrop-filter:blur(2.8px)', '-webkit-backdrop-filter:blur(2.8px)',
+    'mask-image:radial-gradient(ellipse 76% 72% at 50% 48%, transparent 64%, #000 100%)',
+    '-webkit-mask-image:radial-gradient(ellipse 76% 72% at 50% 48%, transparent 64%, #000 100%)',
+  ].join(';');
+  document.body.appendChild(frostVignetteEl);
+
+  const sceneFadeVeilEl = document.createElement('div');
+  sceneFadeVeilEl.id = 'scene-fade-veil';
+  sceneFadeVeilEl.style.cssText = [
+    'position:fixed', 'inset:0', 'z-index:22', 'pointer-events:none',
+    'background:rgba(249,245,235,0.52)', 'opacity:0',
+    'transition:opacity 0.26s ease',
+  ].join(';');
+  document.body.appendChild(sceneFadeVeilEl);
+  let lastVeilFocus = null;
+  let veilTimer = 0;
+  function pulseSceneCrossfade() {
+    sceneFadeVeilEl.style.transition = 'opacity 0.14s ease';
+    sceneFadeVeilEl.style.opacity = '0.52';
+    clearTimeout(veilTimer);
+    veilTimer = setTimeout(() => {
+      sceneFadeVeilEl.style.transition = 'opacity 0.36s ease';
+      sceneFadeVeilEl.style.opacity = '0';
+    }, 150);
+  }
+
+  let activeZoneId = 'entrance';
   function handleQuickJump(dest) {
-    if (appState !== 'roam' || pitchScene.state === 'shooting' || claimingJersey || italyFlipScene.isStoryBusy()) return;
+    if (appState !== 'roam' || claimingJersey) return;
     if (dest === 'home_island') {
+      zoneInfoCard?.hide?.();
       enterHomeIsland({ buildMode: false });
       return;
     }
@@ -1061,52 +1436,48 @@ async function boot() {
     suspendDribble();
     pendingLockerOpen = false;
     hasMoveTarget = false;
+    const fromOverview = overviewMode;
+    activeZoneId = dest === 'cup2034' ? 'stadium_2034' : dest;
+
+    const prevFocusForVeil = focusedExhibitId;
+    if (dest === 'stadium_2034' || dest === 'cup2034') {
+      focusedExhibitId = 'cup2034';
+    } else if (ZONE04_IDS.includes(dest)) {
+      focusedExhibitId = dest;
+    } else {
+      focusedExhibitId = null;
+    }
+    if (focusedExhibitId !== prevFocusForVeil) pulseSceneCrossfade();
 
     if (dest === 'gacha') {
       setHubWorldVisible(true);
       gachaScene.forceBuilt();
+      topTools.setActiveDistrict?.('gacha');
       activeChar.setPosition(gachaScene.cx - 3.2, gachaScene.cz + 3.0);
       activeChar.faceTowards(1, -1);
-      camRig.curTarget.set(gachaScene.cx - 1.2, 0.45, gachaScene.cz + 1.4);
-      return;
-    }
-
-    if (dest === 'expedition' || dest === 'chronicle') {
-      setHubWorldVisible(true);
-      expeditionRailway.forceBuilt();
-      expeditionRailway.setTrainToAngle?.(133);
-      recruitScene.forceBuilt?.();
-      playerStore.markStageVisited('expedition');
-      playerStore.markStageVisited('recruit_origin');
-      const sp = recruitScene.standSpot;
-      activeChar.setPosition(sp.x, sp.z);
-      activeChar.faceTowards(recruitScene.cx - sp.x, recruitScene.cz - sp.z);
-      camRig.curTarget.copy(recruitScene.focusTarget);
+      const tgt = computeStageJumpTarget(activeChar.position, gachaScene.focusTarget, gachaCfg?.cam);
+      if (fromOverview) setOverviewMode(false, { target: tgt, camPose: gachaCfg?.cam });
+      else glideCameraTo({ target: tgt, camPose: gachaCfg?.cam });
+      zoneInfoCard?.show?.('gacha');
       return;
     }
 
     if (dest === 'stadium_2034' || dest === 'cup2034') {
       setHubWorldVisible(true);
-      stadium2034Scene.forceBuilt?.();
-      cup2034Scene.forceBuilt?.();
+      stadium2034Scene.forceBuilt?.(2026);
+      cup2034Scene?.forceBuilt?.();
       playerStore.markStageVisited('stadium_2034');
       playerStore.markStageVisited('cup2034');
-      const sp = stadium2034Scene.standSpot;
+      topTools.setActiveDistrict?.('stadium_2034');
+      const targetScene = cup2034Scene || stadium2034Scene;
+      const sp = targetScene.standSpot || stadium2034Scene.standSpot;
       activeChar.setPosition(sp.x, sp.z);
-      activeChar.faceTowards(stadium2034Scene.cx - sp.x, stadium2034Scene.cz - sp.z);
-      camRig.curTarget.copy(stadium2034Scene.focusTarget);
-      return;
-    }
-
-    if (dest === 'italy_flip' || dest === 'finale2026') {
-      expeditionRailway.forceBuilt();
-      italyFlipScene.forceBuilt();
-      playerStore.markStageVisited('italy_flip');
-      const sp = italyFlipScene.standSpot;
-      activeChar.setPosition(sp.x, sp.z);
-      activeChar.faceTowards(italyFlipScene.cx - sp.x, italyFlipScene.cz - sp.z);
-      activeChar.playGesture('wave', 1.8);
-      camRig.curTarget.copy(italyFlipScene.focusTarget);
+      activeChar.faceTowards(targetScene.cx - sp.x, targetScene.cz - sp.z);
+      const focusVec = cup2034Scene?.focusTarget || stadium2034Scene.focusTarget;
+      const tgt = computeStageJumpTarget(activeChar.position, focusVec, stadium2034Cfg?.cam);
+      if (fromOverview) setOverviewMode(false, { target: tgt, camPose: stadium2034Cfg?.cam });
+      else glideCameraTo({ target: tgt, camPose: stadium2034Cfg?.cam });
+      zoneInfoCard?.hide?.();
       return;
     }
 
@@ -1114,22 +1485,35 @@ async function boot() {
       setHubWorldVisible(true);
       seaBayScene.forceBuilt?.();
       playerStore.markStageVisited('sea_bay');
+      topTools.setActiveDistrict?.('sea_bay');
       const sp = seaBayScene.standSpot;
       activeChar.setPosition(sp.x, sp.z);
       activeChar.faceTowards(seaBayScene.cx - sp.x, seaBayScene.cz - sp.z);
-      camRig.curTarget.set(sp.x + 2.4, 0.45, sp.z + 1.4);
+      const tgt = new THREE.Vector3(sp.x + 2.4, 0.45, sp.z + 1.4);
+      if (fromOverview) setOverviewMode(false, { target: tgt });
+      else glideCameraTo({ target: tgt });
+      zoneInfoCard?.show?.('sea_bay');
       return;
     }
 
-    // 通用支持东/西/西南/南/东南全部 3D 展区（含小地图点击任意板块直达！）
+    // 通用支持核心分区与 6 大远征列车站台
     const entry = allStageEntries.find(x => x.cfg.id === dest);
     if (entry) {
-      entry.inst.triggerBuild();
+      setHubWorldVisible(true);
+      entry.inst.forceBuilt?.() || entry.inst.triggerBuild?.();
       playerStore.markStageVisited(dest);
+      const isExp = ZONE04_IDS.includes(dest);
+      topTools.setActiveDistrict?.(isExp ? 'expedition' : dest);
       const sp = entry.inst.standSpot;
       activeChar.setPosition(sp.x, sp.z);
       activeChar.faceTowards(entry.inst.cx - sp.x, entry.inst.cz - sp.z);
-      camRig.curTarget.set(sp.x, 0.45, sp.z);
+      const focusVec = entry.inst.focusTarget ? entry.inst.focusTarget.clone() : new THREE.Vector3(sp.x, 0.45, sp.z);
+      const tgt = computeStageJumpTarget(activeChar.position, focusVec, entry.cfg?.cam);
+      if (fromOverview) setOverviewMode(false, { target: tgt, camPose: entry.cfg?.cam });
+      else glideCameraTo({ target: tgt, camPose: entry.cfg?.cam });
+      // 窄屏的右侧区域卡会遮住营地展柜的点击面。
+      if (EXHIBIT_IDS.includes(dest) || (dest === 'dream_space' && window.innerWidth < 1380)) zoneInfoCard?.hide?.();
+      else zoneInfoCard?.show?.(dest);
     }
   }
 
@@ -1172,6 +1556,8 @@ async function boot() {
     }
     sfx.swap();
     bagUI.setActiveCharacterIcon(activeChar.id);
+    lamasiaScene?.bindActors?.([activeChar]);
+    espanyolScene?.bindActors?.([activeChar]);
   }
 
   function handleSwapCharacter() {
@@ -1180,21 +1566,71 @@ async function boot() {
   }
 
   // 右下角手绘贴纸小背包 + 左下角抽卡与导览栏 + 宝物中央闪光展示层
-  const bagUI = createBagAndShowcaseUI({
+  bagUI = createBagAndShowcaseUI({
     playerStore,
     onToggleDribble: handleToggleDribble,
     onSwapCharacter: handleSwapCharacter,
-    onOpenGachaCloseup: enterGachaCloseup,
+    onOpenGachaCloseup: () => questCenterUI.open('all'),
     onQuickJump: handleQuickJump,
   });
   bagUI.setDribbleState(dribbleEnabled);
 
+  const onboardingGuide = createOnboardingGuide({
+    playerStore,
+    onComplete(res) {
+      if (res.granted) {
+        bagUI.playTicketGain({
+          count: res.count,
+          label: '入园指引礼',
+          startScreenX: res.startScreenX,
+          startScreenY: res.startScreenY,
+        });
+        gachaUI?.syncStatsUI?.();
+        questCenterUI?.refresh?.();
+      }
+    },
+  });
+
+  questCenterUI = createQuestCenterUI({
+    playerStore,
+    onClaimReward(info) {
+      bagUI.playTicketGain(info);
+      gachaUI?.syncStatsUI?.();
+    },
+    onJumpStage(stageId) {
+      if (gachaUI?.isOverlayOpen?.()) gachaUI.closePackOverlay();
+      if (inspectingGacha) exitGachaCloseup();
+      handleQuickJump(stageId);
+    },
+    onOpenOnboarding() {
+      onboardingGuide.open(0);
+    },
+    onGoGacha() {
+      questCenterUI.close();
+      enterGachaCloseup();
+    },
+    onOpenShare() {
+      shareModal?.open?.();
+    },
+    onOpenMailbox() {
+      mailboxModal?.open?.();
+    },
+  });
+
+  exhibitRewardHUD = createExhibitRewardHUD({
+    playerStore,
+    onSelectCupYear(idx) {
+      cup2034Scene?.selectYear?.(idx);
+    },
+  });
+
   // 3D 抽卡机特写 HUD + 选包/虚线撕包/2D 脱卡射门演出/全息真卡与卡册系统
-  const gachaUI = createGachaSystemUI({
+  gachaUI = createGachaSystemUI({
     gachaScene,
     playerStore,
     onExitCloseup: exitGachaCloseup,
     onCollectionChanged: () => bagUI.refreshBagIcon(),
+    onOpenQuestCenter: () => questCenterUI.open('all'),
     onCollectCardShowcase: ({ card, startScreenX, startScreenY, holdForever, onComplete }) => {
       bagUI.playCardShowcase({ card, startScreenX, startScreenY, holdForever, onComplete });
     },
@@ -1205,11 +1641,11 @@ async function boot() {
     scene,
     playableRoster,
     entranceScene,
-    expeditionRailway,
     onConfirmStarter(pickedChar) {
       playerStore.setStarterCharacter(pickedChar.id);
       switchToCharacter(pickedChar, { force: true });
       entranceScene.setPreviewAvatar?.(pickedChar.id);
+      grantExplorationReward('exp_entrance_starter', entranceScene.focusTarget);
       // 更新其余 4 位小伙伴的迎宾锚点在南门广场附近
       playableRoster.forEach((ch) => {
         const st = companionStates.get(ch);
@@ -1239,6 +1675,7 @@ async function boot() {
     bagUI.setVisible(false);
     miniMap.setVisible(false);
     topTools.setVisible(false);
+    zoneInfoCard?.hide?.();
     starterPicker.open({ defaultCharId: opts.defaultCharId || activeChar?.id });
     if (opts.immediate) {
       const goal = starterPicker.getCameraGoal();
@@ -1251,7 +1688,6 @@ async function boot() {
       }
       const yawR = THREE.MathUtils.degToRad(camRig.curYaw);
       playableRoster.forEach((ch) => ch.update(0.05, false, 0, yawR, false));
-      expeditionRailway.update(0.05, activeChar);
       entranceScene.update(0.05, activeChar);
     }
   };
@@ -1283,58 +1719,12 @@ async function boot() {
         desc: '翻动立体赛历 · 看台逐届生长',
         x: stadium2034Cfg.x, z: stadium2034Cfg.z, pitch: 42, yaw: -22, zoom: 0.62, dur: 4.6,
         onEnter() {
-          expeditionRailway.setTrainToAngle?.(173);
           parkSceneryRoot.revealZoneProps?.('stadium_2034');
           stadium2034Scene.forceBuilt?.(2021);
           cup2034Scene.forceBuilt?.();
           [2022, 2023, 2024, 2025, 2026].forEach((yr, k) => {
             setTimeout(() => { if (active) stadium2034Scene.setYear?.(yr, true); }, 360 * (k + 1));
           });
-        },
-      },
-      {
-        title: '十年远征列车 · 2017',
-        desc: '一纸招募令 · 蒸汽列车始发启航',
-        x: recruitCfg.x, z: recruitCfg.z, pitch: 44, yaw: -28, zoom: 0.74, dur: 3.4,
-        onEnter() {
-          expeditionRailway.forceBuilt?.();
-          expeditionRailway.setTrainToAngle?.(-162);
-          recruitScene.triggerBuild?.();
-          parkSceneryRoot.revealZoneProps?.('train');
-        },
-      },
-      {
-        title: '十年远征列车 · 2018',
-        desc: '清华附中签约 · 德国星空杯首冠',
-        x: (tsinghuaCfg.x + starMovementCfg.x) * 0.5,
-        z: (tsinghuaCfg.z + starMovementCfg.z) * 0.5,
-        pitch: 44, yaw: -26, zoom: 0.60, dur: 3.4,
-        onEnter() {
-          expeditionRailway.setTrainToAngle?.(-126);
-          tsinghuaScene.triggerBuild?.();
-          starMovementScene.triggerBuild?.();
-        },
-      },
-      {
-        title: '十年远征列车 · 2023–2025',
-        desc: '达姆 · 荷兰风车 · 黄潜留洋远征',
-        x: 9.8, z: -22.2, pitch: 46, yaw: -24, zoom: 0.56, dur: 3.6,
-        onEnter() {
-          expeditionRailway.setTrainToAngle?.(-66);
-          anniversaryBackdrops.forEach((b) => b.triggerBuild?.());
-        },
-      },
-      {
-        title: '2026 · 东环荣耀站段',
-        desc: '沿环园铁路顺时针铺开 2026 六大高光事件',
-        x: pitchCfg.x, z: pitchCfg.z, pitch: 46, yaw: -34, zoom: 0.56, dur: 4.0,
-        onEnter() {
-          expeditionRailway.setTrainToAngle?.(24);
-          parkSceneryRoot.revealZoneProps?.('glory');
-          italyFlipScene.triggerBuild?.();
-          setTimeout(() => { if (active) pitchScene.triggerBuild?.(); }, 420);
-          setTimeout(() => { if (active) hangzhouTryout.triggerBuild?.(); }, 840);
-          setTimeout(() => { if (active) portaFestaScene.triggerBuild?.(); }, 1260);
         },
       },
       {
@@ -1409,10 +1799,9 @@ async function boot() {
         if (qaMode) return;
         setHubWorldVisible(true);
         parkSceneryRoot.resetGrowProps?.();
-        expeditionRailway.forceBuilt?.();
         // 开场巡游前先将各主题区重置为未展开，确保镜头到达时逐个播放真实的生长动画！
         for (const { cfg, inst } of allStageEntries) {
-          if (cfg.id === 'expedition' || cfg.id === 'cup2034') continue;
+          if (cfg.id === 'cup2034') continue;
           inst.triggerCollapse?.();
         }
         active = true;
@@ -1467,37 +1856,16 @@ async function boot() {
   const portalBootIntro = createPortalBootIntro({
     onComplete() {
       if (overviewMode) setOverviewMode(false);
-      if (!qaMode) parkFlyover.start();
     },
   });
 
   function setCameraMode(nextMode) {
     const mode = nextMode || 'roam';
-    if (mode === 'train_ride') {
-      if (homeIslandScene.isActive()) exitHomeIsland();
-      if (overviewMode) setOverviewMode(false);
-      cameraMode = 'train_ride';
-      topTools.setCameraModeActive?.('train_ride');
-      if (!expeditionRailway.isRiding?.()) {
-        expeditionRailway.boardTrain?.(activeChar, -1);
-      } else {
-        expeditionRailway.updateRideBanner?.();
-      }
-      rideYawOffset = 0;
-      ridePitchOffset = -0.08;
-      hasMoveTarget = false;
-      suspendDribble();
-      return;
-    }
-    if (expeditionRailway.isRiding?.()) {
-      handleAlightFromTrain({ nextCameraMode: mode });
-      return;
-    }
     cameraMode = mode;
     topTools.setCameraModeActive?.(cameraMode);
     if (cameraMode === 'first_person') {
-      if (overviewMode) setOverviewMode(false);
-      fpYaw = activeChar.heading || THREE.MathUtils.degToRad(-32);
+      if (overviewMode) setOverviewMode(false, { instant: true });
+      fpYaw = activeChar.heading || THREE.MathUtils.degToRad(-30);
       fpPitch = -0.06;
       hasMoveTarget = false;
     } else {
@@ -1510,72 +1878,146 @@ async function boot() {
     }
   }
 
-  // 右上角手账风「全景大俯瞰 + 光影效果实时调节 + 4视角模式」工具组（默认开启明朗晨光）
-  const topTools = createTopToolsAndLightingUI({
+  // 右侧手账贴纸风展区讲解卡片
+  const zoneInfoCard = createZoneInfoCardUI({
+    onNextZone: (id) => handleQuickJump(id),
+  });
+
+  // 奶油玻璃手账风全园 HUD 工具组
+  let miniMapPopupOpen = false;
+  topTools = createTopToolsAndLightingUI({
     renderer,
     lights: { hemi, keyLight, fillLight, rimLight },
     skyAtmosphere,
     onToggleOverview: (force) => {
       setOverviewMode(force);
-      if (overviewMode) {
-        cameraMode = 'free_explore';
-        topTools.setCameraModeActive?.('free_explore');
-      } else if (cameraMode === 'free_explore') {
-        cameraMode = 'roam';
-        topTools.setCameraModeActive?.('roam');
-      }
     },
     onToggleExpandAll: (expand) => {
+      overviewShowAllDetails = !!expand;
       if (expand) {
         setHubWorldVisible(true);
         for (const { inst } of allStageEntries) {
-          inst.forceBuilt?.();
+          if (inst === stadium2034Scene) stadium2034Scene.forceBuilt?.(2026);
+          else inst.forceBuilt?.();
         }
-        anniversaryBackdrops.forEach((b) => b.forceBuilt());
       }
+      applyWorldDetailLevel(overviewMode && !overviewShowAllDetails ? 0 : 1);
     },
     onSelectCameraMode: (mode) => setCameraMode(mode),
     onReplayBootIntro: () => {
       setHubWorldVisible(true);
-      for (const { inst } of allStageEntries) inst.forceBuilt?.();
-      anniversaryBackdrops.forEach((b) => b.forceBuilt());
-      setOverviewMode(true);
+      for (const { inst } of allStageEntries) {
+        if (inst === stadium2034Scene) stadium2034Scene.forceBuilt?.(2026);
+        else inst.forceBuilt?.();
+      }
+      setOverviewMode(true, { instant: true });
       portalBootIntro.play();
     },
+    onQuickJump: (dest) => handleQuickJump(dest),
+    onToggleMiniMap: () => { miniMapPopupOpen = !miniMapPopupOpen; },
+    onOpenNotebook: () => bagUI.openNotebook?.(),
+    onOpenStarterPicker: () => openStarterPickerRef?.(),
+    onToggleZoneInfo: () => {
+      if (overviewMode) return;
+      if (zoneInfoCard.isOpen()) zoneInfoCard.hide();
+      else zoneInfoCard.show(activeZoneId);
+    },
+    onOpenQuestCenter: () => questCenterUI.open('all'),
+    onOpenShare: () => shareModal?.open?.(),
+    onOpenMailbox: () => mailboxModal?.open?.(),
+  });
+  const STAGE_LABELS = {
+    entrance: '入园欢迎站',
+    gacha: '星光抽卡广场',
+    stadium_2034: '2034杯 · 成长看台',
+    cup2034: '2034杯 · 成长看台',
+    brand_reserved: '品牌VI展区',
+    dream_space: '军工造梦营',
+    sea_bay: '出海码头',
+    trophy_gallery: '奖杯同行展区',
+    star_cup: '2018 星空杯',
+    italy_flip: '意大利夺冠',
+    surf_cup: '西班牙冲浪杯',
+    recruit: '一纸招募',
+    lamasia_2026: '拉玛西亚',
+    pitch: '训练场',
+    espanyol_2026: '西班牙人',
+    porta_festa: '意大利集市',
+  };
+  shareModal = createShareModal({
+    captureFrame: () => {
+      try {
+        const inUnified = appState === 'roam' && hubWorldRevealed && !overviewMode && !homeIslandScene.isActive() && !inspectingGacha && clayPostPass.isUnifiedExhibit(focusedExhibitId);
+        clayPostPass.render(cameraForRender(), { focusedId: focusedExhibitId, enabled: inUnified });
+        const glCanvas = renderer.domElement;
+        const copy = document.createElement('canvas');
+        copy.width = glCanvas.width || 1280;
+        copy.height = glCanvas.height || 800;
+        copy.getContext('2d').drawImage(glCanvas, 0, 0);
+        return copy;
+      } catch {
+        return null;
+      }
+    },
+    getPosterContext: () => {
+      const stageId = overviewMode ? 'overview' : (focusedExhibitId || activeZoneId || 'entrance');
+      const inv = playerStore.profile?.inventory || [];
+      return {
+        stageId,
+        stageLabel: overviewMode ? '全园全景' : (STAGE_LABELS[stageId] || '探索乐园'),
+        visited: (playerStore.profile?.visitedStages || []).length,
+        totalStages: allStageEntries.length || 14,
+        cards: playerStore.getCollectedCardIds?.().size ?? 0,
+        totalCards: 37,
+        souvenirs: inv.filter((x) => x.category !== 'gacha_card').length,
+        serialNo: playerStore.profile?.serialNo || '',
+      };
+    },
+    onShared: async () => {
+      const res = await playerStore.claimDailyTask('daily_share');
+      return res?.granted ? '每日分享礼已到账：+1 张抽卡券！' : '';
+    },
+  });
+  mailboxModal = createMailboxModal({
+    getCurrentZone: () => {
+      if (homeIslandScene.isActive()) return { id: 'home', label: '我的家园' };
+      const id = overviewMode ? 'overview' : (focusedExhibitId || activeZoneId || 'entrance');
+      return { id, label: overviewMode ? '全园通用' : (STAGE_LABELS[id] || '全园通用') };
+    },
+    onSubmitted: async () => {
+      const res = await playerStore.claimSubmission();
+      if (res?.granted) {
+        return `已加密投递给乐园团队，反馈奖励 +1 张抽卡券！`;
+      }
+      return '';
+    },
+    onQuotaChange: (rem) => {
+      topTools.setMailboxQuota?.(rem);
+    },
+  });
+  void shareService.tryConnect();
+  topTools.setMailboxQuota?.(3 - (playerStore.getDailyState().submissionsCount || 0));
+  topTools.setQuestBadge(playerStore.getClaimableCount());
+  playerStore.onChange?.(() => {
+    topTools.setQuestBadge(playerStore.getClaimableCount());
   });
 
-  // 左上角手账绘本风探索小地图（色块范围 + 主角实时定位 + 淡红呼吸闪动交互提示点）
+  // 左上角手账绘本风探索小地图（V11.0 聚焦 7 大核心板块与东南外海）
   const miniMap = createMiniMapUI({
     getZones() {
       const inv = playerStore.profile?.inventory || [];
       const visited = playerStore.profile?.visitedStages || [];
-      const hasItalyRewards = Object.values(ITALY_REWARDS).every(({ id }) => inv.some(item => item.id === id));
       const hasJersey = inv.some(x => x.id === 'jersey_no9');
-      const stampsCount = playerStore.getChronicleStampsCount?.() ?? 0;
       const tickets = playerStore.getGachaTickets?.() ?? 0;
 
       return [
-        {
-          kind: 'district',
-          label: '十年远征铁路 (2017–2026)',
-          jumpId: 'expedition',
-          x: 0,
-          z: -24.5,
-          rx: 56,
-          ry: 24,
-          rot: 0,
-          color: 'rgba(188, 224, 178, 0.44)',
-          borderColor: 'rgba(139, 94, 52, 0.5)',
-          pulse: stampsCount < 8,
-          detectRadius: 9.0,
-        },
         {
           label: '入园站 · 欢迎拱门',
           jumpId: 'entrance',
           x: entranceCfg.x,
           z: entranceCfg.z,
-          rx: 15,
-          ry: 12,
+          rx: 16,
+          ry: 13,
           rot: 0.25,
           color: 'rgba(244, 178, 162, 0.85)',
           pulse: !visited.includes('entrance'),
@@ -1594,88 +2036,52 @@ async function boot() {
           detectRadius: 8.2,
         },
         {
-          label: '2026 意大利夺冠空翻',
-          jumpId: 'italy_flip',
-          x: italyFlipScene.cx,
-          z: italyFlipScene.cz,
+          label: '奖杯同行展示',
+          jumpId: 'trophy_gallery',
+          x: trophyCfg?.x ?? 9.8,
+          z: trophyCfg?.z ?? -5.8,
           rx: 18,
-          ry: 14,
-          rot: -0.12,
-          color: 'rgba(134, 186, 236, 0.86)',
-          pulse: !hasItalyRewards,
-          detectRadius: 7.5,
-        },
-        {
-          label: 'Brava 点球舞台',
-          jumpId: 'pitch',
-          x: pitchScene.cx,
-          z: pitchScene.cz,
-          rx: 18,
-          ry: 14,
-          rot: 0.15,
-          color: 'rgba(158, 214, 150, 0.84)',
-          pulse: !visited.includes('pitch'),
+          ry: 13,
+          rot: -0.1,
+          color: 'rgba(248, 224, 152, 0.90)',
+          pulse: !visited.includes('trophy_gallery'),
           detectRadius: 7.2,
         },
         {
-          label: '球队温馨更衣室',
-          jumpId: 'locker',
-          x: lockerScene.cx,
-          z: lockerScene.cz,
-          rx: 14,
-          ry: 11,
-          rot: -0.2,
-          color: 'rgba(240, 206, 160, 0.86)',
-          pulse: !hasJersey,
-          detectRadius: 5.8,
-        },
-        {
-          label: '2034 杯成长看台',
-          jumpId: 'stadium_2034',
-          x: stadium2034Cfg.x,
-          z: stadium2034Cfg.z,
-          rx: 21,
-          ry: 17,
-          rot: -0.1,
-          color: 'rgba(232, 182, 148, 0.86)',
-          pulse: !visited.includes('stadium_2034'),
-          detectRadius: 8.8,
-        },
-        {
-          label: '清华园彩蛋',
-          jumpId: 'tsinghua',
-          x: tsinghuaCfg.x,
-          z: tsinghuaCfg.z,
-          rx: 15,
-          ry: 12,
-          rot: -0.25,
-          color: 'rgba(242, 214, 134, 0.85)',
-          pulse: !inv.some(x => x.id === 'tsinghua_ginkgo_stamp'),
-          detectRadius: 6.4,
-        },
-        {
-          label: '品牌VI预留区',
+          label: '品牌VI投票区',
           jumpId: 'brand_reserved',
           x: brandCfg.x,
           z: brandCfg.z,
-          rx: 19,
+          rx: 20,
           ry: 14,
-          rot: -0.5,
-          color: 'rgba(246, 224, 156, 0.84)',
+          rot: -0.3,
+          color: 'rgba(232, 226, 170, 0.88)',
           pulse: !visited.includes('brand_reserved'),
           detectRadius: 7.6,
         },
         {
-          label: '造梦空间',
+          label: '军工造梦营',
           jumpId: 'dream_space',
           x: dreamCfg.x,
           z: dreamCfg.z,
-          rx: 19,
+          rx: 20,
           ry: 14,
           rot: 0.08,
-          color: 'rgba(164, 208, 236, 0.85)',
+          color: 'rgba(186, 218, 232, 0.88)',
           pulse: !visited.includes('dream_space'),
-          detectRadius: 7.5,
+          detectRadius: 8.5,
+        },
+        {
+          label: '远征列车 · 8大事件',
+          jumpId: 'recruit',
+          x: 0.0,
+          z: -17.0,
+          rx: 34,
+          ry: 12,
+          rot: 0,
+          color: 'rgba(242, 166, 146, 0.86)',
+          pulse: !visited.includes('recruit'),
+          detectRadius: 12.0,
         },
         ...(seaBayScene ? [{
           label: '军工外海码头',
@@ -1699,7 +2105,7 @@ async function boot() {
       };
     },
     getTrainPose() {
-      return expeditionRailway.getTrainPose?.() || null;
+      return null;
     },
     onSelectZone(target) {
       const jumpId = typeof target === 'string' ? target : (target?.jumpId || target?.id);
@@ -1707,28 +2113,48 @@ async function boot() {
     },
   });
 
-  // 3D 锚点跟随手绘气泡标签：漫游态全程隐藏；全景俯瞰展示全部大板块；乘车观景按距离范围函数仅显示附近 1–2 个大板块
+  // 3D 锚点跟随 01–07 编号徽章气泡标签：大角度俯瞰清晰标出 7 大主题分区（拉近至中景后让位给 EventLabels）
   const worldLabels = createWorldLabelsUI({
     camera,
     getCamera: getActiveCamera,
-    isVisible: () => (appState === 'roam' || overviewMode) && !homeIslandScene.isActive() && !inspectingGacha && !gachaUI.isOverlayOpen() && !getStoryDialogueUI().isOpen() && !portalBootIntro.isActive() && !starterPicker.isActive(),
+    isVisible: () => (appState === 'roam' || overviewMode) && (!overviewMode || camRig.curZoom <= 0.36) && !homeIslandScene.isActive() && !inspectingGacha && !gachaUI.isOverlayOpen() && !getStoryDialogueUI().isOpen() && !portalBootIntro.isActive() && !starterPicker.isActive(),
     isOverview: () => overviewMode,
-    isTrainRide: () => Boolean(trainRidingNow || cameraMode === 'train_ride'),
-    getTrainRefPos: () => expeditionRailway.getTrainPose?.()?.pos || activeChar.position,
+    isTrainRide: () => false,
+    getTrainRefPos: () => activeChar.position,
     rideRange: 24.5,
     rideMaxVisible: 2,
     zones: [
-      { id: 'entrance', label: '入园欢迎站', x: entranceCfg.x, y: 2.8, z: entranceCfg.z, color: '#E0675A', core: true },
-      { id: 'gacha', label: '星光扭蛋广场', x: gachaCfg.x, y: 7.2, z: gachaCfg.z, color: '#F2C866', core: true },
-      { id: 'expedition', label: '十年远征列车', x: 0, y: 2.6, z: -28.0, color: '#8CC690', core: true },
-      { id: 'stadium_2034', label: '2034 成长看台', x: stadium2034Cfg.x, y: 3.8, z: stadium2034Cfg.z, color: '#E89B6C', core: true },
-      { id: 'brand_reserved', label: '同行者奖杯廊', x: brandCfg.x, y: 3.0, z: brandCfg.z, color: '#F2C866', core: true },
-      { id: 'dream_space', label: '军工造梦营地', x: dreamCfg.x, y: 3.0, z: dreamCfg.z, color: '#82BBE0', core: true },
-      ...(seaBayScene ? [{ id: 'sea_bay', label: '军工外海码头', x: seaBayScene.dockPosW.x, y: 2.8, z: seaBayScene.dockPosW.z, color: '#4EA3C6', core: true, rideRange: 28.0 }] : []),
+      { id: 'entrance', num: '01', label: '入园欢迎站', x: entranceCfg.x, y: 4.1, z: entranceCfg.z, color: '#D65B4A', core: true },
+      { id: 'gacha', num: '02', label: '星光抽卡', x: gachaCfg.x - 2.4, y: 4.6, z: gachaCfg.z, color: '#E59A3C', core: true },
+      { id: 'stadium_2034', num: '03', label: '2034杯·成长看台', x: stadium2034Cfg.x, y: 5.0, z: stadium2034Cfg.z - 1.8, color: '#3554A8', core: true },
+      { id: 'recruit', num: '04', label: '远征列车', x: 0.0, y: 4.4, z: -18.0, color: '#C26652', core: true },
+      { id: 'brand_reserved', num: '05', label: '品牌VI投票区', x: brandCfg.x, y: 4.3, z: brandCfg.z - 0.5, color: '#7FB7A8', core: true },
+      { id: 'dream_space', num: '06', label: '军工造梦营', x: dreamCfg.x, y: 4.0, z: dreamCfg.z, color: '#6D865A', core: true },
+      ...(seaBayScene ? [{ id: 'sea_bay', num: '07', label: '出海码头', x: 22.6, y: 4.6, z: -0.6, color: '#3B7BA8', core: true }] : []),
+      { id: 'trophy_gallery', num: '08', label: '奖杯同行展示', x: trophyCfg?.x ?? 9.8, y: 3.1, z: (trophyCfg?.z ?? -5.8) + 0.5, color: '#E0B24C', core: true },
     ],
     onSelectZone: (z) => {
-      if (overviewMode) setOverviewMode(false);
       handleQuickJump(z.id);
+    },
+  });
+
+  // 04 远征列车 6 事件 & 2034 赛历多层级地标标牌（中景智能高亮最近点、近景顶部展示完整里程碑碑牌）
+  const EXHIBIT_IDS = ['recruit', 'star_cup', 'italy_flip', 'lamasia_2026', 'pitch', 'espanyol_2026', 'porta_festa', 'surf_cup', 'cup2034'];
+  const exhibitStageEntries = EXHIBIT_IDS
+    .map((id) => allStageEntries.find((e) => e.cfg.id === id))
+    .filter(Boolean);
+  const eventLabels = new EventLabels(
+    exhibitStageEntries,
+    (id) => handleQuickJump(id),
+    exhibitEntries,
+    labelPreviews
+  );
+
+  const exhibitNav = createExhibitNavUI({
+    onSelectStation: (id) => handleQuickJump(id),
+    onExitFocus: () => {
+      focusedExhibitId = null;
+      hasMoveTarget = false;
     },
   });
 
@@ -1814,8 +2240,8 @@ async function boot() {
     };
   }
 
-  // 挂载伴随式创作者全粒度建造台（默认隐藏 0 污染，按 F2 或 ?studio=1 呼出，支持 9 层直拖与单行快照导出）
-  studioCtrl = mountStudioInspector({
+  // 挂载伴随式创作者全粒度建造台（默认隐藏 0 污染，可通过 studioToggle 剥离）
+  studioCtrl = await mountDevStudioIfEnabled({
     manifest,
     registry,
     scene,
@@ -1830,6 +2256,7 @@ async function boot() {
     isHubWorldVisible: () => hubWorldRevealed,
     onAfterApplyLayout: () => {
       if (!hubWorldRevealed) setHubWorldVisible(false);
+      else applyWorldDetailLevel(worldDetailLevel);
     },
     onCustomPropRemoved: (id) => {
       if (seatedCustomSeat?.propId === id) standUpFromCustomSeat({ nudgeForward: false });
@@ -2002,7 +2429,6 @@ async function boot() {
     if (homeIslandScene.isActive()) return list;
     if (hubWorldRevealed && homePortalGroup?.userData?.hitMesh) list.push(homePortalGroup.userData.hitMesh);
     if (companionChar && companionChar.root.visible) list.push(companionChar.hitMesh);
-    if (expeditionRailway.clickables.length) list.push(...expeditionRailway.clickables);
     if (seaBayScene?.clickables?.length) list.push(...seaBayScene.clickables);
     if (plazaPerimeterProps?.clickables?.length) list.push(...plazaPerimeterProps.clickables);
     if (hubWorldRevealed && !studioCtrl?.isEditDragActive?.()) {
@@ -2010,6 +2436,7 @@ async function boot() {
       if (customMeshes?.length) list.push(...customMeshes);
     }
     for (const { inst } of allStageEntries) {
+      if (inst.thumbProxy?.hitMesh?.visible) list.push(inst.thumbProxy.hitMesh);
       if (inst.state === 'dormant' || inst.state === 'collapsing') {
         if (inst.portalHit) list.push(inst.portalHit);
       } else if (inst.state === 'ready') {
@@ -2069,25 +2496,11 @@ async function boot() {
       renderer.domElement.style.cursor = 'pointer';
       return;
     }
-    if (activeSceneDrag === 'recruit') {
-      setPointerNDC(e.clientX, e.clientY);
-      recruitScene.pointerMove?.(pointerNDC, getActiveCamera());
-      renderer.domElement.style.cursor = 'grabbing';
-      return;
-    }
     if (activeSceneDrag === 'cup2034') {
       const dx = e.clientX - cupDragX;
       cupDragX = e.clientX;
       cupDragMoved += Math.abs(dx);
       if (cupDragKey) cup2034Scene.drag?.(cupDragKey, -dx * 0.006);
-      renderer.domElement.style.cursor = 'grabbing';
-      return;
-    }
-    if ((trainRidingNow || cameraMode === 'train_ride') && rideDragging && appState === 'roam') {
-      rideYawOffset -= (e.clientX - rideLastX) * 0.0055;
-      ridePitchOffset = THREE.MathUtils.clamp(ridePitchOffset - (e.clientY - rideLastY) * 0.0042, -0.45, 0.38);
-      rideLastX = e.clientX;
-      rideLastY = e.clientY;
       renderer.domElement.style.cursor = 'grabbing';
       return;
     }
@@ -2102,7 +2515,7 @@ async function boot() {
     if (groundPress.move(e)) return;
     if (appState === 'cover') {
       setPointerNDC(e.clientX, e.clientY);
-      raycaster.setFromCamera(pointerNDC, camera);
+      raycaster.setFromCamera(pointerNDC, getActiveCamera());
       const hit = raycaster.intersectObject(cover.hitMesh, false).length > 0;
       cover.setHover(hit);
       renderer.domElement.style.cursor = hit ? 'pointer' : 'default';
@@ -2185,8 +2598,10 @@ async function boot() {
       setPointerNDC(e.clientX, e.clientY);
       raycaster.setFromCamera(pointerNDC, getActiveCamera());
       const interactives = collectInteractives();
-      const hit = interactives.length && raycaster.intersectObjects(interactives, false).length > 0;
-      renderer.domElement.style.cursor = hit ? 'pointer' : 'default';
+      const hits = interactives.length ? raycaster.intersectObjects(interactives, false) : [];
+      const hitObj = hits.length > 0 ? hits[0].object : null;
+      brandPlazaScene?.setHoverObject?.(hitObj);
+      renderer.domElement.style.cursor = hitObj ? 'pointer' : 'default';
     }
   });
 
@@ -2217,7 +2632,7 @@ async function boot() {
   function handleCanvasPress(e) {
     if (appState === 'cover') {
       setPointerNDC(e.clientX, e.clientY);
-      raycaster.setFromCamera(pointerNDC, camera);
+      raycaster.setFromCamera(pointerNDC, getActiveCamera());
       const hitCheck = raycaster.intersectObject(cover.hitMesh, false).length > 0;
       const hitHero = cover.hero && raycaster.intersectObject(cover.hero.m, false).length > 0;
       if (hitCheck || hitHero) {
@@ -2252,14 +2667,6 @@ async function boot() {
     }
 
     if (topTools.isPanelOpen()) topTools.setPanelOpen(false);
-    if (italyFlipScene.state === 'lap' || italyFlipScene.state === 'backflip') {
-      if (appState === 'roam' && !isSceneModalBusy()) {
-        setPointerNDC(e.clientX, e.clientY);
-        raycaster.setFromCamera(pointerNDC, getActiveCamera());
-        if (raycaster.intersectObject(italyFlipScene.jinzi.hitMesh, false).length) italyFlipScene.greetJinzi();
-      }
-      return;
-    }
     if (starterPicker.isActive()) {
       setPointerNDC(e.clientX, e.clientY);
       raycaster.setFromCamera(pointerNDC, getActiveCamera());
@@ -2322,30 +2729,7 @@ async function boot() {
       return;
     }
 
-    // 2. 足球场射门图标 / Brava 故事板 / 纪念册
-    if (pitchScene.state === 'ready' && raycaster.intersectObject(pitchScene.shootHit, false).length > 0) {
-      hasMoveTarget = false;
-      pendingLockerOpen = false;
-      suspendDribble();
-      pitchScene.triggerShoot(activeChar);
-      return;
-    }
-    if (pitchScene.state === 'ready') {
-      const pHits = raycaster.intersectObjects(pitchScene.clickables, false);
-      if (pHits.length > 0) {
-        hasMoveTarget = false;
-        pendingLockerOpen = false;
-        suspendDribble();
-        if (pHits[0].object.userData?.pitchStory) {
-          pitchScene.openStoryDialogue?.();
-        } else {
-          pitchScene.openAlbum();
-        }
-        return;
-      }
-    }
-
-    // 3. 点击已展开的中央抽卡广场（扭蛋塔/5位立卡/票根亭/初心长凳）
+    // 2. 点击已展开的中央抽卡广场（扭蛋塔/5位立卡/票根亭/初心长凳）
     if (gachaScene.state === 'ready' && gachaScene.clickables.length) {
       const gHits = raycaster.intersectObjects(gachaScene.clickables, false);
       if (gHits.length > 0) {
@@ -2362,30 +2746,6 @@ async function boot() {
       }
     }
 
-    // 4. 点击环园十年远征铁路（列车上车下车、起点小旗或任意站台故事区）
-    if (expeditionRailway.clickables.length) {
-      const exHits = raycaster.intersectObjects(expeditionRailway.clickables, false);
-      if (exHits.length > 0 && expeditionRailway.handleClick(exHits[0].object, activeChar)) {
-        return;
-      }
-    }
-
-    // 点击讲解员观看庆祝，或在颁奖台展开后单独领取纪念品。
-    const italyHits = raycaster.intersectObjects(italyFlipScene.clickables, false);
-    if (italyHits.length > 0) {
-      const action = italyHits[0].object.userData.action;
-      if (action === 'jinzi') {
-        italyFlipScene.greetJinzi();
-        return;
-      }
-      if (action !== 'meng' || italyFlipScene.interactWithMeng(activeChar)) {
-        hasMoveTarget = false;
-        pendingLockerOpen = false;
-        suspendDribble();
-        if (action !== 'meng') italyFlipScene.claimReward(action).catch(console.error);
-        return;
-      }
-    }
     // 5. 任意未展开场景的浮动 ⇩ 箭头：点击即让当前角色跑过去自动触发
     for (const { inst } of allStageEntries) {
       if ((inst.state === 'dormant' || inst.state === 'collapsing') && inst.portalHit) {
@@ -2422,57 +2782,54 @@ async function boot() {
       }
     }
 
-    // 6.5 球衣变身打卡点（达姆 / 拉玛西亚 / 西班牙人）
-    const outfitHandles = outfitShow.handles();
-    if (outfitHandles.length) {
-      const oHits = raycaster.intersectObjects(outfitHandles, false);
-      if (oHits.length > 0) {
-        const oid = oHits[0].object.userData.outfitId;
-        const st = outfitShow.stations.find((s) => s.id === oid);
-        if (st) {
-          outfitShow.allowReplay(st);
-          const spot = outfitShow.getSpot(st);
-          moveTarget.copy(spot);
-          hasMoveTarget = true;
-          spawnRipple(spot.x, spot.z);
-          sfx.tick();
+    // 7. 04 远征列车缩略模型点击直达聚焦交互
+    const z04Thumbs = ZONE04_IDS
+      .map((id) => stages[id]?.thumbProxy?.hitMesh)
+      .filter((h) => h && h.visible);
+    if (z04Thumbs.length) {
+      const zHits = raycaster.intersectObjects(z04Thumbs, false);
+      if (zHits.length > 0) {
+        const zid = zHits[0].object.userData?.zone04ThumbId;
+        if (zid) {
+          sfx.pop?.(2);
+          handleQuickJump(zid);
           return;
         }
       }
     }
 
-    // 7. 模块化主题场景小机关点击与拖拽（2017一纸招募火漆封信 / 2034立体赛历翻页 / 清华签约 / 德国星空杯 / 杭州选拔 / 日本两冠等）
-    if ((recruitScene.state === 'ready' || recruitScene.state === 'dormant') && recruitScene.pointerDown?.(pointerNDC, getActiveCamera())) {
-      activeSceneDrag = 'recruit';
-      hasMoveTarget = false;
-      pendingLockerOpen = false;
-      renderer.domElement.setPointerCapture(e.pointerId);
-      return;
-    }
-    if (cup2034Scene.state === 'ready' && cup2034Scene.clickables.length) {
-      const cHits = raycaster.intersectObjects(cup2034Scene.clickables, false);
-      if (cHits.length > 0) {
-        const hitObj = cHits[0].object;
-        const dKey = cup2034Scene.directKey?.(hitObj);
-        if (dKey) {
-          cup2034Scene.beginDrag?.(dKey);
-          activeSceneDrag = 'cup2034';
-          cupDragKey = dKey;
-          cupDragX = e.clientX;
-          cupDragMoved = 0;
-          hasMoveTarget = false;
-          renderer.domElement.setPointerCapture(e.pointerId);
-          sfx.fabric?.();
-          return;
+    // 7b. 2034立体赛历翻页与展区交互
+    if (cup2034Scene?.root?.visible && cup2034Scene.state === 'ready') {
+      if (cup2034Scene.playingTap?.(raycaster)) {
+        sfx.pop?.(1);
+        return;
+      }
+      if (cup2034Scene.clickables?.length) {
+        const cHits = raycaster.intersectObjects(cup2034Scene.clickables, false);
+        if (cHits.length > 0) {
+          const hitObj = cHits[0].object;
+          if (hitObj.userData?.onStageClick?.()) return;
+          const dKey = cup2034Scene.directKey?.(hitObj);
+          if (dKey) {
+            cup2034Scene.beginDrag?.(dKey);
+            activeSceneDrag = 'cup2034';
+            cupDragKey = dKey;
+            cupDragX = e.clientX;
+            cupDragMoved = 0;
+            hasMoveTarget = false;
+            renderer.domElement.setPointerCapture(e.pointerId);
+            sfx.fabric?.();
+            return;
+          }
+          const cupAct = hitObj.userData?.cupAction;
+          if (cupAct === 'nextPage' || cupAct === 'previousPage') {
+            cup2034Scene.beginTurn(cupAct === 'nextPage' ? 1 : -1);
+            if (cup2034Scene.turn) cup2034Scene.turn.held = false;
+            sfx.fabric?.();
+            return;
+          }
+          if (cup2034Scene.handleClick?.(hitObj)) return;
         }
-        const cupAct = hitObj.userData?.cupAction;
-        if (cupAct === 'nextPage' || cupAct === 'previousPage') {
-          cup2034Scene.beginTurn(cupAct === 'nextPage' ? 1 : -1);
-          if (cup2034Scene.turn) cup2034Scene.turn.held = false;
-          sfx.fabric?.();
-          return;
-        }
-        if (cup2034Scene.handleClick?.(hitObj)) return;
       }
     }
     for (const inst of modularInteractives) {
@@ -2480,11 +2837,23 @@ async function boot() {
       if ((inst.state === 'ready' || inst.state === 'dormant') && inst.clickables.length) {
         const hits = raycaster.intersectObjects(inst.clickables, false);
         if (hits.length > 0) {
-          if (inst === seaBayScene && hits[0].object.userData?.seaBayAction === 'board_boat') {
+          const hitObj = hits[0].object;
+          if (inst === seaBayScene && hitObj.userData?.seaBayAction === 'board_boat') {
             handleEnterBoat('fp');
             return;
           }
-          if (inst.handleClick?.(hits[0].object, activeChar)) return;
+          if (hitObj.userData?.onStageClick?.()) return;
+          if (inst.handleClick?.(hitObj, activeChar)) {
+            if (inst === entranceScene && hitObj?.userData?.entranceAction === 'checkin') {
+              grantExplorationReward('exp_entrance_checkin', entranceScene.focusTarget);
+            } else if (inst === brandPlazaScene && hitObj?.userData?.brandAction === 'mascot_jump') {
+              grantExplorationReward('exp_honor_mascot', brandPlazaScene.focusTarget);
+            } else if (inst === dreamSpaceScene && hitObj?.userData?.dreamAction) {
+              grantExplorationReward('exp_dream_space', dreamSpaceScene.focusTarget);
+            }
+            return;
+          }
+          if (hitObj.userData?.action && inst.start?.(hitObj.userData.action)) return;
         }
       }
     }
@@ -2511,16 +2880,7 @@ async function boot() {
       }
     }
 
-    // 8. 乘车中按住拖拽自由环视 360°（按 F 或 Esc 下车）；第一视角下点击空地改为拖拽环顾四周
-    if (expeditionRailway.isRiding?.() || cameraMode === 'train_ride') {
-      hasMoveTarget = false;
-      pendingLockerOpen = false;
-      rideDragging = true;
-      rideLastX = e.clientX;
-      rideLastY = e.clientY;
-      renderer.domElement.setPointerCapture(e.pointerId);
-      return;
-    }
+    // 8. 第一视角下点击空地改为拖拽环顾四周
     if (cameraMode === 'first_person') {
       hasMoveTarget = false;
       pendingLockerOpen = false;
@@ -2555,22 +2915,12 @@ async function boot() {
       renderer.domElement.style.cursor = overviewMode ? 'grab' : 'default';
       return;
     }
-    if (activeSceneDrag === 'recruit') {
-      recruitScene.pointerUp?.();
-      activeSceneDrag = null;
-      renderer.domElement.style.cursor = 'default';
-      return;
-    }
     if (activeSceneDrag === 'cup2034') {
       if (cupDragKey) cup2034Scene.endDrag?.(cupDragKey);
       cupDragKey = null;
       activeSceneDrag = null;
       renderer.domElement.style.cursor = 'default';
       return;
-    }
-    if (rideDragging) {
-      rideDragging = false;
-      renderer.domElement.style.cursor = 'default';
     }
     if (boatDragging) {
       boatDragging = false;
@@ -2590,27 +2940,38 @@ async function boot() {
       overviewDragging = false;
       renderer.domElement.style.cursor = overviewMode ? 'grab' : 'default';
       if (overviewMode && overviewDragMoved < 8) {
+        setPointerNDC(e.clientX, e.clientY);
+        raycaster.setFromCamera(pointerNDC, getActiveCamera());
+        const thumbMeshes = ZONE04_IDS
+          .map((id) => stages[id]?.thumbProxy?.hitMesh)
+          .filter((h) => h && h.visible);
+        const tHits = thumbMeshes.length ? raycaster.intersectObjects(thumbMeshes, false) : [];
+        if (tHits.length > 0 && tHits[0].object.userData?.zone04ThumbId) {
+          handleQuickJump(tHits[0].object.userData.zone04ThumbId);
+          sfx.pop?.(2);
+          return;
+        }
         const pt = new THREE.Vector3();
         if (intersectGround(e.clientX, e.clientY, pt)) {
           const landing = clampToWalkableDisc(pt.clone(), walkRadius - 1);
           const tx = landing.x;
           const tz = landing.z;
-          // 优先检查是否点中了某个展区附近，若是则直接优雅传送至该展区站位点！
+          // 优先检查是否点中了某个展区附近，若是则直接平滑推近至该展区
           let nearestStage = null;
           let nearestD = 6.2;
           for (const { cfg, inst } of allStageEntries) {
+            if (cfg.id === 'cup2034') continue;
             const d = Math.hypot(tx - inst.cx, tz - inst.cz);
             if (d < nearestD) {
               nearestD = d;
               nearestStage = cfg.id;
             }
           }
-          setOverviewMode(false);
           if (nearestStage) {
             handleQuickJump(nearestStage);
           } else {
             activeChar.setPosition(tx, tz);
-            camRig.curTarget.set(tx, 0.45, tz);
+            setOverviewMode(false, { target: new THREE.Vector3(tx, 0.45, tz) });
           }
           sfx.pop?.(2);
         }
@@ -2621,7 +2982,7 @@ async function boot() {
       renderer.domElement.style.cursor = 'grab';
       if (inspectingGacha && !gachaUI.isOverlayOpen() && gachaDragMoved < 9) {
         setPointerNDC(e.clientX, e.clientY);
-        raycaster.setFromCamera(pointerNDC, camera);
+        raycaster.setFromCamera(pointerNDC, getActiveCamera());
         if (raycaster.intersectObjects(gachaScene.clickables, false).length > 0) {
           gachaUI.openPackOverlay();
         }
@@ -2636,9 +2997,7 @@ async function boot() {
     overviewDragging = false;
     freeOrbiting = false;
     fpDragging = false;
-    rideDragging = false;
     boatDragging = false;
-    if (activeSceneDrag === 'recruit') recruitScene.pointerUp?.();
     if (activeSceneDrag === 'cup2034' && cupDragKey) cup2034Scene.endDrag?.(cupDragKey);
     cupDragKey = null;
     activeSceneDrag = null;
@@ -2661,7 +3020,7 @@ async function boot() {
   renderer.domElement.addEventListener('wheel', (e) => {
     if (overviewMode) {
       e.preventDefault();
-      overviewZoom = THREE.MathUtils.clamp(overviewZoom * (e.deltaY > 0 ? 0.90 : 1.11), 0.10, 1.65);
+      overviewZoom = THREE.MathUtils.clamp(overviewZoom * (e.deltaY > 0 ? 0.90 : 1.11), 0.12, 1.65);
       return;
     }
     if (!inspectingGacha || gachaUI.isOverlayOpen()) return;
@@ -2697,71 +3056,16 @@ async function boot() {
   document.body.appendChild(roamZoneToast);
   const ROAM_ZONE_HINTS = [
     { id: 'entrance', x: entranceCfg.x, z: entranceCfg.z, r: 8.5, text: '📍 正在浏览：入园欢迎站' },
-    { id: 'gacha', x: gachaCfg.x, z: gachaCfg.z, r: 9.0, text: '📍 正在浏览：星光抽卡广场' },
+    { id: 'gacha', x: gachaCfg.x, z: gachaCfg.z, r: 8.5, text: '📍 正在浏览：星光抽卡广场' },
     { id: 'stadium_2034', x: stadium2034Cfg.x, z: stadium2034Cfg.z, r: 10.5, text: '📍 正在浏览：2034杯成长看台' },
-    { id: 'glory_2026', x: pitchCfg.x, z: pitchCfg.z, r: 10.0, text: '📍 正在浏览：2026荣耀展区' },
-    { id: 'brand_reserved', x: brandCfg.x, z: brandCfg.z, r: 8.6, text: '📍 正在浏览：同行者广场' },
-    { id: 'dream_space', x: dreamCfg.x, z: dreamCfg.z, r: 8.8, text: '📍 正在浏览：军工造梦大营地' },
+    { id: 'locker', x: lockerCfg.x, z: lockerCfg.z, r: 5.5, text: '📍 正在浏览：球队温馨更衣室' },
+    { id: 'trophy_gallery', x: trophyCfg?.x ?? 9.8, z: trophyCfg?.z ?? -5.8, r: 8.6, text: '📍 正在浏览：奖杯同行展示区' },
+    { id: 'brand_reserved', x: brandCfg.x, z: brandCfg.z, r: 8.6, text: '📍 正在浏览：品牌VI投票区' },
+    { id: 'dream_space', x: dreamCfg.x, z: dreamCfg.z, r: 8.6, text: '📍 正在浏览：军工造梦大营地' },
     ...(seaBayScene ? [{ id: 'sea_bay', x: seaBayScene.dockPosW.x, z: seaBayScene.dockPosW.z, r: 8.5, text: '⚓ 军工外海码头' }] : []),
-    { id: 'train_north', x: -5.0, z: -23.5, r: 16.5, text: '📍 正在浏览：十年远征列车' },
   ];
   let lastRoamZoneId = '';
   let roamZoneToastTimer = 0;
-
-  function handleAlightFromTrain({ nextCameraMode = 'roam' } = {}) {
-    const wasRiding = Boolean(expeditionRailway.isRiding?.());
-    const target = wasRiding ? expeditionRailway.getAlightTarget?.() : null;
-    if (wasRiding) {
-      expeditionRailway.alightTrain?.(activeChar);
-    }
-    if (target) {
-      activeChar.setPosition(target.x, target.z);
-      if (target.stageId) {
-        const stg = registry.stages.get(target.stageId);
-        if (stg) {
-          stg.triggerBuild?.();
-          playerStore.markStageVisited(target.stageId);
-          alightFocusTarget.set(stg.cx ?? target.x, 0.45, stg.cz ?? target.z);
-          alightFocusTimer = 1.65;
-          activeChar.faceTowards((stg.cx ?? target.x) - target.x, (stg.cz ?? target.z) - target.z);
-        }
-      }
-    }
-    cameraMode = nextCameraMode || 'roam';
-    topTools.setCameraModeActive?.(cameraMode);
-    if (cameraMode === 'first_person') {
-      if (overviewMode) setOverviewMode(false);
-      fpYaw = activeChar.heading || THREE.MathUtils.degToRad(-32);
-      fpPitch = -0.06;
-      hasMoveTarget = false;
-    } else {
-      if (activeChar) activeChar.root.visible = true;
-      if (cameraMode === 'free_explore') {
-        setOverviewMode(true);
-      } else if (overviewMode) {
-        setOverviewMode(false);
-      }
-    }
-    rideYawOffset = 0;
-    ridePitchOffset = -0.08;
-    fxParticles.burst(activeChar.position.x, 1.0, activeChar.position.z, 16);
-    sfx.pop?.(2);
-  }
-
-  expeditionRailway.onAlightRequest = () => handleAlightFromTrain();
-  expeditionRailway.onBoardStateChange = (riding) => {
-    if (riding && cameraMode !== 'train_ride') {
-      cameraMode = 'train_ride';
-      topTools.setCameraModeActive?.('train_ride');
-      rideYawOffset = 0;
-      ridePitchOffset = -0.08;
-      hasMoveTarget = false;
-      suspendDribble();
-    } else if (!riding && cameraMode === 'train_ride') {
-      cameraMode = 'roam';
-      topTools.setCameraModeActive?.('roam');
-    }
-  };
 
   window.addEventListener('keydown', (e) => {
     const tag = document.activeElement?.tagName;
@@ -2774,14 +3078,18 @@ async function boot() {
       if (homeIslandScene.isActive()) { exitHomeIsland(); return; }
       if (parkFlyover.isActive()) { parkFlyover.skip(); return; }
       if (seaBayScene?.isSailing?.()) { handleExitBoat(); return; }
-      if (expeditionRailway.isRiding?.() || cameraMode === 'train_ride') { handleAlightFromTrain(); return; }
       if (topTools.isPanelOpen()) { topTools.setPanelOpen(false); return; }
+      if (focusedExhibitId) { focusedExhibitId = null; return; }
       if (overviewMode) { setOverviewMode(false); return; }
       if (inspectingGacha) {
         if (gachaUI.isOverlayOpen()) gachaUI.closePackOverlay();
         else exitGachaCloseup();
         return;
       }
+    }
+    if (!e.repeat && appState === 'roam' && !overviewMode && focusedExhibitId && ZONE04_IDS.includes(focusedExhibitId) && !isSceneModalBusy()) {
+      if (e.code === 'ArrowLeft') { e.preventDefault(); exhibitNav.step(-1); return; }
+      if (e.code === 'ArrowRight') { e.preventDefault(); exhibitNav.step(1); return; }
     }
     if (appState === 'roam' && !e.repeat && !overviewMode && e.code === 'KeyE') {
       if (seatedCustomSeat) {
@@ -2831,33 +3139,6 @@ async function boot() {
       parkFlyover.skip();
       return;
     }
-    if (appState === 'roam' && !e.repeat && e.code === 'KeyF') {
-      if (expeditionRailway.isRiding?.() || cameraMode === 'train_ride') {
-        e.preventDefault();
-        handleAlightFromTrain();
-        return;
-      }
-      if (canRoam()) {
-        const nearSt = expeditionRailway.getNearestStation?.(activeChar.position, 8.2);
-        const tp = expeditionRailway.getTrainPose?.();
-        const nearTrain = tp?.pos && Math.hypot(activeChar.position.x - tp.pos.x, activeChar.position.z - tp.pos.z) < 7.5;
-        if (nearSt || nearTrain) {
-          e.preventDefault();
-          expeditionRailway.boardTrain?.(activeChar, nearSt ? nearSt.idx : -1);
-          rideYawOffset = 0;
-          ridePitchOffset = -0.08;
-          hasMoveTarget = false;
-          suspendDribble();
-          sfx.pop?.(3);
-          return;
-        }
-      }
-    }
-    if (appState === 'roam' && (expeditionRailway.isRiding?.() || cameraMode === 'train_ride') && e.code === 'Space') {
-      e.preventDefault();
-      handleAlightFromTrain();
-      return;
-    }
     if (appState === 'tutorial' && (e.code === 'Space' || e.code === 'Enter')) {
       e.preventDefault();
       closeTutorial();
@@ -2894,6 +3175,19 @@ async function boot() {
     syncCameraProjection(appState === 'cover' || appState === 'checking' ? 'cover' : 'roam');
   });
 
+  window.__LR_REWARDS__ = {
+    grantExploration: (taskId, label = '') => grantExplorationReward(taskId, null, label),
+    claimDailyLogin: () => playerStore.claimDailyTask('daily_login'),
+    claimDailyShare: () => playerStore.claimDailyTask('daily_share'),
+    claimDailyNews: () => playerStore.claimDailyTask('daily_news'),
+    claimSubmission: () => playerStore.claimSubmission(),
+    claimSubmissionAdopted: (submissionId) => playerStore.claimSubmissionAdopted(submissionId),
+    claimVersionReward: (versionId = 'version_museum_update', count = 5) => playerStore.claimVersionReward(versionId, count),
+    openQuestCenter: (tab = 'all') => questCenterUI.open(tab),
+    openOnboarding: () => onboardingGuide.open(0),
+    getSummary: () => playerStore.getRewardSummary(),
+  };
+
   // ==================== 实机 QA 多状态自动校验钩子 (?qa=...) ====================
   const qaMode = new URLSearchParams(window.location.search).get('qa');
   let qaFreeze = false;
@@ -2902,14 +3196,15 @@ async function boot() {
     const qaRes = await runQAHarness(qaMode, {
       scene, camera, cover, paper, setGroundTurfBlend, setHubWorldVisible,
       parkSceneryRoot, world, playableRoster, lyu, redPlayer,
-      spawnPos, camRig, allStageEntries, anniversaryBackdrops,
+      spawnPos, camRig, allStageEntries,
       stages, cfgs, bagUI, miniMap, topTools, gachaUI,
       portalBootIntro, dribbleSystem, playerStore, tutorialEl,
       MAP_LIMIT_X, MAP_LIMIT_Z, walkRadius,
       seaBayScene, perspCam, setGroundBayEnabled, handleEnterBoat, plazaPerimeterProps,
       homeIslandScene, enterHomeIsland, exitHomeIsland, studioCtrl,
       setBoatSailingNow: (v) => { boatSailingNow = Boolean(v); },
-      enterGachaCloseup, fitItalyCamera, syncCameraProjection, applyCameraTransform,
+      enterGachaCloseup, setOverviewMode, applyWorldDetailLevel, getBirdsEyePose,
+      syncCameraProjection, applyCameraTransform,
       f3Debug,
       openStarterPicker: (opts) => openStarterPickerRef?.(opts),
       getState: () => ({ appState, tutorialShown, overviewMode, cameraMode, activeChar, companionChar }),
@@ -2930,7 +3225,7 @@ async function boot() {
   applyCameraTransform();
   if (qaMode && qaMode !== 'cover') {
     worldLabels.update(activeChar.position);
-    renderer.render(scene, getActiveCamera());
+    renderer.render(scene, cameraForRender());
   }
 
   // ==================== 主渲染循环 ====================
@@ -2943,10 +3238,9 @@ async function boot() {
       miniMap.update(1.42);
       syncCameraProjection('roam');
       applyCameraTransform();
-      taoduScene?.party?.shake?.(getActiveCamera());
       worldLabels.update(activeChar.position);
       f3Debug.update();
-      renderer.render(scene, getActiveCamera());
+      renderer.render(scene, cameraForRender());
       return;
     }
     const elapsed = Math.max(0.001, (now - lastNow) / 1000);
@@ -2959,88 +3253,78 @@ async function boot() {
 
     // 1. 勾选框红勾描画阶段（0.32s）
     if (appState === 'checking') {
-      stateTimer += dt;
+      stateTimer += Math.min(0.45, elapsed);
       const p = Math.min(1, stateTimer / 0.26);
       cover.setCheckProgress(p);
       if (stateTimer >= 0.34) {
         appState = 'tilting';
         stateTimer = 0;
-        world.setStandeesVisible(true);
         playableRoster.forEach((ch, idx) => {
           const sp = initialSpawns.get(ch);
-          ch.root.visible = true;
+          ch.root.visible = ch === activeChar;
           ch.setPosition(sp.x, sp.z);
-          ch.heading = THREE.MathUtils.degToRad(-32 - idx * 6);
+          ch.heading = THREE.MathUtils.degToRad(-30 - idx * 6);
           ch.targetHeading = ch.heading;
-          ch.playGesture(idx === 0 ? 'hello' : 'wave', 2.4 + idx * 0.15);
+          if (ch === activeChar) ch.playGesture('hello', 2.4);
         });
         sfx.boing(1);
       }
     }
 
-    // 2. 1.2s 正俯视 → 2.5D 斜视角（Pitch 52° / Yaw -32°）平滑切入 + 封面淡出揭示中央抽卡广场 + 小将阵容弹性跳出！
+    // 2. 1.2s 正俯视 → 公园全局鸟瞰预览平滑切入（保留核心体块与区块分隔造景，隐藏零碎细节）
     if (appState === 'tilting') {
-      stateTimer += dt;
+      stateTimer += Math.min(0.45, elapsed);
       const u = Math.min(1, stateTimer / 1.2);
       const ease = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
 
-      // 封面平滑淡出，让出中心 (0, 0) 给中央球星抽卡孵化台！
       cover.setFade(Math.max(0, 1 - ease * 1.45));
       setGroundTurfBlend(paper, ease);
       if (!hubWorldRevealed && u > 0.14) {
         setHubWorldVisible(true);
         parkSceneryRoot.revealAllProps?.(true);
-        // 核心地标常驻展开，十周年车站大事记保持「到站后交互展开」的清爽秩序
-        const coreAlwaysBuilt = new Set([
-          'entrance', 'gacha', 'expedition', 'stadium_2034', 'cup2034',
-          'brand_reserved', 'dream_space', 'locker',
-        ]);
-        for (const { cfg, inst } of allStageEntries) {
-          if (!coreAlwaysBuilt.has(cfg.id)) continue;
-          if (inst === stadium2034Scene) stadium2034Scene.forceBuilt(2026);
+        for (const { inst } of allStageEntries) {
+          if (inst === stadium2034Scene) stadium2034Scene.forceBuilt?.(2026);
           else inst.forceBuilt?.();
         }
-        anniversaryBackdrops.forEach((b) => b.forceBuilt());
+        applyWorldDetailLevel(0);
       }
 
-      const defCam = manifest.defaultCamera || { pitchDeg: 52, yawDeg: -32, zoom: 1.06 };
-      camRig.curPitch = THREE.MathUtils.lerp(90, defCam.pitchDeg, ease);
-      camRig.curYaw = THREE.MathUtils.lerp(0, defCam.yawDeg, ease);
-      camRig.curZoom = THREE.MathUtils.lerp(1.0, defCam.zoom ?? 1.06, ease);
-      // 刚进门聚焦南门与选人广场，并隐约望见远处中央抽卡塔一角（不一眼看穿全图）
+      const birdsEye = getBirdsEyePose();
+      camRig.curPitch = THREE.MathUtils.lerp(90, birdsEye.pitchDeg, ease);
+      camRig.curYaw = THREE.MathUtils.lerp(0, birdsEye.yawDeg, ease);
+      camRig.curZoom = Math.exp(THREE.MathUtils.lerp(0, Math.log(Math.max(0.10, birdsEye.zoom)), ease));
       camRig.curTarget.set(
-        THREE.MathUtils.lerp(0, spawnPos.x + 0.8, ease),
+        THREE.MathUtils.lerp(0, birdsEye.target.x, ease),
         THREE.MathUtils.lerp(0, 0.45, ease),
-        THREE.MathUtils.lerp(-0.35, spawnPos.z - 1.4, ease)
+        THREE.MathUtils.lerp(-0.35, birdsEye.target.z, ease)
       );
-      camRig.goalPitch = defCam.pitchDeg;
-      camRig.goalYaw = defCam.yawDeg;
-      camRig.goalZoom = defCam.zoom ?? 1.06;
+      camRig.goalPitch = birdsEye.pitchDeg;
+      camRig.goalYaw = birdsEye.yawDeg;
+      camRig.goalZoom = birdsEye.zoom;
       camRig.goalTarget.copy(camRig.curTarget);
 
-      playableRoster.forEach((ch, idx) => {
-        const popU = THREE.MathUtils.clamp((stateTimer - 0.10 - idx * 0.06) / 0.68, 0, 1);
+      if (activeChar) {
+        const popU = THREE.MathUtils.clamp((stateTimer - 0.10) / 0.68, 0, 1);
         const elastic = popU <= 0 ? 0 : (popU >= 1 ? 1 : Math.pow(2, -8 * popU) * Math.sin((popU * 9 - 0.75) * 2.094) + 1);
-        ch.visibleScale = Math.max(0.001, elastic);
-        ch.body.position.y = Math.sin(popU * Math.PI) * 0.72;
-      });
+        activeChar.visibleScale = Math.max(0.001, elastic);
+        activeChar.body.position.y = Math.sin(popU * Math.PI) * 0.72;
+      }
 
       syncCameraProjection('roam');
       applyCameraTransform();
-      taoduScene?.party?.shake?.(getActiveCamera());
 
       if (u >= 1) {
         cover.setFade(0);
         playableRoster.forEach((ch) => { ch.visibleScale = 1; });
-        if (!tutorialShown) {
-          tutorialShown = true;
-          appState = 'tutorial';
-          tutorialEl.classList.add('visible');
-          tutorialEl.setAttribute('aria-hidden', 'false');
-        } else {
-          appState = 'roam';
-          bagUI.setVisible(true);
-          miniMap.setVisible(true);
+        tutorialShown = true;
+        appState = 'roam';
+        setOverviewMode(true, { instant: true, force: true });
+        if (!qaModeParam && !playerStore.hasGranted('onboarding_guide')) {
+          setTimeout(() => {
+            if (!onboardingGuide.isOpen() && !questCenterUI.isOpen()) {
+              onboardingGuide.open(0);
+            }
+          }, 550);
         }
       }
     }
@@ -3056,6 +3340,7 @@ async function boot() {
         const sx = (jPos.x * 0.5 + 0.5) * window.innerWidth;
         const sy = (-jPos.y * 0.5 + 0.5) * window.innerHeight;
         lockerScene.consumeCabinetJersey();
+        grantExplorationReward('exp_locker_jersey', lockerScene.jerseyWorldPos);
         bagUI.playJerseyShowcase({
           startScreenX: sx,
           startScreenY: sy,
@@ -3282,14 +3567,12 @@ async function boot() {
       }
     }
 
-    // 检测踢出的自由足球是否命中中央扭蛋塔小球门或清华园铜铃彩蛋
+    // 检测踢出的自由足球是否命中中央扭蛋塔小球门
     if (dribbleSystem.projectiles && dribbleSystem.projectiles.length) {
       const gGoal = gachaScene.getGoalTargetWorld();
-      const tBell = tsinghuaScene.getBellWorldPos?.();
       for (const shot of dribbleSystem.projectiles) {
         if (!shot.group.visible) {
           shot._hitGacha = false;
-          shot._hitBell = false;
           continue;
         }
         if (!shot._hitGacha && Math.hypot(shot.pos.x - gGoal.x, shot.pos.z - gGoal.z) < gGoal.r) {
@@ -3297,26 +3580,14 @@ async function boot() {
           shot.group.visible = false;
           gachaScene.triggerShootSpin();
         }
-        if (tBell && !shot._hitBell && Math.hypot(shot.pos.x - tBell.x, shot.pos.z - tBell.z) < 2.2) {
-          shot._hitBell = true;
-          tsinghuaScene.ringBell?.();
-        }
       }
     }
 
-    // 5. 更新全部场景与角色动画（含 3 处球衣变身站检测）
-    const readyOutfitStation = appState === 'roam' ? outfitShow.readyStation(activeChar) : null;
-    if (readyOutfitStation) {
-      hasMoveTarget = false;
-      outfitShow.start(readyOutfitStation, activeChar, THREE.MathUtils.degToRad(camRig.curYaw));
-    }
-    const outfitCam = outfitShow.update(dt, now * 0.001, appState === 'roam', Math.min(0.12, elapsed));
-    const expeditionCam = expeditionRailway.update(dt, appState === 'roam' ? activeChar : null);
+    // 5. 更新全部场景与角色动画
     parkSceneryRoot.updateProps?.(dt);
     plazaPerimeterProps?.update?.(dt);
     studioCtrl?.updateCustomProps?.(dt);
     fxParticles.update(dt);
-    trainRidingNow = Boolean(appState === 'roam' && expeditionRailway.isRiding?.());
     boatSailingNow = Boolean(appState === 'roam' && seaBayScene?.isSailing?.());
     if (boatSailingNow) {
       let throttle = 0;
@@ -3332,17 +3603,7 @@ async function boot() {
     } else {
       seaBayScene?.setBoatInput?.({ throttle: 0, steer: 0 });
     }
-    if (trainRidingNow) {
-      const rPos = expeditionRailway.getTrainRiderWorldPos?.();
-      if (rPos) {
-        activeChar.position.x = rPos.x;
-        activeChar.position.z = rPos.z;
-      }
-      hasMoveTarget = false;
-      moving = false;
-      speedNorm = 0;
-    }
-    // 家园通知条自动淡出 + 实体传送门提示（先于底部 F/E 提示计算，确保底部居中同一时间最多只显示 1 条提示）
+    // 家园通知条自动淡出 + 实体传送门提示
     if (homeToastTimer > 0) {
       homeToastTimer -= dt;
       if (homeToastTimer <= 0) homeToastEl.style.opacity = '0';
@@ -3352,7 +3613,7 @@ async function boot() {
     }
     homeIslandScene.update(dt, now * 0.001);
 
-    const hudFree = canRoam() && !boatSailingNow && !trainRidingNow && cameraMode !== 'train_ride' && !expeditionRailway.tourActive && !overviewMode && !inspectingGacha && !gachaUI.isOverlayOpen() && !parkFlyover.isActive() && !portalBootIntro.isActive() && !getStoryDialogueUI().isOpen();
+    const hudFree = canRoam() && !boatSailingNow && !overviewMode && !inspectingGacha && !gachaUI.isOverlayOpen() && !parkFlyover.isActive() && !portalBootIntro.isActive() && !getStoryDialogueUI().isOpen();
     if (hudFree) {
       if (homeIslandScene.isActive()) {
         if (homeIslandScene.isNearExitPortal?.(activeChar.position)) {
@@ -3380,27 +3641,18 @@ async function boot() {
     }
     const homePortalPromptShown = homePortalPromptEl.style.display !== 'none';
 
-    // 底部 F / E 键上车 / 登船 / 落座悬浮提示（与乘车控制栏、全线巡礼横幅、航海栏、家园入口及剧情对话互斥）
-    if (appState === 'roam' && !boatSailingNow && !trainRidingNow && cameraMode !== 'train_ride' && !expeditionRailway.tourActive && !overviewMode && !inspectingGacha && !gachaUI.isOverlayOpen() && !parkFlyover.isActive() && !portalBootIntro.isActive() && !getStoryDialogueUI().isOpen() && !homePortalPromptShown) {
+    // 底部 E 键登船 / 落座悬浮提示
+    if (appState === 'roam' && !boatSailingNow && !overviewMode && !inspectingGacha && !gachaUI.isOverlayOpen() && !parkFlyover.isActive() && !portalBootIntro.isActive() && !getStoryDialogueUI().isOpen() && !homePortalPromptShown) {
       if (seatedCustomSeat) {
         trainFPrompt.textContent = `🪑 ${seatedCustomSeat.label || '已落座打卡'} · 按 WASD / E / 点击地面起身`;
         trainFPrompt.style.display = 'inline-flex';
       } else if (canRoam()) {
-        const nearSt = expeditionRailway.getNearestStation?.(activeChar.position, 8.2);
-        const tp = expeditionRailway.getTrainPose?.();
-        const nearTrain = tp?.pos && Math.hypot(activeChar.position.x - tp.pos.x, activeChar.position.z - tp.pos.z) < 7.5;
         const nearDock = seaBayScene?.isNearDock?.(activeChar.position, 5.2);
         const nearSeat = hubWorldRevealed && !studioCtrl?.isEditDragActive?.()
           ? studioCtrl?.getNearestCustomSeat?.(activeChar.position, 2.6)
           : null;
         if (nearDock) {
           trainFPrompt.textContent = '⚓ 军工外海码头 · 按 E 键或点击码头/小船第一视角出海';
-          trainFPrompt.style.display = 'inline-flex';
-        } else if (nearSt || nearTrain) {
-          const stDef = nearSt?.st?.def;
-          trainFPrompt.textContent = stDef
-            ? `🚂 ${stDef.title}站 · 按 F 键乘坐十周年远征列车`
-            : '🚂 按 F 键乘坐十周年远征列车';
           trainFPrompt.style.display = 'inline-flex';
         } else if (nearSeat) {
           trainFPrompt.textContent = `🪑 ${nearSeat.label || '打卡落座'} · 按 E 键或点击落座`;
@@ -3415,8 +3667,12 @@ async function boot() {
       trainFPrompt.style.display = 'none';
     }
 
-    // 自由漫游区域提示条更新（与乘车、航海、家园提示、剧情对话互斥避免同位置堆叠）
-    if (canRoam() && !homeIslandScene.isActive() && !trainRidingNow && !boatSailingNow && cameraMode !== 'train_ride' && !expeditionRailway.tourActive && !overviewMode && !inspectingGacha && !parkFlyover.isActive() && !portalBootIntro.isActive() && !getStoryDialogueUI().isOpen() && homeToastTimer <= 0) {
+    // 自由漫游区域提示条更新（若当前展区正展示顶部 EventLabels 里程碑碑牌，则让位隐藏以免重叠）
+    const nearAnyExhibit = exhibitStageEntries.some(({ cfg, inst }) => (
+      inst.state !== 'dormant' &&
+      Math.hypot(activeChar.position.x - inst.cx, activeChar.position.z - inst.cz) < (cfg.id === 'cup2034' ? 10.5 : (cfg.focusRadius || 5.8))
+    ));
+    if (canRoam() && !nearAnyExhibit && !homeIslandScene.isActive() && !boatSailingNow && !overviewMode && !inspectingGacha && !parkFlyover.isActive() && !portalBootIntro.isActive() && !getStoryDialogueUI().isOpen() && homeToastTimer <= 0) {
       let curZ = null;
       for (const zDef of ROAM_ZONE_HINTS) {
         if (Math.hypot(activeChar.position.x - zDef.x, activeChar.position.z - zDef.z) < zDef.r) {
@@ -3426,7 +3682,9 @@ async function boot() {
       }
       if (curZ && curZ.id !== lastRoamZoneId) {
         lastRoamZoneId = curZ.id;
-        roamZoneToast.textContent = curZ.text;
+        const compactCamp = curZ.id === 'dream_space' && window.innerHeight < 570;
+        roamZoneToast.style.left = compactCamp ? 'calc(50% - 19px)' : '50%';
+        roamZoneToast.textContent = compactCamp ? '点展柜看大图' : curZ.text;
         roamZoneToast.style.opacity = '1';
         roamZoneToast.style.transform = 'translateX(-50%) translateY(0)';
         roamZoneToastTimer = 3.6;
@@ -3446,9 +3704,7 @@ async function boot() {
     if (appState === 'roam') {
       activeChar.root.visible = (cameraMode !== 'first_person' && !isBoatFPCam()) || overviewMode || inspectingGacha;
     }
-    const italyFlipCam = italyFlipScene.update(Math.min(0.12, elapsed), appState === 'roam' ? activeChar : null);
     gachaScene.update(dt, activeChar);
-    const shotCam = pitchScene.update(dt, activeChar);
     const nearLocker = Math.hypot(activeChar.position.x - lockerScene.cx, activeChar.position.z - lockerScene.cz) < (lockerCfg.focusRadius || 5.2);
     lockerScene.update(dt, nearLocker);
     let seaBayCam = null;
@@ -3456,24 +3712,28 @@ async function boot() {
       const resCam = inst.update(dt, appState === 'roam' ? activeChar : null);
       if (inst === seaBayScene && resCam) seaBayCam = resCam;
     }
+    northRailway?.update(dt);
 
-    // 同步左上角手绘小地图与右上角全景俯瞰/光效调节按钮显隐
+    // 同步奶油玻璃全园 HUD 与按需展开的导览图
     const pickingNow = starterPicker.isActive();
     const inHome = homeIslandScene.isActive();
-    const showTopTools = appState === 'roam' && !inHome && !pickingNow && !gachaUI.isOverlayOpen() && !portalBootIntro.isActive() && !parkFlyover.isActive();
+    const showTopTools = appState === 'roam' && !inHome && !pickingNow && !inspectingGacha && !gachaUI.isOverlayOpen() && !portalBootIntro.isActive() && !parkFlyover.isActive();
     topTools.setVisible(showTopTools);
-    const showMiniMap = appState === 'roam' && !inHome && !pickingNow && !overviewMode && !inspectingGacha && !expeditionRailway.tourActive && !gachaUI.isOverlayOpen();
+    if (showTopTools) {
+      const visitedCount = (playerStore.profile?.visitedStages || []).length;
+      const tickets = playerStore.getGachaTickets?.() ?? 0;
+      const serial = playerStore.profile?.serialNo || 'NO.002026';
+      topTools.updateStats?.({ serial, collected: visitedCount, total: 16, tickets });
+    }
+    const showBagUI = appState === 'roam' && !inHome && !pickingNow && !inspectingGacha && !gachaUI.isOverlayOpen() && !portalBootIntro.isActive() && !parkFlyover.isActive();
+    bagUI.setVisible(showBagUI);
+    const showMiniMap = appState === 'roam' && !inHome && !pickingNow && !inspectingGacha && !gachaUI.isOverlayOpen() && !portalBootIntro.isActive() && !parkFlyover.isActive();
     miniMap.setVisible(showMiniMap);
     if (showMiniMap) miniMap.update(now * 0.001);
 
-    if (pitchScene.state === 'shooting') {
-      moving = pitchScene.kickerWalking;
-      speedNorm = moving ? 1.0 : 0;
-    }
-
     const yawRadNow = THREE.MathUtils.degToRad(camRig.curYaw);
     if (activeChar.root.visible) {
-      activeChar.update(dt, moving, speedNorm, yawRadNow, dribbleSystem.active && pitchScene.state !== 'shooting');
+      activeChar.update(dt, moving, speedNorm, yawRadNow, dribbleSystem.active);
     }
     for (const ch of playableRoster) {
       if (ch !== activeChar && ch.root.visible) {
@@ -3482,7 +3742,6 @@ async function boot() {
       }
     }
     world.update(dt, activeChar.root.visible ? activeChar.position : null);
-    taoduScene?.updateVisitor?.(redPlayer, appState === 'roam' && !homeIslandScene.isActive() && !overviewMode);
 
     if (rippleMesh.visible) {
       rippleAge += dt;
@@ -3505,9 +3764,6 @@ async function boot() {
     }
     if (appState === 'roam' || appState === 'tutorial') {
       let damp = 5.5;
-      if (alightFocusTimer > 0) {
-        alightFocusTimer = Math.max(0, alightFocusTimer - dt);
-      }
       if (customPropFocus) {
         customPropFocus.timer -= dt;
         if (customPropFocus.timer <= 0) customPropFocus = null;
@@ -3530,46 +3786,12 @@ async function boot() {
         camRig.goalZoom = customPropFocus.zoom;
         camRig.goalTarget.copy(customPropFocus.target);
         damp = customPropFocus.damp || 5.2;
-      } else if (alightFocusTimer > 0 && appState === 'roam' && !overviewMode && !inspectingGacha) {
-        camRig.goalPitch = 45;
-        camRig.goalYaw = -28;
-        camRig.goalZoom = 0.88;
-        camRig.goalTarget.lerpVectors(
-          new THREE.Vector3(activeChar.position.x, 0.45, activeChar.position.z),
-          alightFocusTarget,
-          0.62
-        );
-        damp = 4.6;
-      } else if (outfitCam) {
-        camRig.goalPitch = outfitCam.pitchDeg;
-        camRig.goalYaw = outfitCam.yawDeg;
-        camRig.goalZoom = outfitCam.zoom;
-        camRig.goalTarget.copy(outfitCam.target);
-        damp = outfitCam.damp || 8.0;
-      } else if (shotCam) {
-        camRig.goalPitch = shotCam.pitchDeg;
-        camRig.goalYaw = shotCam.yawDeg;
-        camRig.goalZoom = shotCam.zoom;
-        camRig.goalTarget.copy(shotCam.target);
-        damp = shotCam.damp || 6.0;
       } else if (seaBayCam) {
         camRig.goalPitch = seaBayCam.pitchDeg;
         camRig.goalYaw = seaBayCam.yawDeg;
         camRig.goalZoom = seaBayCam.zoom;
         camRig.goalTarget.copy(seaBayCam.target);
         damp = seaBayCam.damp || 5.5;
-      } else if (italyFlipCam && !overviewMode && !inspectingGacha && !expeditionCam) {
-        camRig.goalPitch = italyFlipCam.pitchDeg;
-        camRig.goalYaw = italyFlipCam.yawDeg;
-        camRig.goalZoom = fitItalyCamera(italyFlipCam.zoom);
-        camRig.goalTarget.copy(italyFlipCam.target);
-        damp = italyFlipCam.damp || 5.2;
-      } else if (expeditionCam) {
-        camRig.goalPitch = expeditionCam.pitchDeg;
-        camRig.goalYaw = expeditionCam.yawDeg;
-        camRig.goalZoom = expeditionCam.zoom;
-        camRig.goalTarget.copy(expeditionCam.target);
-        damp = expeditionCam.damp || 5.5;
       } else if (overviewMode) {
         camRig.goalPitch = freePitch;
         camRig.goalYaw = freeYaw;
@@ -3603,7 +3825,7 @@ async function boot() {
           entry.inst.forceBuilt?.();
           camRig.goalPitch = entry.cfg.cam.pitchDeg;
           camRig.goalYaw = entry.cfg.cam.yawDeg;
-          camRig.goalZoom = entry.cfg.id === 'italy_flip' ? fitItalyCamera(entry.cfg.cam.zoom) : entry.cfg.cam.zoom;
+          camRig.goalZoom = entry.cfg.cam.zoom;
           camRig.goalTarget.copy(entry.inst.focusTarget);
           damp = 7.0;
         }
@@ -3614,57 +3836,43 @@ async function boot() {
         camRig.goalZoom = ccam.zoom;
         camRig.goalTarget.copy(ccam.target);
         damp = ccam.damp || 6.5;
-      } else if (
-        (
-          (viennaScene?.shot && ((viennaScene.busT >= 0 && viennaScene.busT < 9.0) || (viennaScene.mapT >= 0 && viennaScene.mapT < 6.0))) ||
-          (kohlerScene?.shot && ((kohlerScene.bannerT >= 0 && kohlerScene.bannerT < 6.0) || (kohlerScene.scoreT >= 0 && kohlerScene.scoreT < 5.0)))
-        ) && !overviewMode && !inspectingGacha && !homeIslandScene.isActive() && !expeditionCam && !italyFlipCam
-      ) {
-        const sc =
-          (viennaScene?.shot && ((viennaScene.busT >= 0 && viennaScene.busT < 9.0) || (viennaScene.mapT >= 0 && viennaScene.mapT < 6.0)))
-            ? viennaScene.shot
-            : kohlerScene.shot;
-        camRig.goalPitch = sc.pitchDeg;
-        camRig.goalYaw = sc.yawDeg;
-        camRig.goalZoom = sc.zoom;
-        camRig.goalTarget.copy(sc.target);
-        damp = sc.damp || 3.0;
       } else if (appState === 'roam') {
         let activeStageEntry = null;
-        let bestDist = Infinity;
-        for (const entry of allStageEntries) {
-          const { cfg, inst } = entry;
-          if (inst.state === 'dormant' || inst.state === 'collapsing') continue;
-          const d = Math.hypot(activeChar.position.x - inst.cx, activeChar.position.z - inst.cz);
-          if (d < (cfg.focusRadius || 5.2) && d < bestDist) {
-            bestDist = d;
-            activeStageEntry = entry;
+        if (focusedExhibitId) {
+          if (focusedExhibitId === 'cup2034' && cup2034Scene) {
+            activeStageEntry = { cfg: stadium2034Cfg, inst: cup2034Scene };
+          } else {
+            activeStageEntry = allStageEntries.find((e) => e.cfg.id === focusedExhibitId) || null;
+          }
+        }
+        if (!activeStageEntry) {
+          let bestDist = Infinity;
+          for (const entry of allStageEntries) {
+            const { cfg, inst } = entry;
+            if (inst.state === 'dormant' || inst.state === 'collapsing') continue;
+            const d = Math.hypot(activeChar.position.x - inst.cx, activeChar.position.z - inst.cz);
+            if (d < (cfg.focusRadius || 5.2) && d < bestDist) {
+              bestDist = d;
+              activeStageEntry = entry;
+            }
           }
         }
 
-        if (activeStageEntry) {
+        if (activeStageEntry && !window.__STUDIO_OPEN__?.()) {
           const { cfg, inst } = activeStageEntry;
           camRig.goalPitch = cfg.cam.pitchDeg;
           camRig.goalYaw = cfg.cam.yawDeg;
-          camRig.goalZoom = cfg.id === 'italy_flip' ? fitItalyCamera(cfg.cam.zoom) : cfg.cam.zoom;
+          camRig.goalZoom = cfg.cam.zoom;
           camRig.goalTarget.lerpVectors(
             new THREE.Vector3(activeChar.position.x, 0.45, activeChar.position.z),
             inst.focusTarget,
             cfg.cam.blend ?? 0.64
           );
           damp = 3.8;
-        } else {
-          // 靠近已展开的远征铁路站台时轻微放低视角增强微缩模型沉浸感
-          let nearAnyStation = false;
-          for (const st of expeditionRailway.stations) {
-            if (st.built && Math.hypot(activeChar.position.x - st.areaX, activeChar.position.z - st.areaZ) < 6.0) {
-              nearAnyStation = true;
-              break;
-            }
-          }
-          camRig.goalPitch = nearAnyStation ? 44 : manifest.defaultCamera.pitchDeg;
+        } else if (!activeStageEntry) {
+          camRig.goalPitch = manifest.defaultCamera.pitchDeg;
           camRig.goalYaw = manifest.defaultCamera.yawDeg;
-          camRig.goalZoom = nearAnyStation ? 1.04 : manifest.defaultCamera.zoom;
+          camRig.goalZoom = manifest.defaultCamera.zoom;
           if (dribbleSystem.active) {
             camRig.goalTarget.set(
               THREE.MathUtils.lerp(activeChar.position.x, dribbleSystem.pos.x, 0.18),
@@ -3678,18 +3886,63 @@ async function boot() {
         }
       }
 
-      camRig.curPitch = THREE.MathUtils.damp(camRig.curPitch, camRig.goalPitch, damp, dt);
-      camRig.curYaw = THREE.MathUtils.damp(camRig.curYaw, camRig.goalYaw, damp, dt);
-      camRig.curZoom = THREE.MathUtils.damp(camRig.curZoom, camRig.goalZoom, damp, dt);
-      camRig.curTarget.x = THREE.MathUtils.damp(camRig.curTarget.x, camRig.goalTarget.x, damp, dt);
-      camRig.curTarget.y = THREE.MathUtils.damp(camRig.curTarget.y, camRig.goalTarget.y, damp, dt);
-      camRig.curTarget.z = THREE.MathUtils.damp(camRig.curTarget.z, camRig.goalTarget.z, damp, dt);
+      if (dollyTransition.active) {
+        dollyTransition.t += dt;
+        const wallElapsed = dollyTransition.startMs > 0 && Number.isFinite(now)
+          ? Math.max(0, (now - dollyTransition.startMs) / 1000)
+          : dollyTransition.t;
+        const u = Math.min(1, Math.max(dollyTransition.t, wallElapsed) / Math.max(0.01, dollyTransition.dur));
+        const ease = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+        const pitchDip = dollyTransition.toOverview
+          ? 1.6 * Math.sin(u * Math.PI)
+          : -2.4 * Math.sin(u * Math.PI);
+        camRig.curPitch = THREE.MathUtils.lerp(dollyTransition.fromPitch, dollyTransition.toPitch, ease) + pitchDip;
+        camRig.curYaw = THREE.MathUtils.lerp(dollyTransition.fromYaw, dollyTransition.toYaw, ease);
+        camRig.curZoom = Math.exp(THREE.MathUtils.lerp(
+          Math.log(Math.max(0.08, dollyTransition.fromZoom)),
+          Math.log(Math.max(0.08, dollyTransition.toZoom)),
+          ease
+        ));
+        camRig.curTarget.lerpVectors(dollyTransition.fromTarget, dollyTransition.toTarget, ease);
+        camRig.goalPitch = dollyTransition.toPitch;
+        camRig.goalYaw = dollyTransition.toYaw;
+        camRig.goalZoom = dollyTransition.toZoom;
+        camRig.goalTarget.copy(dollyTransition.toTarget);
+        const detTarget = dollyTransition.toOverview
+          ? (overviewShowAllDetails ? 1 : 0)
+          : 1;
+        const detT = dollyTransition.toOverview
+          ? THREE.MathUtils.smoothstep(u, 0.05, 0.72)
+          : THREE.MathUtils.smoothstep(u, 0.20, 0.92);
+        applyWorldDetailLevel(THREE.MathUtils.lerp(dollyTransition.detailFrom, detTarget, detT));
+        if (u >= 1) {
+          dollyTransition.active = false;
+          camRig.curPitch = camRig.goalPitch;
+          camRig.curYaw = camRig.goalYaw;
+          camRig.curZoom = camRig.goalZoom;
+          camRig.curTarget.copy(camRig.goalTarget);
+          applyWorldDetailLevel(detTarget);
+        }
+      } else {
+        camRig.curPitch = THREE.MathUtils.damp(camRig.curPitch, camRig.goalPitch, damp, dt);
+        camRig.curYaw = THREE.MathUtils.damp(camRig.curYaw, camRig.goalYaw, damp, dt);
+        camRig.curZoom = THREE.MathUtils.damp(camRig.curZoom, camRig.goalZoom, damp, dt);
+        camRig.curTarget.x = THREE.MathUtils.damp(camRig.curTarget.x, camRig.goalTarget.x, damp, dt);
+        camRig.curTarget.y = THREE.MathUtils.damp(camRig.curTarget.y, camRig.goalTarget.y, damp, dt);
+        camRig.curTarget.z = THREE.MathUtils.damp(camRig.curTarget.z, camRig.goalTarget.z, damp, dt);
+      }
 
       syncCameraProjection('roam');
       applyCameraTransform();
-      taoduScene?.party?.shake?.(getActiveCamera());
 
-      // 第一视角 & 乘车观景 & 航海第一视角 3D 透视同步
+      if (overviewMode && !dollyTransition.active) {
+        const targetDetail = overviewShowAllDetails ? 1 : THREE.MathUtils.smoothstep(camRig.curZoom, 0.30, 0.54);
+        if (Math.abs(targetDetail - worldDetailLevel) > 0.015) {
+          applyWorldDetailLevel(targetDetail);
+        }
+      }
+
+      // 第一视角 & 航海第一视角 3D 透视同步
       const activeCam = getActiveCamera();
       if (activeCam === perspCam) {
         if (isBoatFPCam()) {
@@ -3706,7 +3959,7 @@ async function boot() {
             bp.pos.y + ly * 16.0,
             bp.pos.z + lz * 16.0
           );
-        } else if (cameraMode === 'first_person' && !trainRidingNow) {
+        } else if (cameraMode === 'first_person') {
           const cy = Math.cos(fpPitch);
           const fx = Math.sin(fpYaw) * cy;
           const fy = Math.sin(fpPitch);
@@ -3717,35 +3970,193 @@ async function boot() {
             perspCam.position.y + fy * 12.0,
             perspCam.position.z + fz * 12.0
           );
-        } else if (cameraMode === 'train_ride' || trainRidingNow) {
-          const tp = expeditionRailway.getTrainPose?.();
-          if (tp?.pos) {
-            const baseYaw = Math.atan2(tp.tangent.x, tp.tangent.z);
-            const lookYaw = baseYaw + rideYawOffset;
-            const cy = Math.cos(ridePitchOffset);
-            const lx = Math.sin(lookYaw) * cy;
-            const ly = Math.sin(ridePitchOffset);
-            const lz = Math.cos(lookYaw) * cy;
-            perspCam.position.set(tp.pos.x - tp.tangent.x * 1.2, 2.25, tp.pos.z - tp.tangent.z * 1.2);
-            perspCam.lookAt(
-              perspCam.position.x + lx * 14.0,
-              perspCam.position.y + ly * 14.0,
-              perspCam.position.z + lz * 14.0
-            );
-          }
         }
       }
       worldLabels.update(activeChar.position);
-      italyFlipScene.celebration.shake(activeCam);
+
+      // 04 远征列车 & 2034杯「缩略切换 + 聚焦隔离模式」逐帧同步
+      if (hubWorldRevealed && appState === 'roam') {
+        if (!overviewMode && !homeIslandScene.isActive() && !inspectingGacha && !isSceneModalBusy()) {
+          if (!focusedExhibitId) {
+            for (const id of ZONE04_IDS) {
+              const st = stages[id];
+              if (st && Math.hypot(activeChar.position.x - st.cx, activeChar.position.z - st.cz) < 3.1) {
+                focusedExhibitId = id;
+                break;
+              }
+            }
+          } else if (!hasMoveTarget) {
+            const focInst = focusedExhibitId === 'cup2034' ? cup2034Scene : stages[focusedExhibitId];
+            const exitDist = focusedExhibitId === 'cup2034' ? 12.0 : 6.8;
+            if (focInst && Math.hypot(activeChar.position.x - focInst.cx, activeChar.position.z - focInst.cz) > exitDist) {
+              focusedExhibitId = null;
+            }
+          }
+        }
+        const effectiveFocus = (!overviewMode && !homeIslandScene.isActive() && !inspectingGacha) ? focusedExhibitId : null;
+        for (const id of ZONE04_IDS) {
+          const inst = stages[id];
+          if (!inst) continue;
+          const showThumb = effectiveFocus === null;
+          const showFull = effectiveFocus === id;
+          if (inst.thumbProxy) {
+            const prevT = inst.thumbProxy.alpha;
+            const nextT = THREE.MathUtils.damp(prevT, showThumb ? 1 : 0, 12, dt);
+            inst.thumbProxy.setVisibilityFactor(nextT);
+            if (inst.thumbProxy.root?.userData?.studioHidden) {
+              inst.thumbProxy.root.visible = false;
+            }
+          }
+          const wasFullVisible = inst.root ? inst.root.visible : Boolean(inst.visible);
+          setExhibitFullVisible(inst, showFull);
+          if (showFull && !wasFullVisible) {
+            inst.setDetailLevel?.(1);
+          }
+        }
+        // 轻柔交叉淡入淡出缓冲 + 保持北弧铁轨与远景绿树微露，避免跳脱成孤立虚空
+        if (effectiveFocus !== lastVeilFocus) {
+          pulseSceneCrossfade();
+          lastVeilFocus = effectiveFocus;
+        }
+        const isolatingZ04 = Boolean(effectiveFocus && ZONE04_IDS.includes(effectiveFocus) && stages[effectiveFocus]);
+        const isolatingCup = effectiveFocus === 'cup2034';
+        const hideOtherParkRegions = isolatingZ04 || isolatingCup;
+        if (isolatingCup && districtGroundsRoot?.setDetailLevel) {
+          districtGroundsRoot.setDetailLevel(1);
+        }
+        const nearDream = !overviewMode && !hideOtherParkRegions && dreamSpaceScene
+          && Math.hypot(activeChar.position.x - dreamSpaceScene.cx, activeChar.position.z - dreamSpaceScene.cz) < 7.6;
+        const nearTrophy = !overviewMode && !hideOtherParkRegions && trophyGalleryScene
+          && Math.hypot(activeChar.position.x - trophyGalleryScene.cx, activeChar.position.z - trophyGalleryScene.cz) < 7.8;
+        const nearBrand = !overviewMode && !hideOtherParkRegions && brandPlazaScene
+          && Math.hypot(activeChar.position.x - brandPlazaScene.cx, activeChar.position.z - brandPlazaScene.cz) < 6.4;
+        const lockerDist = lockerScene ? Math.hypot(activeChar.position.x - lockerScene.cx, activeChar.position.z - lockerScene.cz) : 99;
+        // 2034杯大视角缩略足球慢速旋转
+        if (overviewMode && districtGroundsRoot?.overviewCenterBall) {
+          districtGroundsRoot.overviewCenterBall.rotation.y += dt * 0.48;
+          districtGroundsRoot.overviewCenterBall.rotation.x += dt * 0.14;
+        }
+        // 更衣室作为隐藏彩蛋：不出现在小地图，不随 2034 杯唤出，仅走近其背后时悄悄显露
+        const showLockerEgg = !hideOtherParkRegions && !overviewMode && lockerDist < 5.4;
+        if (lockerScene?.root) lockerScene.root.visible = showLockerEgg && !lockerScene.root.userData?.studioHidden;
+        if (gachaScene?.root) gachaScene.root.visible = !hideOtherParkRegions && !gachaScene.root.userData?.studioHidden;
+        if (entranceScene?.root) entranceScene.root.visible = !hideOtherParkRegions && !entranceScene.root.userData?.studioHidden;
+        if (trophyGalleryScene?.root) trophyGalleryScene.root.visible = !hideOtherParkRegions && !nearBrand && !inspectingGacha && !trophyGalleryScene.root.userData?.studioHidden;
+        if (brandPlazaScene?.root) brandPlazaScene.root.visible = !hideOtherParkRegions && !nearTrophy && !brandPlazaScene.root.userData?.studioHidden;
+        if (dreamSpaceScene?.root) dreamSpaceScene.root.visible = !hideOtherParkRegions && !dreamSpaceScene.root.userData?.studioHidden;
+        if (seaBayScene?.root) seaBayScene.root.visible = !hideOtherParkRegions && !nearTrophy && !nearBrand && !seaBayScene.root.userData?.studioHidden;
+        // 展开 2034 杯、04 站台、军工、奖杯或品牌区时隐藏外圈气球/道具，防止遮挡画面
+        if (plazaPerimeterProps?.root) plazaPerimeterProps.root.visible = !hideOtherParkRegions && !nearDream && !nearTrophy && !nearBrand && worldDetailLevel > 0.05;
+        // 04 板块放大聚焦态下隐藏北弧铁轨与小火车
+        if (northRailway?.railGroup) northRailway.railGroup.visible = !isolatingZ04;
+        const plazaYard = districtGroundsRoot?.getObjectByName?.('CentralPlazaCourtyard');
+        if (plazaYard) plazaYard.visible = !hideOtherParkRegions;
+        if (isolatingZ04) {
+          if (stadium2034Scene?.root) stadium2034Scene.root.visible = false;
+          if (cup2034Scene?.root) cup2034Scene.root.visible = false;
+          parkSceneryRoot?.setIsolationFocus?.({ x: stages[effectiveFocus].cx, z: stages[effectiveFocus].cz }, 18.0);
+        } else if (isolatingCup) {
+          if (stadium2034Scene?.root) stadium2034Scene.root.visible = false;
+          if (cup2034Scene?.root) cup2034Scene.root.visible = !cup2034Scene.root.userData?.studioHidden;
+          parkSceneryRoot?.setIsolationFocus?.({ x: cup2034Scene.cx, z: cup2034Scene.cz }, 16.5);
+        } else if (nearDream) {
+          // 军工区域放大交互时隐藏背后 2034 杯模型
+          if (stadium2034Scene?.root) stadium2034Scene.root.visible = false;
+          if (cup2034Scene?.root) cup2034Scene.root.visible = false;
+          parkSceneryRoot?.setIsolationFocus?.(null);
+        } else {
+          if (stadium2034Scene?.root) {
+            stadium2034Scene.root.visible = !stadium2034Scene.root.userData?.studioHidden && worldDetailLevel <= 0.25;
+          }
+          if (cup2034Scene?.root) {
+            cup2034Scene.root.visible = !cup2034Scene.root.userData?.studioHidden && worldDetailLevel > 0.25;
+          }
+          parkSceneryRoot?.setIsolationFocus?.(null);
+        }
+        // 自由探索时启用四周轻微毛玻璃遮罩，中心清晰
+        const showFrost = appState === 'roam' && !overviewMode && !effectiveFocus && !inspectingGacha && !homeIslandScene.isActive();
+        frostVignetteEl.style.opacity = showFrost ? '1' : '0';
+        frostVignetteEl.dataset.state = JSON.stringify({ showFrost, ov: overviewMode, ef: effectiveFocus, ig: inspectingGacha });
+      }
+
+      const uiClear = appState === 'roam' && !inHome && !pickingNow && !inspectingGacha && !gachaUI.isOverlayOpen() && !portalBootIntro.isActive() && !parkFlyover.isActive() && !getStoryDialogueUI().isOpen();
+      exhibitNav.update({
+        visible: uiClear && !overviewMode && !isSceneModalBusy(),
+        focusedId: (!overviewMode && !homeIslandScene.isActive() && !inspectingGacha) ? focusedExhibitId : null,
+      });
+
+      let activeExhibitInst = null;
+      if (!overviewMode && uiClear) {
+        if (focusedExhibitId && (stages[focusedExhibitId] || focusedExhibitId === 'cup2034')) {
+          activeExhibitInst = focusedExhibitId === 'cup2034' ? cup2034Scene : stages[focusedExhibitId];
+        } else {
+          let bestExDist = Infinity;
+          for (const { cfg, inst } of exhibitStageEntries) {
+            if (inst.state === 'dormant' || inst.state === 'collapsing') continue;
+            if (ZONE04_IDS.includes(cfg.id)) continue;
+            const d = Math.hypot(activeChar.position.x - inst.cx, activeChar.position.z - inst.cz);
+            const rLimit = cfg.id === 'cup2034' ? 10.5 : (cfg.focusRadius || 5.8);
+            if (d < rLimit && d < bestExDist) {
+              bestExDist = d;
+              activeExhibitInst = inst;
+            }
+          }
+        }
+      }
+      if (overviewMode) {
+        const showMidPins = uiClear && camRig.curZoom > 0.35;
+        eventLabels.draw(activeCam, null, true, showMidPins, dt, {
+          x: camRig.curTarget.x,
+          z: camRig.curTarget.z,
+          maxDist: 28,
+        });
+      } else {
+        const showRoamPins = uiClear && (Boolean(activeExhibitInst) || activeChar.position.z < -4.5);
+        eventLabels.draw(
+          activeCam,
+          activeExhibitInst,
+          false,
+          showRoamPins,
+          dt,
+          activeExhibitInst ? null : { x: activeChar.position.x, z: activeChar.position.z, maxDist: 9.5 }
+        );
+      }
+      for (const { inst } of exhibitStageEntries) {
+        inst.drawExhibit?.(activeCam, uiClear && !overviewMode && inst === activeExhibitInst && !isSceneModalBusy());
+      }
+      let hudStageId = focusedExhibitId || null;
+      if (!hudStageId && !overviewMode && activeExhibitInst) {
+        const matched = allStageEntries.find((e) => e.inst === activeExhibitInst);
+        hudStageId = matched?.cfg?.id || null;
+      }
+      if (!hudStageId && !overviewMode && activeChar) {
+        let bestD = Infinity;
+        for (const { cfg, inst } of allStageEntries) {
+          if (!inst) continue;
+          const r = cfg.id === 'cup2034' ? 10.5 : (cfg.focusRadius || 5.6);
+          const d = Math.hypot(activeChar.position.x - inst.cx, activeChar.position.z - inst.cz);
+          if (d < r && d < bestD) {
+            bestD = d;
+            hudStageId = cfg.id;
+          }
+        }
+      }
+      exhibitRewardHUD.sync({
+        stageId: hudStageId,
+        visible: uiClear && !overviewMode && !isSceneModalBusy() && Boolean(hudStageId),
+        cupYearIndex: cup2034Scene?.getSelectedIndex?.() ?? 0,
+      });
     } else if (appState === 'cover' || appState === 'checking') {
       syncCameraProjection('cover');
       applyCameraTransform();
       worldLabels.update(activeChar.position);
+      eventLabels.draw(getActiveCamera(), null, false, false, dt);
     }
 
     skyAtmosphere.update(dt);
     f3Debug.update();
-    renderer.render(scene, getActiveCamera());
+    const inUnifiedClose = appState === 'roam' && hubWorldRevealed && !overviewMode && !homeIslandScene.isActive() && !inspectingGacha && clayPostPass.isUnifiedExhibit(focusedExhibitId);
+    clayPostPass.render(cameraForRender(), { focusedId: focusedExhibitId, enabled: inUnifiedClose });
   }
 
   window.__LR_BOOT_DONE__ = true;

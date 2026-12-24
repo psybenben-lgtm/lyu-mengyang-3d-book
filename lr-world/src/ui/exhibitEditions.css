@@ -1,0 +1,549 @@
+/* Event mastheads share the real pin, chapter dialog and cue anchors. */
+.event-heading .event-subject {
+  display:block; font:inherit; font-family:"Arial Rounded MT Bold",Arial,var(--display); font-size:.75em; letter-spacing:.027em; margin:0 0 .15em;
+}
+.event-heading.has-subject .exhibit-event { display:block; }
+.letter-index { display:flex; justify-content:space-between; align-items:baseline; gap:8px; flex-wrap:wrap; }
+.letter-index span { font-size:.96em; letter-spacing:.012em; }
+.letter-index strong { white-space:nowrap; letter-spacing:.025em; font:800 .98em Arial,sans-serif; }
+.event-pin .exhibit-ticket.has-subject[data-layout=calendar] {
+  --open-size:min(2.55vw,3.54vh,38px);
+  --map-size:clamp(15px,1.28vw,21px);
+  padding-block:.36em .35em;
+}
+.event-heading.has-subject[data-layout=calendar] .event-subject {color:#45505f;}
+.event-heading.has-subject[data-layout=calendar] .exhibit-event {letter-spacing:.014em;}
+.event-heading.has-subject[data-layout=calendar] p {letter-spacing:.005em;}
+.event-pin.is-overview .exhibit-ticket.has-subject[data-layout=calendar] {--map-size:clamp(13px,1.08vw,17px);}
+
+.event-pin .exhibit-ticket:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) {
+  --open-size:min(2.58vw,3.49vh,38px);
+  --map-size:clamp(15px,1.26vw,21px);
+  max-width:calc(100vw - 34px);
+  white-space:normal; overflow-wrap:anywhere; text-wrap:balance;
+}
+.event-pin.is-overview .exhibit-ticket:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) {
+  --map-size:clamp(13px,1.08vw,17px);
+}
+.event-pin .exhibit-ticket:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) p {
+  font-size:max(.525em,13px); font-weight:600; line-height:1.45; letter-spacing:.018em;
+}
+.event-heading:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) h2 {
+  line-height:1.17; letter-spacing:.018em; white-space:normal;
+}
+.event-heading:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) .exhibit-event {
+  display:block; text-wrap:balance; overflow-wrap:anywhere;
+}
+.event-heading:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) .event-subject {
+  line-height:1.15; text-wrap:balance;
+}
+.event-heading[data-layout]:is([data-layout=paws],[data-layout=postcard]) time:not(.year-only) span::before { content:none; }
+.event-heading:is([data-layout=paws],[data-layout=postcard]) time {
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  text-align:center; font-family:"Arial Rounded MT Bold",Arial,sans-serif; letter-spacing:.015em; font-size:.73em;
+}
+.event-heading:is([data-layout=paws],[data-layout=postcard]) time b {font-size:.82em;letter-spacing:.055em;}
+.event-heading:is([data-layout=paws],[data-layout=postcard]) time span {margin-top:.21em;}
+.event-heading:is([data-layout=paws],[data-layout=postcard]) em {position:relative; white-space:nowrap;}
+.event-heading:is([data-layout=paws],[data-layout=postcard]) em::before {
+  content:"";position:absolute;left:-.02em;right:-.02em;bottom:.04em;height:.23em;
+  z-index:-1;transform:rotate(-2deg);border-radius:48% 20% 40% 24%; background:#ffdc83;
+}
+.exhibit-labels:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) {--ink:#263c49;}
+.exhibit-labels:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) .exhibit-cue {
+  background:#fff8e5; border:2px solid #5c4734; border-radius:1.2em 1.1em 1.18em 1.04em;
+  box-shadow:0 3px #e5b379,0 4.5px #624d38,0 8px 14px #50342629;
+}
+.exhibit-labels:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) .exhibit-cue[data-role=primary] {
+  background:#ffda70;
+}
+.exhibit-labels:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) .exhibit-cue:hover {
+  filter:brightness(1.04);
+}
+.exhibit-letter:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) {
+  --ink:#2b404c; --red:#bb4c34; --rule:#cbac7f;
+  color:var(--ink); background:#fff9ec; isolation:isolate;
+  max-height:90dvh; border:2px solid #654e3d; border-radius:23px;
+  box-shadow:0 5px #dcaf75,0 7px #634e3d,0 20px 55px #152a3155;
+  scrollbar-width:thin; scrollbar-color:#d4bfa2 transparent;
+}
+.exhibit-letter:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard])::backdrop {
+  background:#27372fb0; backdrop-filter:blur(4px);
+}
+.exhibit-letter:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) article {position:relative;}
+.exhibit-letter:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) .letter-layout > section {
+  min-width:0; overflow-wrap:anywhere;
+}
+.exhibit-letter:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) header {
+  text-align:left; border-bottom:0; margin:0; padding:0; position:relative; isolation:isolate; color:var(--ink);
+}
+.exhibit-letter:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) header h2 {
+  font-size:clamp(24px,2.38vw,33px); max-width:none;
+}
+.exhibit-letter:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) header p {
+  color:#544c41; font-weight:600; line-height:1.53; font-size:clamp(15px,1.15vw,17px);
+  margin-top:.48em; text-wrap:balance;
+}
+.exhibit-letter:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) .letter-close {
+  background:#ffe092; border:2px solid #654e3d; box-shadow:0 3px #c18d56;
+  color:#594131; width:42px; height:42px; font-size:27px;
+}
+.exhibit-letter:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) .letter-close:hover {background:#fff0b1;}
+.exhibit-letter:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) .letter-index {
+  color:var(--red); font-size:14px; padding-bottom:6px; font-weight:700; line-height:1.4;
+}
+.exhibit-letter:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) h3 {
+  font-size:clamp(22px,1.87vw,27px); line-height:1.3; margin:4px 0 11px;
+}
+.exhibit-letter:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) .letter-copy {
+  line-height:1.85; font-size:clamp(16px,1.24vw,18px); color:#403d37;
+}
+.exhibit-letter:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) footer {
+  color:#796c5a; border-top:1px dashed #c9b69a; font-size:13px; padding-top:10px; margin-top:15px;
+}
+.exhibit-letter:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) figure {
+  background:#fffefa; border:1px solid #e0d6bf; border-radius:9px; padding:9px 9px 0;
+  box-shadow:0 2px #d6c4a5,0 4px 11px #47372224;
+}
+.exhibit-letter:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) figure img {
+  border-radius:5px; aspect-ratio:1.50;
+}
+.exhibit-letter:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) figcaption {
+  font-size:15px; color:#544939; line-height:2.5;
+}
+.exhibit-letter:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) nav {
+  justify-content:center; gap:15px; margin-top:19px;
+}
+.exhibit-letter:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) .letter-thumbs {
+  flex-wrap:wrap; min-width:0; gap:10px;
+}
+.exhibit-letter:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) nav > button {
+  background:#fff7df; color:#564332; border:1.5px solid #796049; box-shadow:0 2px #cba070; flex-shrink:0;
+}
+.exhibit-letter:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) .letter-thumbs button[aria-current=true] {
+  outline-color:var(--red);outline-width:3px;
+}
+.exhibit-letter:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) nav > button:hover {background:#ffe099;}
+
+/* Printed marks from the same crayon sheets as the cover and turf. */
+.event-heading .event-trim, .event-heading .event-binding { pointer-events:none; }
+.event-heading[data-layout]:is([data-layout=paws],[data-layout=postcard],[data-layout=sportsday]) h2 em {
+  color:#c0442d; white-space:nowrap;
+}
+.event-heading:is([data-layout=paws],[data-layout=postcard],[data-layout=sportsday]) .event-trim,
+.event-heading:is([data-layout=paws],[data-layout=postcard],[data-layout=sportsday]) .event-binding {
+  position:absolute; display:block; background-repeat:no-repeat; background-position:center;
+}
+.letter-thumbs small {font:inherit;}
+@keyframes cheer-once {0% {translate:0 6%;rotate:-8deg} 44% {translate:0 -6%;rotate:4deg} 75%{translate:0 2%;rotate:-3deg} 100% {translate:0 0;rotate:0deg}}
+@keyframes post-once {from{opacity:0;scale:1.32;rotate:9deg} 68%{opacity:1;scale:.93} to{scale:1;rotate:0deg}}
+@keyframes flag-once {0% {transform:rotate(-7deg);scale:.82} 63% {transform:rotate(5deg);scale:1.05} 100% {transform:rotate(0deg);scale:1}}
+
+/* The open cover and the round photo sticker share the original crayon print. */
+.event-pin .exhibit-ticket[data-layout=paws] {
+  --open-size:min(2.50vw,3.36vh,37px);
+  isolation:isolate; padding:.43em .91em .38em 4.28em; color:#2c465b;
+  background:radial-gradient(#c08c4724 .85px,transparent .95px) 0 0/8px 8px,#fff9e9;
+  border:.07em solid #654838; border-radius:1.48em .85em .92em 1.27em;
+  box-shadow:inset 0 .068em .012em #fff,0 .10em #fff1cc,0 .14em #c7a479,0 .24em #f5d49e,0 .30em #76553c,0 .44em .32em #3d3a2a2e;
+  text-align:left; transform:rotate(-.85deg);
+}
+.event-pin .exhibit-ticket[data-layout=paws]::before {
+  content:"";position:absolute;top:.08em; bottom:.07em;left:3.36em;
+  border-right:1.5px dashed #d7b07c;
+}
+.event-heading[data-layout=paws] .event-binding {
+  background-image:url('/stickers/doodle_7.png');background-size:114% auto;
+  filter:saturate(1.88) contrast(1.12) brightness(.96);transform-origin:50% 60%;
+}
+.exhibit-ticket[data-layout=paws] .event-binding {
+  left:.2em; top:.84em; width:3.01em; height:calc(100% - .99em);
+  transform:rotate(-15deg);
+}
+.event-heading[data-layout=paws] { --paw-date:#aa5d54; --paw-date-edge:#854b43; }
+.event-heading[data-layout=paws] time {
+  position:absolute; background:var(--paw-date);color:white; width:3.83em;
+  font-size:.72em; line-height:1.05; z-index:1; border-radius:.52em;
+  border:.067em solid var(--paw-date-edge); box-shadow:0 .09em #c58c76,0 .14em var(--paw-date-edge);
+}
+.event-pin .exhibit-ticket[data-layout=paws] h2 time {
+  flex-direction:row; gap:.02em; align-items:baseline; width:auto;white-space:nowrap;
+  font-size:max(.5em,13px); padding:.32em .52em .28em;
+  left:-.74em;top:-.3em;transform:rotate(-5deg);
+  border-radius:.88em .82em .96em .72em;
+}
+.event-pin .exhibit-ticket[data-layout=paws] time b {font-size:1em;letter-spacing:0;}
+.event-pin .exhibit-ticket[data-layout=paws] time span {margin:0;}
+.event-pin .exhibit-ticket[data-layout=paws] h2 time:not(.year-only) span::before { content:"."; margin-right:.02em; }
+.event-heading[data-layout=paws] .event-subject { color:#43596b; }
+.event-pin .exhibit-ticket[data-layout=paws] p {
+  color:#53483a; margin-top:.29em; padding-top:.25em; border-top:1.5px dashed #dbbd91;
+}
+.event-heading[data-layout=paws] .event-trim {
+  width:1.35em;height:1.25em;top:-.45em;right:.34em; transform:rotate(16deg);
+  background-image:url('/stickers/doodle_7.png'); background-size:109%;
+  filter:saturate(1.65) contrast(1.08) drop-shadow(1px 1px 0 #fffaf0);
+}
+.exhibit-ticket[data-layout=paws] .event-trim::before {
+  content:"";position:absolute;top:.79em;left:-.67em;width:.76em;height:.72em;transform:rotate(-25deg);
+  background:url('/stickers/doodle_8.png') center/115% auto no-repeat;
+}
+.event-pin .exhibit-ticket[data-layout=paws]:not(.has-subject) {min-height:3.19em;display:grid;align-content:center;}
+.event-pin[data-phase=open] .exhibit-ticket[data-layout=paws] .event-binding {animation:cheer-once .58s .23s ease-in-out both;}
+.exhibit-letter[data-layout=paws] {
+  width:min(1010px,93vw); background:#fff8e7; border-radius:22px 19px 20px 21px;
+  box-shadow:0 3px #f9eacc,0 4px #baa681,0 7px #fff5de,0 9px #816344,
+  0 6px 0 10px #efc989,0 6px 0 12px #80593b,0 23px 66px #39281364;
+}
+.exhibit-letter[data-layout=paws] article {
+  display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr;
+  padding:0; text-align:left;
+  background:linear-gradient(90deg,#f7edd6,#fffaf0 3%,#fffcf2 45%,#efe6d3 49.7%,#ad9270 50%,#f4ead4 50.5%,#fffaec 55%,#fff9ed 98%,#f1e4ce);
+}
+.exhibit-letter[data-layout=paws] .letter-layout {display:contents;}
+.exhibit-letter[data-layout=paws] .letter-album {
+  grid-area:1 / 1 / 3 / 2;align-self:center; padding:45px 41px 30px 33px;
+}
+.exhibit-letter[data-layout=paws] article .event-heading {
+  grid-area:1 / 2 / 2 / 3; padding:21px 25px 18px 31px; z-index:1; margin:0 12px;
+  border-bottom:1.5px dashed #cbbc9f;
+}
+.exhibit-letter[data-layout=paws] article .event-heading h2 {
+  font-size:clamp(20px,2.05vw,29px); padding-top:13px;
+}
+.exhibit-letter[data-layout=paws] .event-heading .event-subject {margin-bottom:.25em;}
+.exhibit-letter[data-layout=paws] article .event-heading time {
+  left:-12px; top:0; height:4.42em; width:3.8em; font-size:18px;
+  transform:translateX(-50%);
+}
+.exhibit-letter[data-layout=paws] .letter-close {right:4px; top:14px;}
+.exhibit-letter[data-layout=paws] .letter-layout > section {grid-area:2 / 2; padding:19px 38px 35px 43px;}
+.exhibit-letter[data-layout=paws] .letter-layout .letter-copy {
+  background:repeating-linear-gradient(transparent 0 calc(1.89em - 1px),#baac902e calc(1.89em - 1px) 1.89em);line-height:1.89;
+}
+.exhibit-letter[data-layout=paws] .letter-copy p {margin:0;text-indent:2em;}
+.exhibit-letter[data-layout=paws] .letter-album figure {transform:rotate(-1.7deg);margin:8px 1px 28px;}
+.exhibit-letter[data-layout=paws] .letter-album figure::after {display:block; left:29%; top:-10px;transform:rotate(-4deg);}
+
+.exhibit-letter[data-layout=paws] article header .event-binding {display:none;}
+.exhibit-letter[data-layout=paws] article .event-heading .event-trim {
+  width:36px; height:36px;right:66px;top:16px;transform:rotate(21deg);
+}
+.exhibit-letter[data-layout=paws] article .event-heading time {
+  border-radius:0 0 11px 11px;border:0;box-shadow:0 3px var(--paw-date-edge);
+}
+.exhibit-letter[data-layout=paws] .letter-album figure::before {
+  content:"";position:absolute;bottom:-12px;left:-22px;height:88px;width:88px;
+  background:#fff9ed url('/stickers/doodle_7.png') center/98% auto no-repeat;
+  border-radius:50%;border:1.5px dashed #e1b778;
+  box-shadow:0 0 0 4px #fffcf5,0 0 0 5px #d8b887,0 5px 5px #79522b49;
+  filter:saturate(1.8) contrast(1.09) brightness(.97);transform:rotate(-12deg);
+}
+.exhibit-letter[data-layout=paws] article .letter-thumbs button[aria-current=true] {
+  transform:rotate(-4deg);outline-color:#c55940;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .exhibit-letter[data-layout=paws][open] .letter-album figure::before {animation:cheer-once .56s .2s ease-in-out both;}
+}
+
+/* Sports day: dimensional paper letters and the chalk sky of the cover. */
+.event-pin .exhibit-ticket[data-layout=sportsday] {
+  --open-size:min(3.11vw,4.22vh,46px);
+  text-align:center; color:#253f60; padding:.11em .29em .04em;
+  display:flex; flex-direction:column;align-items:center;
+  transform:rotate(-1.1deg);line-height:1.04;
+}
+.event-heading[data-layout=sportsday] h2 {
+  display:grid;grid-template-columns:auto auto; justify-content:center; align-items:center; gap:.17em .34em;
+}
+.event-heading[data-layout=sportsday] time {
+  display:inline-flex;align-items:center; color:#653f28;justify-self:end;
+  background:#ffdb72;padding:.28em .57em .22em;
+  font-size:max(13px,.49em); border-radius:.64em .84em .83em .72em;letter-spacing:.03em;
+  transform:rotate(-2deg);box-shadow:0 0 0 .15em #fffbee,0 .24em #af8448;
+}
+.event-heading[data-layout=sportsday]:not(.has-subject) time {grid-column:1/-1;justify-self:center;}
+.event-heading[data-layout=sportsday] .event-subject {margin:0; font-size:.69em;letter-spacing:.025em;justify-self:start;}
+.event-heading[data-layout=sportsday] h2 .exhibit-event {
+  grid-column:1/-1;line-height:1.22;letter-spacing:.024em;max-width:none;align-self:center;
+}
+.event-heading[data-layout=sportsday] h2 :is(.event-subject,.exhibit-event) {
+  -webkit-text-stroke:.214em #fffdf2;paint-order:stroke fill;
+  filter:drop-shadow(0 .067em 0 #a18356) drop-shadow(0 .067em .055em #62422533);
+}
+.event-heading[data-layout=sportsday] h2 em {display:inline-block;transform:rotate(-2deg);color:#dc472e;}
+.event-heading[data-layout=sportsday] .event-binding {
+  background-image:url('/stickers/doodle_0.png'); background-size:contain;
+  width:1.72em; height:1.65em;top:.25em;left:-1.62em;
+  filter:saturate(1.4) contrast(1.12) drop-shadow(0 1px 0 #fffbdf);
+}
+.event-heading[data-layout=sportsday] .event-binding::after {
+  content:"";position:absolute;width:100%;height:74%;bottom:-29%;right:-2%;
+  background:url('/stickers/doodle_3.png') center / contain no-repeat;transform:rotate(8deg);
+}
+.event-heading[data-layout=sportsday] .event-trim {
+  background-image:url('/stickers/doodle_1.png'); background-size:100% auto;
+  width:1.37em; height:1.37em; right:-1.22em;top:.25em;
+  filter:saturate(1.4) drop-shadow(0 2px 0 #b5814970);
+}
+.event-heading[data-layout=sportsday] .event-trim::before {
+  content:""; position:absolute; width:62%;height:62%;right:-13%;bottom:-32%;
+  transform:rotate(20deg);background:url('/stickers/doodle_2.png') center/contain no-repeat;
+}
+.event-pin .exhibit-ticket[data-layout=sportsday] p {
+  margin:.54em auto 0; padding:.19em .98em .23em; max-width:100%;
+  color:#514639;background:#fffbedf5;border-radius:1em .68em 1.06em .78em;
+  box-shadow:0 2px 0 #9b896e99; font-size:max(13px,.45em);position:relative;
+}
+.event-pin:not([data-phase=open]) .exhibit-ticket[data-layout=sportsday] {
+  padding:.31em 1.39em .4em;max-width:calc(100vw - 25px);
+}
+.event-pin:not([data-phase=open]) .exhibit-ticket[data-layout=sportsday] .event-subject {font-size:max(12px,.78em);}
+.event-pin:not([data-phase=open]) .exhibit-ticket[data-layout=sportsday] time {font-size:max(11px,.59em);}
+.event-pin:not([data-phase=open]) .exhibit-ticket[data-layout=sportsday] .event-binding {top:.65em;left:-.39em;}
+.event-pin:not([data-phase=open]) .exhibit-ticket[data-layout=sportsday] .event-trim {right:.06em;top:.61em;}
+.event-pin:not([data-phase=open]) .exhibit-ticket[data-layout=sportsday] h2 {row-gap:.27em;}
+.event-pin .exhibit-ticket[data-layout=sportsday]+.event-visit::after {background:#ffda70;}
+.event-pin[data-phase=open] .exhibit-ticket[data-layout=sportsday] .event-trim {animation:flag-once .52s .24s ease both;}
+.exhibit-letter[data-layout=sportsday] {
+  width:min(937px,93vw);background:#fffcf2;
+  box-shadow:0 3px #ffe9b6,0 6px #b88a54,0 8px #5f4837,0 17px 52px #1e261d66;
+}
+.exhibit-letter[data-layout=sportsday] article {
+  background:linear-gradient(180deg,#c6e8f7db 0,#def2f67a 23%,transparent 55%),
+  linear-gradient(90deg,#d3aa6d18 1px,transparent 1px) 0 0/24px 24px,
+  linear-gradient(#d3aa6d18 1px,transparent 1px) 0 0/24px 24px,#fffcf2;
+  padding:28px 36px 32px;
+}
+.exhibit-letter[data-layout=sportsday] article .event-heading {
+  display:flex;flex-direction:column;align-items:center;max-width:calc(100% - 90px);margin:0 auto 25px;text-align:center;position:static;
+}
+.exhibit-letter[data-layout=sportsday] .event-heading h2 {
+  width:min(440px,100%); margin:auto; color:#223f50; font-size:clamp(28px,2.6vw,36px); row-gap:.14em;
+}
+.exhibit-letter[data-layout=sportsday] .event-heading .event-binding {left:30px;top:31px;width:123px;height:123px;}
+.exhibit-letter[data-layout=sportsday] .event-heading p {font-size:16px; margin:10px auto 0;}
+.exhibit-letter[data-layout=sportsday] .letter-close {top:18px;right:19px;}
+.exhibit-letter[data-layout=sportsday] .letter-layout {grid-template-columns:1.22fr 1fr; gap:30px; align-items:center;}
+.exhibit-letter[data-layout=sportsday] .letter-layout figure {transform:rotate(-1deg);border:2px solid #7e664c;box-shadow:0 4px #ccb48e;}
+.exhibit-letter[data-layout=sportsday] .letter-chapter h3 {width:fit-content; background:linear-gradient(transparent 70%,#ffe091 70% 92%,transparent 92%);}
+.exhibit-letter[data-layout=sportsday] .letter-thumbs span {display:block; font:600 14px/1.2 "Microsoft YaHei UI",sans-serif;white-space:nowrap;}
+.exhibit-letter[data-layout=sportsday] .letter-thumbs button {
+  width:auto; background:#fffaf0; padding:0 12px; height:37px;
+  border:1.5px solid #c6ad80; border-radius:18px;
+}
+.exhibit-letter[data-layout=sportsday] .letter-thumbs button[aria-current=true] {
+  background:#ffda69; color:#503c27; outline:0; border-color:#785134;
+}
+.exhibit-letter[data-layout=sportsday] .letter-thumbs img {display:none;}
+.exhibit-letter[data-layout=sportsday] .letter-layout nav {gap:10px;}
+.exhibit-letter[data-layout=sportsday] .letter-layout .letter-thumbs {gap:6px;}
+
+.exhibit-letter[data-layout=sportsday] article .event-trim {right:9%;top:43px;width:73px;height:68px;}
+.exhibit-letter[data-layout=sportsday] .letter-layout figure::after {display:block;left:37%;top:-10px;transform:rotate(3deg);}
+.exhibit-letter[data-layout=sportsday] .letter-chapter h3 {color:#24425f;}
+.exhibit-letter[data-layout=sportsday] article .event-heading {z-index:1;}
+.exhibit-letter[data-layout=sportsday] .letter-layout .letter-thumbs small {display:none;}
+
+/* A postmarked football postcard. A full date stamp also works for a single year. */
+.event-pin .exhibit-ticket[data-layout=postcard] {
+  --open-size:min(2.51vw,3.46vh,38px);
+  position:relative; isolation:isolate;
+  padding:.41em 4.32em .42em .77em;
+  border: .06em solid #67513f;
+  background:linear-gradient(#fff9e9,#fff7e4) padding-box;
+  border-radius:.51em .79em .57em .62em;
+  color:#254e61;
+  transform:rotate(.82deg);text-align:left;
+  box-shadow:0 .11em #edc78d,0 .164em #71553f,0 .33em .36em #56402731;
+}
+.exhibit-ticket[data-layout=postcard]::before,.exhibit-letter[data-layout=postcard] article::before {
+  content:""; position:absolute; pointer-events:none; inset:.115em; border-radius:inherit;
+  border:.112em solid transparent;
+  background:repeating-linear-gradient(123deg,#dc7054 0 .32em,transparent .33em .55em,#77abbe .56em .89em,transparent .90em 1.1em) border-box;
+  mask:linear-gradient(white 0 0) padding-box,linear-gradient(white 0 0);
+  mask-composite:exclude;
+}
+.event-heading[data-layout=postcard] .event-subject {color:#466174;}
+.event-heading[data-layout=postcard] time {
+  position:absolute; top:50%;right:.75em;transform:translateY(-50%) rotate(-8deg);
+  width:4.48em;aspect-ratio:1; font-size:.70em;
+  border:.112em solid currentColor;border-radius:50% 49% 51% 48%;
+  outline:.065em dashed currentColor; outline-offset:-.31em;
+  color:#b74432;z-index:1;line-height:1;font-weight:800;
+  background:radial-gradient(ellipse,#fff6dd 0 59%,#ffe3c048 60%);
+}
+.event-heading[data-layout=postcard] time b {
+  border-bottom:.085em solid currentColor; font-size:.84em; line-height:1.24;
+  padding:0 .35em .02em;
+}
+.event-heading[data-layout=postcard] time span {margin-top:.11em;}
+.event-heading[data-layout=postcard] time::before, .event-heading[data-layout=postcard] time::after {
+  content:""; position:absolute;top:.5em; width:.3em;height:.3em; border-radius:100%; background:currentColor;
+}
+.event-heading[data-layout=postcard] time::after {top:auto; bottom:.47em;}
+.exhibit-ticket[data-layout=postcard] p {margin:.32em 0 0;color:#594535; }
+.event-heading[data-layout=postcard] .event-binding {
+  background-image:url('/stickers/doodle_5.png');background-size:contain;
+  filter:drop-shadow(.05em .07em .01em #604b354d);transform:rotate(12deg);
+}
+.exhibit-ticket[data-layout=postcard] .event-binding {
+  width:1.61em;height:1.61em;top:-.46em;right:3.43em;z-index:2;
+}
+.event-heading[data-layout=postcard] .event-trim {
+  width:1em;height:1em;right:4.92em;top:.01em;
+  background-image:url('/stickers/doodle_1.png');background-size:contain;transform:rotate(-18deg);
+  filter:saturate(1.45) drop-shadow(.04em .05em .02em #b6894b77);
+}
+.event-pin .exhibit-ticket[data-layout=postcard]:not(.has-subject) {min-height:3.45em; display:grid;align-content:center;}
+.event-pin:not([data-phase=open]) .exhibit-ticket[data-layout=postcard] {min-height:3.2em;display:grid;align-content:center;}
+.event-pin:not([data-phase=open]) .exhibit-ticket[data-layout=postcard] time {font-size:.58em;right:1em;}
+.event-pin:not([data-phase=open]) .exhibit-ticket[data-layout=postcard] .event-binding {right:2.93em;top:-.61em;}
+.event-pin:not([data-phase=open]) .exhibit-ticket[data-layout=postcard] .event-trim {display:none;}
+.event-pin[data-phase=open] .exhibit-ticket[data-layout=postcard] time {animation:post-once .33s .26s ease both;}
+.exhibit-letter[data-layout=postcard] {
+  --ink:#244b46; width:min(964px,94vw); color:var(--ink);
+  border-color:#4c4737; border-radius:19px; box-shadow:0 4px #ddbe8b,0 6px #5f4c35,0 18px 47px #1a292351;
+}
+.exhibit-letter[data-layout=postcard] article {padding:0;background:#fffaf0;}
+.exhibit-letter[data-layout=postcard] article .event-heading {
+  position:relative; padding:24px 205px 20px 38px;
+  background:#fff6de;
+  border-bottom:2px dashed #cea775;
+}
+.exhibit-letter[data-layout=postcard] .event-heading time {
+  font-size:24px;right:78px;top:50%;
+}
+.exhibit-letter[data-layout=postcard] .event-heading .event-binding {right:260px;bottom:9px;top:4px;width:145px;height:auto;}
+.exhibit-letter[data-layout=postcard] .event-heading .letter-close { top:12px; right:12px; width:38px;height:38px; }
+.exhibit-letter[data-layout=postcard] .letter-layout {
+  grid-template-columns:1fr 1.18fr; gap:36px; padding:31px 38px; align-items:center;
+}
+.exhibit-letter[data-layout=postcard] .letter-layout > section {grid-row:1;grid-column:1;}
+.exhibit-letter[data-layout=postcard] .letter-layout .letter-album {grid-row:1;grid-column:2;}
+.exhibit-letter[data-layout=postcard] .letter-layout figure {border-radius:15px; background:#fffef6;padding:10px 10px 0;border:1px solid #c9b384;box-shadow:0 2px #ceae88,0 6px 12px #6139131e;transform:rotate(1.55deg);}
+.exhibit-letter[data-layout=postcard] .letter-layout figure img {border-radius:8px;}
+.exhibit-letter[data-layout=postcard] .letter-layout nav > button {color:#fffceb;background:#467784; border-color:#35555c;box-shadow:0 2px #254351;}
+.exhibit-letter[data-layout=postcard] .letter-layout .letter-index {color:#a84932;}
+.exhibit-letter[data-layout=postcard] .letter-layout .letter-thumbs button[aria-current=true] {outline-color:#3b7866;}
+
+.exhibit-letter[data-layout=postcard] article::before {
+  inset:5px; border-width:5px; border-radius:14px;font-size:49px;z-index:1;
+}
+.exhibit-letter[data-layout=postcard] article .event-heading {
+  padding-left:48px; background:radial-gradient(#b28a5521 1px,transparent 1px) 0 0 / 9px 9px,#fff7e3;
+}
+.exhibit-letter[data-layout=postcard] article .event-heading .event-trim {
+  width:47px;height:47px;top:27px;right:240px;
+}
+.exhibit-letter[data-layout=postcard] article .event-heading .event-binding {
+  width:84px;height:84px;top:33px;right:302px;
+}
+.exhibit-letter[data-layout=postcard] .event-heading .letter-close {right:18px;top:18px;}
+.exhibit-letter[data-layout=postcard] article .letter-layout {padding:36px 47px 34px;background:#fffaee; }
+.exhibit-letter[data-layout=postcard] .letter-layout figure::after {
+  display:block;top:-10px;left:calc(50% - 42px);transform:rotate(-6deg);
+  background:repeating-linear-gradient(115deg,#79acbbbd 0 7px,#c3e1e6d4 7px 14px);
+}
+.exhibit-letter[data-layout=postcard] .letter-layout .letter-copy p {
+  background:repeating-linear-gradient(transparent 0 calc(1.85em - 1px),#d2b69866 calc(1.85em - 1px) 1.85em);
+}
+@media(prefers-reduced-motion:no-preference){
+  .exhibit-letter[data-layout=postcard][open] .event-heading time {animation:post-once .36s .17s ease both;}
+}
+@media (orientation:portrait) {
+  .event-pin .exhibit-ticket:is([data-layout=calendar].has-subject,[data-layout=paws],[data-layout=postcard]) {
+    --open-size:min(5.35vw,3.6vh,35px);--map-size:clamp(15px,4.21vw,21px);
+  }
+  .event-pin .exhibit-ticket[data-layout=sportsday] {
+    --open-size:min(6.36vw,4vh,41px);--map-size:clamp(16px,4.7vw,21px);
+  }
+  .event-pin .exhibit-ticket:is([data-layout=paws],[data-layout=postcard]) p {
+    font-size:clamp(11px,2.93vw,16px); letter-spacing:0;
+  }
+  .event-pin .exhibit-ticket[data-layout=sportsday] p {
+    font-size:clamp(12px,3.33vw,17px); margin:.42em auto 0;
+  }
+}
+@media (orientation:landscape) and (max-width:1050px) {
+  .event-pin .exhibit-ticket:is([data-layout=calendar].has-subject,[data-layout=paws],[data-layout=postcard],[data-layout=sportsday]){
+    --open-size:min(3.18vw,4.4vh,30px);--map-size:min(2.12vw,4.2vh);
+  }
+  .event-pin .exhibit-ticket:is([data-layout=paws],[data-layout=postcard],[data-layout=sportsday]) p {font-size:max(11px,.53em);}
+}
+@media (max-width:780px){
+  .event-pin.is-overview .exhibit-ticket:is([data-layout=calendar].has-subject,[data-layout=paws],[data-layout=postcard],[data-layout=sportsday]){--map-size:13px;}
+}
+@media(max-width:760px) {
+  .exhibit-letter:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) { width:min(94vw,540px);border-radius:19px; }
+  .exhibit-letter:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) article {
+    display:block;position:relative;padding:21px 17px 17px;
+  }
+  .exhibit-letter:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) article .event-heading {
+    position:relative;margin:0 0 14px;padding:0 35px 11px 0;width:auto;max-width:none;
+  }
+  .exhibit-letter:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) article .event-heading h2 {
+    font-size:clamp(16px,5.19vw,25px);margin:0;padding:0;
+  }
+  .exhibit-letter:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) article .event-heading p {
+    font-size:clamp(12px,3.31vw,16px);margin:.59em 0 0;line-height:1.45;
+  }
+  .exhibit-letter:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) article .event-heading .letter-close {
+    position:absolute;width:36px;height:36px;right:-9px;top:-10px;font-size:23px;z-index:4;
+  }
+  .exhibit-letter:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) .letter-layout {
+    display:flex;flex-direction:column;gap:16px;padding:0;
+  }
+  .exhibit-letter:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) .letter-layout .letter-album {
+    padding:0;max-width:390px;align-self:center;
+  }
+  .exhibit-letter:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) .letter-layout > section {
+    padding:0;width:100%;
+  }
+  .exhibit-letter:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) .letter-layout figure {
+    margin:0 auto; padding:7px 7px 0;
+  }
+  .exhibit-letter:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) .letter-layout figure img {height:clamp(135px,23dvh,250px);}
+  .exhibit-letter:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) .letter-layout figcaption {font-size:14px;line-height:2.23;}
+  .exhibit-letter:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) .letter-layout nav {gap:9px;margin-top:14px;}
+  .exhibit-letter:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) .letter-index {font-size:13px;padding-bottom:5px;}
+  .exhibit-letter:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) h3 {font-size:22px;margin:0 0 7px;}
+  .exhibit-letter:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) .letter-copy {font-size:16px;line-height:1.66;}
+  .exhibit-letter:is([data-layout=paws],[data-layout=sportsday],[data-layout=postcard]) footer {font-size:12px;margin-top:11px;}
+  .exhibit-letter[data-layout=paws] {width:min(91vw,540px);box-shadow:0 4px #f3e0ba,0 4px 0 7px #efc989,0 4px 0 9px #80593b,0 17px 44px #39281368;}
+  .exhibit-letter[data-layout=paws] article {background:linear-gradient(90deg,#f0e2cf,#fff7e5 4%,#fffaeb);}
+  .exhibit-letter[data-layout=paws] article .event-heading h2 {padding-left:clamp(51px,16.3vw,86px);font-size:clamp(14px,4.64vw,24px);}
+  .exhibit-letter[data-layout=paws] article .event-heading time {font-size:clamp(12px,3.46vw,18px);top:-21px;left:-3px;transform:none;height:5.1em;}
+  .exhibit-letter[data-layout=paws] article .event-heading .event-trim {right:33px;top:-14px;width:25px;height:25px;}
+  .exhibit-letter[data-layout=paws] article .event-heading p {margin:12px -29px 0 0;text-align:center;}
+  .exhibit-letter[data-layout=paws] .letter-layout .letter-copy {line-height:1.76;background-size:100% 1.76em;background-image:linear-gradient(transparent calc(100% - 1px),#d9ccae74 1px);}
+  .exhibit-letter[data-layout=paws] .letter-album figure::before {width:58px;height:58px;left:-6px;bottom:-4px;}
+  .exhibit-letter[data-layout=sportsday] article .event-heading {padding-right:0;border-bottom:0;padding-bottom:0;max-width:none;}
+  .exhibit-letter[data-layout=sportsday] article .event-heading h2 {width:auto;row-gap:.30em;font-size:clamp(16px,5.5vw,27px);}
+  .exhibit-letter[data-layout=sportsday] article .event-heading time {font-size:clamp(10.5px,3.01vw,14px);}
+  .exhibit-letter[data-layout=sportsday] article .event-heading .event-binding {left:-12px;top:-12px;width:clamp(34px,11.4vw,64px);height:clamp(34px,11.4vw,64px);}
+  .exhibit-letter[data-layout=sportsday] article .event-heading .event-trim {width:25px;height:25px;top:40%;right:3px;}
+  .exhibit-letter[data-layout=sportsday] .letter-layout .letter-thumbs span {font-size:13px;}
+  .exhibit-letter[data-layout=sportsday] .letter-layout .letter-thumbs button {height:35px;padding:0 7px;}
+  .exhibit-letter[data-layout=sportsday] .letter-layout nav > button {width:36px;height:36px;line-height:30px;}
+  .exhibit-letter[data-layout=postcard] article {padding:22px 20px 20px;}
+  .exhibit-letter[data-layout=postcard] article::before {inset:4px;border-width:3px;font-size:33px;}
+  .exhibit-letter[data-layout=postcard] article .event-heading {padding:0 67px 14px 0;background:transparent;}
+  .exhibit-letter[data-layout=postcard] article .event-heading time {font-size:clamp(12px,3.34vw,17px);right:2px;top:61%;}
+  .exhibit-letter[data-layout=postcard] article .event-heading h2 {font-size:clamp(16px,4.83vw,26px);}
+  .exhibit-letter[data-layout=postcard] article .event-heading .letter-close {right:-11px;top:-13px;width:32px;height:32px;font-size:21px;}
+  .exhibit-letter[data-layout=postcard] article .event-heading .event-binding {width:30px;height:30px;top:-12px;right:49px;}
+  .exhibit-letter[data-layout=postcard] article .event-heading .event-trim {right:83px;top:-7px;width:18px;height:18px;}
+  .exhibit-letter[data-layout=postcard] article .event-heading p {font-size:clamp(11px,3.1vw,16px);}
+  .exhibit-letter[data-layout=postcard] article .letter-layout {padding:5px 0;}
+  .exhibit-letter[data-layout=postcard] .letter-layout .letter-copy p {background:none;}
+}
+@media (max-width:365px) {
+  .exhibit-letter[data-layout=paws] article .event-heading h2 {padding-left:48px;font-size:4.36vw;}
+  .exhibit-letter[data-layout=paws] article .event-heading .event-trim {display:none;}
+  .exhibit-letter[data-layout=postcard] article .event-heading .event-trim {display:none;}
+  .exhibit-letter[data-layout=sportsday] .letter-layout .letter-thumbs span {font-size:11px;}
+  .exhibit-letter[data-layout=sportsday] .letter-layout .letter-thumbs button {padding:0 5px;}
+  .exhibit-letter[data-layout=sportsday] .letter-layout nav {gap:5px;}
+}
+

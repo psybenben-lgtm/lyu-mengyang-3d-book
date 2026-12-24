@@ -13,6 +13,7 @@ lr-world/dist/
 lr-world/.qa_shots/
 *.log
 npm-debug.log*
+lr-world/.runtime/
 
 # 系统与编辑器缓存
 .DS_Store

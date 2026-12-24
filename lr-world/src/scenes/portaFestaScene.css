@@ -1,0 +1,9 @@
+/* PORTA 双冠手帐：两页图文，保留缩略图翻页；左页照片按原比例完整显示 */
+.exhibit-letter.porta-book[data-layout=paws] .letter-album figure img {
+  object-fit: contain; aspect-ratio: 4 / 3; max-height: min(46vh, 435px);
+}
+@media (max-width: 700px) {
+  .exhibit-letter.porta-book[data-layout=paws] .letter-album figure img {
+    aspect-ratio: 4 / 3; max-height: 30dvh;
+  }
+}

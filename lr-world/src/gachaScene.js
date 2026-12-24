@@ -27,7 +27,7 @@ const STANDEE_CHARACTERS = [
   { id: 'kuangzhaolei', name: '邝兆镭', grade: '2009级', img: './assets/gacha/characters/char_kuangzhaolei.png', color: 0xE0675A },
   { id: 'lihaoyan', name: '李昊炎', grade: '2012级', img: './assets/gacha/characters/char_lihaoyan.png', color: 0xE8A838 },
   { id: 'mengxinyi', name: '孟新艺', grade: '2014级', img: './assets/gacha/characters/char_mengxinyi.png', color: 0xB84A3E },
-  { id: 'jinmingyu', name: '金岷宇', grade: '2014级', img: './assets/gacha/characters/char_jinmingyu.png', color: 0xF2C866 },
+  { id: 'jinmingyu', name: '金岷骏', grade: '2014级', img: './assets/gacha/characters/char_jinmingyu.png', color: 0xF2C866 },
 ];
 
 export class GachaScene {
@@ -74,10 +74,11 @@ export class GachaScene {
     this.portalArrow = null;
     this.portalHit = null;
     this.bodyHit = null;
+    this.studioSubProps = [];
 
     this.colliders = [
-      { x: cx, z: cz, r: 2.0 * this.scale, enabled: false, lx: 0, lz: 0 },
-      { x: cx - 3.6, z: cz + 2.5, r: 1.05 * this.scale, enabled: false, lx: -3.6, lz: 2.5 },
+      { x: cx, z: cz, r: 2.0 * this.scale, baseR: 2.0, enabled: false, lx: 0, lz: 0 },
+      { x: cx - 3.6, z: cz + 2.5, r: 1.05 * this.scale, baseR: 1.05, enabled: false, lx: -3.6, lz: 2.5 },
     ];
     this.colliders.forEach((c) => world?.circles?.push(c));
   }
@@ -88,7 +89,7 @@ export class GachaScene {
   }
 
   get focusTarget() {
-    return new THREE.Vector3(this.cx, 1.9 * this.scale, this.cz);
+    return new THREE.Vector3(this.cx, 3.25 * this.scale, this.cz);
   }
 
   getGoalTargetWorld() {
@@ -114,38 +115,33 @@ export class GachaScene {
         .applyAxisAngle(new THREE.Vector3(0, 1, 0), this.rotY);
       c.x = this.cx + wp.x;
       c.z = this.cz + wp.z;
-      c.r = (c.lx === 0 ? 2.0 : 1.05) * this.scale;
+      c.r = (c.baseR ?? (c.lx === 0 ? 2.0 : 1.05)) * this.scale;
       c.enabled = enabled;
     });
   }
 
   async init() {
-    // 贴地柔边蜡笔垫（自动被 qa=measure 排除）
-    this.root.add(makeCrayonPadSprite(5.9, '#F4EBDD', 101));
-
-    // 1. 圆形奶油石砖广场底盘（R=5.12u → 直径 10.24u，精确贴合 10.6×10.6 footprint）
+    // 1. 精致二阶奶油石台基（匹配中心广场的舒朗体量，无超大硬圆盘）
     const plazaGroup = new THREE.Group();
     plazaGroup.userData.growStep = 0;
-    const plazaDisc = new THREE.Mesh(
-      new THREE.CylinderGeometry(5.08, 5.18, 0.08, 48),
-      clayMat(0xF6EEDF, 0.90)
+    const step1 = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.72, 2.92, 0.14, 36),
+      clayMat(0xEFE6D2, 0.88)
     );
-    plazaDisc.position.y = 0.04;
-    plazaDisc.receiveShadow = true;
-    plazaGroup.add(plazaDisc);
+    step1.position.y = 0.07;
+    step1.castShadow = true;
+    step1.receiveShadow = true;
+    plazaGroup.add(step1);
 
-    [[4.35, 4.56], [2.95, 3.14]].forEach(([a, b]) => {
-      const ring = new THREE.Mesh(
-        new THREE.RingGeometry(a, b, 48),
-        new THREE.MeshStandardMaterial({ color: 0xE7D6B8, roughness: 0.92, side: THREE.DoubleSide })
-      );
-      ring.rotation.x = -Math.PI / 2;
-      ring.position.y = 0.084;
-      ring.receiveShadow = true;
-      plazaGroup.add(ring);
-    });
+    const step2 = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.38, 2.52, 0.12, 36),
+      clayMat(0xE5D9C2, 0.86)
+    );
+    step2.position.y = 0.18;
+    step2.castShadow = true;
+    step2.receiveShadow = true;
+    plazaGroup.add(step2);
 
-    // 中心金色五角星马赛克 + 四向入场矮踏石
     const starShape = new THREE.Shape();
     for (let i = 0; i < 10; i++) {
       const a = -Math.PI / 2 + (i * Math.PI) / 5;
@@ -160,16 +156,8 @@ export class GachaScene {
       new THREE.MeshStandardMaterial({ color: 0xF5D47A, roughness: 0.88, side: THREE.DoubleSide })
     );
     starMesh.rotation.x = -Math.PI / 2;
-    starMesh.position.y = 0.086;
+    starMesh.position.y = 0.244;
     plazaGroup.add(starMesh);
-
-    [0, 90, 180, 270].forEach((deg) => {
-      const rad = THREE.MathUtils.degToRad(deg);
-      const step = new THREE.Mesh(roundedBoxGeo(1.72, 0.06, 0.34, 0.025), clayMat(0xEFE3CE, 0.90));
-      step.position.set(Math.sin(rad) * 5.05, 0.03, Math.cos(rad) * 5.05);
-      step.rotation.y = rad;
-      plazaGroup.add(step);
-    });
     this.house.add(plazaGroup);
 
     // 未唤醒浮动箭头
@@ -440,9 +428,9 @@ export class GachaScene {
     this.loadLionTopper();
     this.house.add(tower);
 
-    // 3. 正前方射门靶心踏板（沿 towerFaceYaw 放置于距离塔心 3.10u 处）
+    // 3. 正前方射门靶心踏板（沿 towerFaceYaw 放置于距离塔心 2.62u 处）
     this.pedalProp = buildTargetPedalProp();
-    this.pedalProp.position.set(Math.sin(this.towerFaceYaw) * 3.10, 0.08, Math.cos(this.towerFaceYaw) * 3.10);
+    this.pedalProp.position.set(Math.sin(this.towerFaceYaw) * 2.62, 0.08, Math.cos(this.towerFaceYaw) * 2.62);
     this.pedalProp.userData.growStep = 2;
     this.house.add(this.pedalProp);
     this.clickables.push(this.pedalProp.userData.hitMesh);
@@ -528,10 +516,80 @@ export class GachaScene {
       gg.add(box, lid, r1, r2);
       gifts.add(gg);
     });
+    this.giftsGroup = gifts;
     this.house.add(gifts);
 
     // 统一注册 0→1 生长序列
     registerGrowSteps(this.anim, this.house, { stepInterval: 0.08, landmarkMaxStep: 1 });
+
+    // 注册子部件供 F2 调试移动（必须从 animPart.restPos / restScale 读取，避免 registerGrowSteps 后捕获到 0.001 缩放！）
+    const exposeSub = (id, title, grp, colliderIndices = []) => {
+      if (!grp) return;
+      const animPart = this.anim?.parts?.find((p) => p.obj === grp);
+      this.root.updateMatrixWorld(true);
+      const wp = new THREE.Vector3();
+      grp.getWorldPosition(wp);
+      const initX = Math.round(wp.x * 100) / 100;
+      const initZ = Math.round(wp.z * 100) / 100;
+      const initRotDeg = Math.round(-THREE.MathUtils.radToDeg(this.rotY + grp.rotation.y) * 10) / 10;
+      const basePos = animPart ? animPart.restPos.clone() : grp.position.clone();
+      const baseScale = animPart ? animPart.restScale.clone() : grp.scale.clone();
+      const baseRotY = grp.rotation.y;
+      const linkedColliders = colliderIndices
+        .map((idx) => this.colliders[idx])
+        .filter(Boolean)
+        .map((col) => ({
+          col,
+          offLx: col.lx - basePos.x,
+          offLz: col.lz - basePos.z,
+          baseR: col.baseR ?? col.r,
+        }));
+      const ref = { cat: 'sceneryProps', id };
+      grp.traverse((o) => { o.userData.studioRef = ref; });
+      this.studioSubProps.push({
+        id, title, group: grp, initX, initZ, initRotDeg, initScale: 1.0,
+        syncTransform: (item) => {
+          const s = Math.max(0.05, this.scale || 1);
+          const dx = (item.x ?? initX) - this.cx;
+          const dz = (item.z ?? initZ) - this.cz;
+          const cosParent = Math.cos(-this.rotY);
+          const sinParent = Math.sin(-this.rotY);
+          const lx = (dx * cosParent + dz * sinParent) / s;
+          const lz = (-dx * sinParent + dz * cosParent) / s;
+          const targetRotY = THREE.MathUtils.degToRad(-(item.rotDeg ?? initRotDeg)) - this.rotY;
+          const scMul = item.scale ?? 1.0;
+
+          grp.position.set(lx, basePos.y, lz);
+          grp.rotation.y = targetRotY;
+          grp.userData.studioHidden = Boolean(item.hidden);
+          if (animPart) {
+            animPart.restPos.set(lx, basePos.y, lz);
+            animPart.restScale.copy(baseScale).multiplyScalar(scMul);
+          }
+          if (this.state !== 'dormant' || !animPart || animPart.isLandmark) {
+            grp.scale.copy(baseScale).multiplyScalar(scMul);
+            grp.visible = !item.hidden;
+          } else if (item.hidden) {
+            grp.visible = false;
+          }
+          if (linkedColliders.length > 0) {
+            const dRot = targetRotY - baseRotY;
+            const cosR = Math.cos(dRot);
+            const sinR = Math.sin(dRot);
+            linkedColliders.forEach(({ col, offLx, offLz, baseR }) => {
+              col.lx = lx + (offLx * cosR + offLz * sinR) * scMul;
+              col.lz = lz + (-offLx * sinR + offLz * cosR) * scMul;
+              col.baseR = baseR * scMul;
+            });
+            this.syncColliders(this.state === 'building' || this.state === 'ready');
+          }
+        },
+      });
+    };
+    exposeSub('gacha_founders', '抽卡广场 · 初心长凳石碑', this.foundersProp);
+    exposeSub('gacha_kiosk', '抽卡广场 · 票夹打印亭', this.kioskProp, [1]);
+    exposeSub('gacha_gifts', '抽卡广场 · 礼品盒簇', this.giftsGroup);
+    this.standees.forEach((sg, si) => exposeSub(`gacha_standee_${si}`, `抽卡广场 · 小将立牌 ${si + 1}`, sg));
 
     // 整座扭蛋塔隐形点击热区
     this.bodyHit = new THREE.Mesh(
@@ -641,7 +699,9 @@ export class GachaScene {
     if (act === 'ticket_booth') {
       sfx.treasure?.();
       playerStore.ensureSerialNumber().then(async (serial) => {
-        const bonus = await playerStore.grantMilestoneTicket('ticket_booth_claim', 1);
+        const bonus = this.onExploreReward
+          ? await this.onExploreReward('ticket_booth_claim', this.focusTarget)
+          : await playerStore.grantMilestoneTicket('ticket_booth_claim', 1);
         this.kioskProp?.userData?.triggerPrint?.(serial);
         getStoryDialogueUI().showDialogue({
           speaker: '十周年纪念票亭',
@@ -656,6 +716,7 @@ export class GachaScene {
     if (act === 'origin_bench') {
       sfx.pop?.(1);
       this.foundersProp?.userData?.pulse?.();
+      this.onExploreReward?.('exp_gacha_origin', this.focusTarget);
       getStoryDialogueUI().showDialogue({
         speaker: '2017.08 · 创队初心长凳',
         speakerColor: '#8A6A52',
@@ -675,10 +736,10 @@ export class GachaScene {
 
   getCloseupCamera({ zoomMul = 1.0, pitchOffsetDeg = 0 } = {}) {
     return {
-      target: new THREE.Vector3(this.cx, 2.35 * this.scale, this.cz),
-      pitchDeg: THREE.MathUtils.clamp(24 + pitchOffsetDeg, 14, 42),
-      yawDeg: -32,
-      zoom: THREE.MathUtils.clamp(1.38 * zoomMul, 1.05, 2.0),
+      target: new THREE.Vector3(this.cx, 3.25 * this.scale, this.cz),
+      pitchDeg: THREE.MathUtils.clamp(20 + pitchOffsetDeg, 14, 36),
+      yawDeg: -28,
+      zoom: THREE.MathUtils.clamp(0.84 * zoomMul, 0.66, 1.55),
       damp: 6.5,
     };
   }
@@ -763,5 +824,17 @@ export class GachaScene {
     this.kioskProp?.userData?.update?.(dt, this.time);
 
     return null;
+  }
+
+  setDetailLevel(factor = 1) {
+    const f = THREE.MathUtils.clamp(factor, 0, 1);
+    const show = f > 0.25;
+    if (this.giftsGroup) this.giftsGroup.visible = !this.giftsGroup.userData?.studioHidden;
+    if (this.pedalProp) this.pedalProp.visible = show && !this.pedalProp.userData?.studioHidden;
+    if (this.foundersProp) this.foundersProp.visible = show && !this.foundersProp.userData?.studioHidden;
+    if (this.kioskProp) this.kioskProp.visible = show && !this.kioskProp.userData?.studioHidden;
+    if (this.orbitStars) this.orbitStars.visible = show;
+    this.capsules.forEach((pg) => { pg.visible = true; });
+    this.standees.forEach((st) => { st.visible = show && !st.userData?.studioHidden; });
   }
 }

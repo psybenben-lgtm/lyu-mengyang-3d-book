@@ -3,6 +3,7 @@
 // 2. RedPlayer（红衣小将新角色）：加载根据参考图 1 烘焙的分层关节 red_player.glb，零拉伸驱动全套同款动作与交互
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { blobShadowTexture, redMarkerTexture } from './textures.js';
 import { ENTRY_STOMP_TIMING, OUTFIT_SHOW_TIMING } from './config/bookManifest.js';
 
@@ -364,6 +365,37 @@ export class Lyu extends BaseCharacter {
     U.uHeadNod.value = P.headNod;
     U.uTail.value = Math.sin(this.time * (P.moving ? (9 + P.dr * 5) : 2.4)) * (P.moving ? 0.38 : 0.22);
   }
+}
+
+const playerSources = new Map();
+export async function loadPlayerModel(url) {
+  if (!playerSources.has(url)) {
+    playerSources.set(url, new GLTFLoader().loadAsync(url).catch((error) => {
+      playerSources.delete(url);
+      throw error;
+    }));
+  }
+  const { scene } = await playerSources.get(url);
+  const model = cloneSkeleton(scene);
+  model.traverse((part) => {
+    if (!part.isMesh) return;
+    const map = part.material?.map;
+    if (map) {
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.anisotropy = 8;
+    }
+    part.material = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map,
+      roughness: 0.86,
+      metalness: 0.0,
+      emissive: new THREE.Color(0xfffcf6),
+      emissiveMap: map,
+      emissiveIntensity: 0.38,
+    });
+    part.frustumCulled = false;
+  });
+  return model;
 }
 
 export class RedPlayer extends BaseCharacter {

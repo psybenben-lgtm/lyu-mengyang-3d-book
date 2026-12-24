@@ -1,157 +1,52 @@
 // ============================================================================
-// 全民共创 · 造梦空间 × 军工文创露营地（dreamSpaceScene.js）
-// 拆件融合自 12.7 军工联名参考：
-//   - 彻底去除 11.8×11.8 方形大底板与面向主路的封闭硬围栏！自然落于 districtGrounds 暖沙软垫
-//   - 左后：迷彩掀起式露营大帐篷；左前：原木衣架与军工展示箱（4 件可点击 360° 预览文创单品）
-//   - 右后：全民共创积木沙盘桌（点击随机拼搭 4 套球迷微缩展位）
-//   - 右前：队史线索投稿复古小邮箱（红旗立起 + 封蜡信件飞入）+ 纸飞机飞往北环 2020–2022 空白站台
+// 06 军工造梦营 · 新版军工文创露营基地（dreamSpaceScene.js · V17.0）
+// 接入 `military_dream_camp_v2.glb`（2026.12.18 军工区域模型替换）：
+//   - 大鸟瞰视角（detail <= 0.25）：隐藏潜艇（Hero_Submarine_Zone）、导弹车（Hero_Missile_Launcher）
+//     及近景地面小道具（Interact_Soccer_Ball / Interact_Supply_Crates），只保留主帐篷、拱门、展亭等主体；
+//   - 中景/近景交互（detail > 0.25）：平滑展开潜艇与导弹车及地面小道具，并支持全部 9 段内置 GLB 动画交互；
+//   - 暴露 studioSubProps 供 F2 精细微调，并保持原有 clickables 与领券奖励触发链路完全一致。
 // ============================================================================
 import * as THREE from 'three';
-import {
-  clayMat, roundedBoxGeo, makeSignTex, makeCrayonPadSprite, makePortalArrow,
-  CartridgeAnimator, registerGrowSteps,
-} from './clayHelpers.js';
-import {
-  buildGlampingTentProp, buildMerchDisplaySetProp,
-  buildBlockSandboxTableProp, buildHistoryMailboxProp,
-} from './dream/dreamProps.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { makePortalArrow } from './clayHelpers.js';
+import { buildMerchShowcaseProp } from './dream/merchShowcase.js';
+import { createMerchGallery } from '../ui/merchGallery.js';
 import { sfx } from '../audio.js';
 import { getStoryDialogueUI } from '../ui/dialogueBox.js';
 
-function buildCampVendingProp() {
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(roundedBoxGeo(0.94, 1.56, 0.72, 0.08), clayMat(0x5E7454, 0.85));
-  body.position.y = 0.78;
-  body.castShadow = true;
-  const trim = new THREE.Mesh(roundedBoxGeo(1.00, 0.16, 0.78, 0.05), clayMat(0xE8DEC8, 0.84));
-  trim.position.y = 1.56;
-  const win = new THREE.Mesh(roundedBoxGeo(0.68, 0.74, 0.04, 0.03), clayMat(0xFFF6DE, 0.55));
-  win.position.set(0, 1.02, 0.36);
-  const canColors = [0xDC6B56, 0xF2C866, 0x6AA88D, 0x76B4E8];
-  for (let r = 0; r < 2; r++) {
-    for (let c = 0; c < 3; c++) {
-      const can = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.14, 8), clayMat(canColors[(r * 3 + c) % 4], 0.80));
-      can.position.set(-0.18 + c * 0.18, 1.18 - r * 0.28, 0.36);
-      g.add(can);
-    }
-  }
-  const slot = new THREE.Mesh(roundedBoxGeo(0.56, 0.22, 0.05, 0.02), clayMat(0x3B4436, 0.86));
-  slot.position.set(0, 0.36, 0.36);
-  const signTex = makeSignTex(['军工补给机'], {
-    w: 220, h: 72, bg: '#5E7454', fg: '#FFF6DE', border: '#E8DEC8', fs: 34, radius: 12,
-  });
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.22), new THREE.MeshBasicMaterial({ map: signTex, toneMapped: false }));
-  sign.position.set(0, 1.56, 0.40);
-  const hit = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.75, 0.95), new THREE.MeshBasicMaterial({ visible: false }));
-  hit.position.y = 0.88;
-  hit.userData.dreamAction = 'camp_vending';
-  g.add(body, trim, win, slot, sign, hit);
-  let fx = 0;
-  g.userData.hitMesh = hit;
-  g.userData.trigger = () => { fx = 1.0; };
-  g.userData.update = (dt) => {
-    if (fx > 0) {
-      fx = Math.max(0, fx - dt * 1.8);
-      const s = 1 + Math.sin(fx * Math.PI) * 0.09;
-      g.scale.set(s, 2 - s * 0.92, s);
-      if (fx <= 0) g.scale.setScalar(1);
-    }
-  };
-  return g;
-}
+const MILITARY_CAMP_URL = './models/military_dream_camp_v2.glb';
 
-function buildCampfireCircleProp() {
-  const g = new THREE.Group();
-  const stoneMat = clayMat(0x9E968B, 0.88);
-  const woodMat = clayMat(0x8C5E3C, 0.88);
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2;
-    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.11, 0), stoneMat);
-    rock.scale.set(1.2, 0.65, 1.0);
-    rock.position.set(Math.cos(a) * 0.44, 0.06, Math.sin(a) * 0.44);
-    g.add(rock);
-  }
-  [-0.55, 0.55].forEach((rot) => {
-    const log = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.66, 8), woodMat);
-    log.rotation.z = Math.PI / 2;
-    log.rotation.y = rot;
-    log.position.y = 0.08;
-    g.add(log);
-  });
-  const flameOuter = new THREE.Mesh(
-    new THREE.ConeGeometry(0.22, 0.54, 10),
-    new THREE.MeshStandardMaterial({ color: 0xFF8C42, emissive: 0xFF6B2B, emissiveIntensity: 0.72, roughness: 0.55 })
-  );
-  flameOuter.position.y = 0.34;
-  const flameInner = new THREE.Mesh(
-    new THREE.ConeGeometry(0.13, 0.36, 8),
-    new THREE.MeshStandardMaterial({ color: 0xFFF2A6, emissive: 0xFFD14A, emissiveIntensity: 0.95, roughness: 0.4 })
-  );
-  flameInner.position.y = 0.28;
-  g.add(flameOuter, flameInner);
+// 大鸟瞰角度下隐藏的细节/重武器节点（潜艇、导弹车、水池、小旗子及地面小道具），只保留帐篷 + 篝火 + 展示柜；拉近后平滑展开
+const DETAIL_NODE_NAMES = [
+  'Hero_Submarine_Zone',
+  'Hero_Missile_Launcher',
+  'Interact_Soccer_Ball',
+  'Interact_Supply_Crates',
+  'Arch_Bunting_Flags',
+  'Tent_Flag_Top',
+];
 
-  // 两张圆木坐凳（避开中心留足穿行通道）
-  [1.15, -1.15].forEach((ang, idx) => {
-    const bench = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.92, 10), clayMat(0xC29563, 0.86));
-    bench.rotation.z = Math.PI / 2;
-    bench.rotation.y = idx === 0 ? 0.52 : -0.52;
-    bench.position.set(idx === 0 ? -0.95 : 0.95, 0.14, 0.85);
-    bench.castShadow = true;
-    g.add(bench);
-    void ang;
-  });
+const SUB_SPECS = [
+  { match: /^Prop_Camp_Tent$/, id: 'dream_tent', title: '造梦营 · 露营大帐篷' },
+  { match: /^Hero_Submarine_Zone$/, id: 'dream_submarine', title: '造梦营 · 潜艇主题装置' },
+  { match: /^Hero_Missile_Launcher$/, id: 'dream_missile', title: '造梦营 · 导弹发射车' },
+  { match: /^Interact_Campfire$/, id: 'dream_campfire', title: '造梦营 · 露营篝火圈' },
+  { match: /^Interact_Soccer_Ball$/, id: 'dream_soccer', title: '造梦营 · 互动足球' },
+  { match: /^Interact_Supply_Crates$/, id: 'dream_crates', title: '造梦营 · 军工补给箱' },
+];
 
-  const hit = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.85, 10), new THREE.MeshBasicMaterial({ visible: false }));
-  hit.position.y = 0.42;
-  hit.userData.dreamAction = 'campfire';
-  g.add(hit);
-  g.userData.hitMesh = hit;
-  g.userData.update = (_dt, t) => {
-    const flick = 1 + Math.sin(t * 7.2) * 0.12 + Math.cos(t * 11.4) * 0.07;
-    flameOuter.scale.set(1, flick, 1);
-    flameInner.scale.set(1, 0.95 + Math.sin(t * 9.5) * 0.14, 1);
-  };
-  return g;
-}
-
-function buildBayTelescopeProp() {
-  const g = new THREE.Group();
-  const legMat = clayMat(0x7E6248, 0.86);
-  const brassMat = clayMat(0xDEC278, 0.65);
-  const tubeMat = clayMat(0x526A58, 0.80);
-  for (let i = 0; i < 3; i++) {
-    const a = (i / 3) * Math.PI * 2;
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.042, 0.95, 8), legMat);
-    leg.position.set(Math.cos(a) * 0.18, 0.44, Math.sin(a) * 0.18);
-    leg.rotation.z = Math.cos(a) * 0.22;
-    leg.rotation.x = -Math.sin(a) * 0.22;
-    g.add(leg);
-  }
-  const head = new THREE.Group();
-  head.position.y = 0.92;
-  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.065, 0.78, 12), tubeMat);
-  barrel.rotation.x = Math.PI / 2 - 0.16;
-  const hood = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.10, 0.16, 12), brassMat);
-  hood.rotation.x = Math.PI / 2 - 0.16;
-  hood.position.set(0, 0.06, 0.36);
-  const lens = new THREE.Mesh(new THREE.CircleGeometry(0.085, 12), clayMat(0x9CDCF2, 0.35));
-  lens.position.set(0, 0.07, 0.445);
-  head.add(barrel, hood, lens);
-  g.add(head);
-
-  const hit = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 1.3, 10), new THREE.MeshBasicMaterial({ visible: false }));
-  hit.position.y = 0.65;
-  hit.userData.dreamAction = 'telescope';
-  g.add(hit);
-  g.userData.hitMesh = hit;
-  g.userData.update = (_dt, t) => {
-    head.rotation.y = Math.sin(t * 0.55) * 0.28;
-  };
-  return g;
-}
+const INTERACTIVE_BINDINGS = [
+  { prefix: 'Prop_Camp_Tent', action: 'tent' },
+  { prefix: 'Hero_Submarine_Zone', action: 'submarine' },
+  { prefix: 'Hero_Missile_Launcher', action: 'missile' },
+  { prefix: 'Interact_Campfire', action: 'campfire' },
+  { prefix: 'Interact_Soccer_Ball', action: 'soccer_ball' },
+  { prefix: 'Interact_Supply_Crates', action: 'camp_vending' },
+];
 
 export class DreamSpaceScene {
-  constructor(scene, world, cx = 11.6, cz = 10.6, { rotDeg = -28, scale = 1.0, buildSpeed = 1.0 } = {}) {
+  constructor(scene, world, cx = -12.2, cz = 10.6, { rotDeg = -16, scale = 0.96, buildSpeed = 1.0 } = {}) {
     this.scene = scene;
     this.world = world;
     this.cx = cx;
@@ -159,9 +54,9 @@ export class DreamSpaceScene {
     this.rotY = THREE.MathUtils.degToRad(-rotDeg);
     this.scale = scale;
     this.buildSpeed = buildSpeed;
-    this.state = 'dormant';
+    this.state = 'ready';
     this.time = 0;
-    this.buildTime = 0;
+    this.buildTime = 1.0;
 
     this.root = new THREE.Group();
     this.root.position.set(cx, 0, cz);
@@ -171,150 +66,373 @@ export class DreamSpaceScene {
     this.root.add(this.house);
     this.scene.add(this.root);
 
-    this.anim = new CartridgeAnimator(this);
+    this.modelGroup = null;
+    this.detailFactor = 1;
+    this.detailNodes = []; // [{ obj, baseScale, progress }]
+    this.studioSubProps = [];
     this.clickables = [];
     this.portalArrow = null;
-    this.portalHit = null;
-    this.tent = null;
-    this.merchSet = null;
-    this.sandbox = null;
-    this.mailbox = null;
-    this.campVending = null;
-    this.campfire = null;
-    this.telescope = null;
-    this.planes = [];
-    this.planeCurve = null;
+
+    this.mixer = null;
+    this.clipsByName = new Map();
+    this.idleAction = null;
+    this.currentOneShot = null;
+    this.campfireLit = true;
+    this.bounceTargets = new Map();
+    this.bounceFX = [];
 
     this.colliders = [
-      { x: cx, z: cz, r: 1.65 * scale, enabled: false, lx: -3.20, lz: -2.20 },
-      { x: cx, z: cz, r: 1.30 * scale, enabled: false, lx: 3.10,  lz: -1.80 },
-      { x: cx, z: cz, r: 0.72 * scale, enabled: false, lx: 0.20,  lz: -3.10 },
-      { x: cx, z: cz, r: 0.62 * scale, enabled: false, lx: -0.20, lz: 0.40 },
+      { x: cx - 1.5 * scale, z: cz - 1.3 * scale, r: 1.85 * scale, enabled: true, lx: -1.5, lz: -1.3, lr: 1.85 },
+      { x: cx + 1.9 * scale, z: cz - 1.1 * scale, r: 1.65 * scale, enabled: true, lx: 1.9, lz: -1.1, lr: 1.65 },
+      { x: cx - 2.0 * scale, z: cz + 1.3 * scale, r: 1.55 * scale, enabled: true, lx: -2.0, lz: 1.3, lr: 1.55 },
+      { x: cx + 1.9 * scale, z: cz + 1.4 * scale, r: 1.45 * scale, enabled: true, lx: 1.9, lz: 1.4, lr: 1.45 },
+      { x: cx + 3.25 * scale, z: cz + 1.15 * scale, r: 1.15 * scale, enabled: true, lx: 3.25, lz: 1.15, lr: 1.15 },
     ];
     this.colliders.forEach((c) => world?.circles?.push(c));
   }
 
   get standSpot() {
-    const local = new THREE.Vector3(0, 0, 4.6).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.rotY);
+    const local = new THREE.Vector3(0.0, 0, 5.8 * this.scale).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.rotY);
     return new THREE.Vector3(this.cx + local.x, 0, this.cz + local.z);
   }
 
   get focusTarget() {
-    return new THREE.Vector3(this.cx, 1.3 * this.scale, this.cz);
+    return new THREE.Vector3(this.cx, 1.35 * this.scale, this.cz);
   }
 
   syncColliders(enabled) {
-    const radii = [1.65, 1.30, 0.72, 0.62];
-    this.colliders.forEach((c, idx) => {
-      const wp = new THREE.Vector3(c.lx * this.scale, 0, c.lz * this.scale)
-        .applyAxisAngle(new THREE.Vector3(0, 1, 0), this.rotY);
-      c.x = this.cx + wp.x;
-      c.z = this.cz + wp.z;
-      c.r = (radii[idx] || 1.0) * this.scale;
+    const cY = Math.cos(this.rotY);
+    const sY = Math.sin(this.rotY);
+    this.colliders.forEach((c) => {
+      const rx = c.lx * this.scale;
+      const rz = c.lz * this.scale;
+      c.x = this.cx + rx * cY + rz * sY;
+      c.z = this.cz - rx * sY + rz * cY;
+      c.r = c.lr * this.scale;
       c.enabled = enabled;
     });
   }
 
   async init() {
-    // 柔边暖沙蜡笔垫（扩展至 10.8 × 8.6 可步入军工造梦大营地）
-    this.root.add(makeCrayonPadSprite(6.6, '#EFE6D2', 606));
     this.portalArrow = makePortalArrow(1.25);
+    this.portalArrow.visible = false;
     this.root.add(this.portalArrow);
 
-    this.portalHit = new THREE.Mesh(
-      new THREE.CylinderGeometry(2.8, 2.8, 2.2, 16),
-      new THREE.MeshBasicMaterial({ visible: false })
-    );
-    this.portalHit.position.y = 1.0;
-    this.root.add(this.portalHit);
+    try {
+      const loader = new GLTFLoader();
+      loader.setMeshoptDecoder(MeshoptDecoder);
+      const gltf = await loader.loadAsync(MILITARY_CAMP_URL);
+      const raw = gltf.scene;
 
-    // 1. 左后：军工文创迷彩露营大帐篷
-    this.tent = buildGlampingTentProp();
-    this.tent.position.set(-3.20, 0, -2.20);
-    this.tent.rotation.y = 0.36;
-    this.tent.userData.growStep = 0;
-    this.house.add(this.tent);
-    this.clickables.push(this.tent.userData.hitMesh);
+      const pondMeshes = [];
+      // 保持模型贴图色彩空间与温和黏土材质质感
+      raw.traverse((obj) => {
+        if (!obj.isMesh) return;
+        const old = obj.material;
+        const mats = Array.isArray(old) ? old : [old];
+        const origNames = mats.map((m) => (m?.name || '').toLowerCase());
+        if (origNames.some((n) => n === 'mat_pond_blue')) {
+          pondMeshes.push(obj);
+        }
+        const nextMats = mats.map((m) => {
+          if (!m) return m;
+          const mName = (m.name || '').toLowerCase();
+          if (m.map) {
+            m.map.colorSpace = THREE.SRGBColorSpace;
+            m.map.anisotropy = 8;
+          }
+          const isFlame = mName.includes('flame') || mName.includes('lantern');
+          const isPond = mName === 'mat_pond_blue';
+          const isSandPad = mName === 'mat_sand_pad';
+          const isGlass = mName.includes('glass');
+          if (isSandPad) {
+            // 对齐「同行者荣耀」暖砂底色 0xF6E1A4
+            return new THREE.MeshStandardMaterial({
+              color: new THREE.Color(0xF6E1A4),
+              roughness: 0.94,
+              metalness: 0.0,
+              emissive: new THREE.Color(0xfff6d8),
+              emissiveIntensity: 0.02,
+              side: m.side ?? THREE.FrontSide,
+            });
+          }
+          return new THREE.MeshStandardMaterial({
+            color: m.color ? m.color.clone() : new THREE.Color(0xffffff),
+            map: m.map || null,
+            roughness: isPond ? 0.68 : THREE.MathUtils.clamp(m.roughness ?? 0.86, isGlass ? 0.36 : 0.52, 0.92),
+            metalness: m.metalness ? Math.min(m.metalness, 0.32) : 0.0,
+            emissive: isFlame
+              ? (m.color ? m.color.clone() : new THREE.Color(0xff9933))
+              : (m.emissive ? m.emissive.clone() : new THREE.Color(0xfffaf0)),
+            emissiveMap: m.map || null,
+            emissiveIntensity: isFlame ? 0.58 : (m.map ? 0.14 : (isPond ? 0.08 : 0.03)),
+            transparent: Boolean(m.transparent),
+            opacity: m.opacity ?? 1,
+            side: m.side ?? THREE.FrontSide,
+          });
+        });
+        obj.material = Array.isArray(old) ? nextMats : nextMats[0];
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+        obj.frustumCulled = false;
+      });
 
-    // 2. 右后：全民共创积木沙盘拼搭桌
-    this.sandbox = buildBlockSandboxTableProp();
-    this.sandbox.position.set(3.10, 0, -1.80);
-    this.sandbox.rotation.y = -0.32;
-    this.sandbox.userData.growStep = 1;
-    this.house.add(this.sandbox);
-    this.clickables.push(this.sandbox.userData.hitMesh);
+      // 调整建筑大小比例并彻底移除旧版望远拱门小模块（图 2）
+      const tentNode = raw.getObjectByName('Prop_Camp_Tent');
+      if (tentNode) tentNode.scale.multiplyScalar(1.12);
+      // 旧「文创展亭 + 球衣挂架」合并为集中展示柜，原节点移除
+      raw.getObjectByName('Zone_Merch_Booth')?.removeFromParent();
+      raw.getObjectByName('Zone_Apparel_Rack')?.removeFromParent();
+      const archNode = raw.getObjectByName('Prop_Camp_Arch_Viewpoint');
+      if (archNode) {
+        archNode.removeFromParent();
+      }
 
-    // 3. 左前：原木挂衣架 + 军工展示木箱（球衣 / T恤 / 棒球帽 / 10TH 托特包）
-    this.merchSet = buildMerchDisplaySetProp();
-    this.merchSet.position.set(-3.30, 0, 2.00);
-    this.merchSet.rotation.y = 0.28;
-    this.merchSet.userData.growStep = 2;
-    this.house.add(this.merchSet);
-    this.clickables.push(...this.merchSet.userData.hitMeshes);
+      const fitScale = 1.02;
+      const wrap = new THREE.Group();
+      raw.scale.setScalar(fitScale);
+      raw.position.set(0, 0.02, 0);
+      wrap.add(raw);
+      wrap.updateMatrixWorld(true);
 
-    // 4. 右前：队史线索投稿小邮箱
-    this.mailbox = buildHistoryMailboxProp();
-    this.mailbox.position.set(3.50, 0, 2.30);
-    this.mailbox.rotation.y = -0.36;
-    this.mailbox.userData.growStep = 3;
-    this.house.add(this.mailbox);
-    this.clickables.push(this.mailbox.userData.hitMesh);
+      this.modelGroup = wrap;
+      this.house.add(wrap);
 
-    // 5. 后侧军工补给机 + 中央营地篝火围坐区 + 东南望海湾单筒望远镜
-    this.campVending = buildCampVendingProp();
-    this.campVending.position.set(0.20, 0, -3.10);
-    this.campVending.userData.growStep = 2;
-    this.house.add(this.campVending);
-    this.clickables.push(this.campVending.userData.hitMesh);
+      // 绑定大鸟瞰隐藏节点（潜艇、导弹车、水池、小旗子及地面小道具）与点击交互动作
+      const seenDetail = new Set();
+      for (const pm of pondMeshes) {
+        seenDetail.add(pm);
+        this.detailNodes.push({
+          obj: pm,
+          baseScale: pm.scale.clone(),
+          progress: this.detailFactor > 0.25 ? 1 : 0,
+          flatY: true,
+        });
+      }
+      raw.traverse((obj) => {
+        const name = obj.name || '';
+        if (DETAIL_NODE_NAMES.includes(name) && !seenDetail.has(obj)) {
+          seenDetail.add(obj);
+          this.detailNodes.push({
+            obj,
+            baseScale: obj.scale.clone(),
+            progress: this.detailFactor > 0.25 ? 1 : 0,
+          });
+        }
+        const bind = INTERACTIVE_BINDINGS.find((b) => name === b.prefix);
+        if (bind) {
+          this.bounceTargets.set(bind.action, obj);
+          obj.traverse((m) => {
+            if (m.isMesh) {
+              if (!m.userData.dreamAction) m.userData.dreamAction = bind.action;
+              this.clickables.push(m);
+            }
+          });
+        }
+      });
 
-    this.campfire = buildCampfireCircleProp();
-    this.campfire.position.set(-0.20, 0, 0.40);
-    this.campfire.userData.growStep = 4;
-    this.house.add(this.campfire);
-    this.clickables.push(this.campfire.userData.hitMesh);
+      // 注册 F2 子部件微调
+      raw.traverse((obj) => {
+        const name = obj.name || '';
+        const spec = SUB_SPECS.find((s) => s.match.test(name));
+        if (!spec || this.studioSubProps.some((p) => p.id === spec.id)) return;
+        const wp = new THREE.Vector3();
+        obj.getWorldPosition(wp);
+        const initX = Math.round(wp.x * 100) / 100;
+        const initZ = Math.round(wp.z * 100) / 100;
+        const baseLocalPos = obj.position.clone();
+        const baseRotY = obj.rotation.y;
+        const baseScale = obj.scale.clone();
+        const lpTmp = new THREE.Vector3();
 
-    this.telescope = buildBayTelescopeProp();
-    this.telescope.position.set(3.80, 0, 0.20);
-    this.telescope.rotation.y = 1.15;
-    this.telescope.userData.growStep = 3;
-    this.house.add(this.telescope);
-    this.clickables.push(this.telescope.userData.hitMesh);
+        const ref = { cat: 'sceneryProps', id: spec.id };
+        obj.traverse((o) => { o.userData.studioRef = ref; });
 
-    // 6. 纸飞机从线索邮箱飞往北环 2020–2022 预留空白站台
-    this.planeCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(this.cx + 3.2, 1.9, this.cz + 2.0),
-      new THREE.Vector3(4.0, 7.2, 4.0),
-      new THREE.Vector3(-1.5, 9.6, -12.0),
-      new THREE.Vector3(0, 4.0, -28.0),
-    ]);
-    const pg = new THREE.ConeGeometry(0.24, 0.72, 3);
-    pg.rotateX(Math.PI / 2);
-    pg.scale(1, 0.28, 1);
-    const pMat = clayMat(0xFFFFFF, 0.82);
-    for (let k = 0; k < 3; k++) {
-      const pm = new THREE.Mesh(pg, pMat);
-      pm.visible = false;
-      this.scene.add(pm);
-      this.planes.push({ mesh: pm, u: k / 3 });
+        const detailEntry = this.detailNodes.find((d) => d.obj === obj);
+        this.studioSubProps.push({
+          id: spec.id,
+          title: spec.title,
+          group: obj,
+          initX,
+          initZ,
+          initRotDeg: 0,
+          initScale: 1.0,
+          syncTransform: (item) => {
+            if (!obj.parent) return;
+            this.root.updateMatrixWorld(true);
+            lpTmp.set(item.x ?? initX, 0, item.z ?? initZ);
+            obj.parent.worldToLocal(lpTmp);
+            const scMul = item.scale ?? 1.0;
+            const hidden = Boolean(item.hidden);
+            obj.position.set(lpTmp.x, baseLocalPos.y, lpTmp.z);
+            obj.rotation.y = baseRotY + THREE.MathUtils.degToRad(-(item.rotDeg || 0));
+            obj.userData.studioHidden = hidden;
+            if (detailEntry) {
+              detailEntry.baseScale.copy(baseScale).multiplyScalar(scMul);
+              const ease = detailEntry.progress < 0.001 ? 0.001 : detailEntry.progress;
+              obj.scale.copy(detailEntry.baseScale).multiplyScalar(this.detailFactor > 0.25 ? Math.max(0.001, ease) : 1);
+              obj.visible = !hidden && this.detailFactor > 0.25;
+            } else {
+              obj.scale.copy(baseScale).multiplyScalar(scMul);
+              obj.visible = !hidden;
+            }
+          },
+        });
+      });
+
+      // 联名好物集中展示柜：落在原展亭与挂架之间，面向玩家来路，鸟瞰/近景均可见
+      const showcase = buildMerchShowcaseProp();
+      const showcaseWrap = new THREE.Group();
+      showcaseWrap.name = 'Merch_Showcase_Zone';
+      showcaseWrap.add(showcase);
+      showcaseWrap.scale.setScalar(0.95);
+      showcaseWrap.position.set(3.65, 0.14, 1.10);
+      showcaseWrap.rotation.y = -0.485;
+      raw.add(showcaseWrap);
+      this.merchShowcase = showcase;
+      this.clickables.push(showcase.userData.hitMesh);
+
+      this.root.updateMatrixWorld(true);
+      const scWp = new THREE.Vector3();
+      showcaseWrap.getWorldPosition(scWp);
+      const scInitX = Math.round(scWp.x * 100) / 100;
+      const scInitZ = Math.round(scWp.z * 100) / 100;
+      const scBaseScale = showcaseWrap.scale.clone();
+      const scBaseRotY = showcaseWrap.rotation.y;
+      const scBaseY = showcaseWrap.position.y;
+      const scTmp = new THREE.Vector3();
+      const scRef = { cat: 'sceneryProps', id: 'dream_merch_showcase' };
+      showcaseWrap.traverse((o) => { o.userData.studioRef = scRef; });
+      this.studioSubProps.push({
+        id: 'dream_merch_showcase',
+        title: '造梦营 · 联名好物展示柜',
+        group: showcaseWrap,
+        initX: scInitX,
+        initZ: scInitZ,
+        initRotDeg: 0,
+        initScale: 1.0,
+        syncTransform: (item) => {
+          this.root.updateMatrixWorld(true);
+          scTmp.set(item.x ?? scInitX, 0, item.z ?? scInitZ);
+          showcaseWrap.parent.worldToLocal(scTmp);
+          showcaseWrap.position.set(scTmp.x, scBaseY, scTmp.z);
+          showcaseWrap.rotation.y = scBaseRotY + THREE.MathUtils.degToRad(-(item.rotDeg || 0));
+          showcaseWrap.scale.copy(scBaseScale).multiplyScalar(item.scale ?? 1.0);
+          showcaseWrap.visible = !item.hidden;
+        },
+      });
+
+      // 初始化 9 段内置 GLB 动画混合器
+      if (gltf.animations && gltf.animations.length > 0) {
+        this.mixer = new THREE.AnimationMixer(raw);
+        gltf.animations.forEach((clip) => this.clipsByName.set(clip.name, clip));
+        const idleClip = this.clipsByName.get('idle') || gltf.animations[0];
+        this.idleAction = this.mixer.clipAction(idleClip);
+        this.idleAction.setLoop(THREE.LoopRepeat, Infinity);
+        this.idleAction.play();
+
+        this.mixer.addEventListener('finished', (ev) => {
+          if (ev.action === this.currentOneShot && this.idleAction) {
+            const name = ev.action.getClip()?.name;
+            if (name === 'campfire_extinguish') {
+              const poseClip = this.clipsByName.get('campfire_extinguished_pose');
+              if (poseClip) {
+                const poseAct = this.mixer.clipAction(poseClip);
+                poseAct.reset();
+                poseAct.setLoop(THREE.LoopOnce, 1);
+                poseAct.clampWhenFinished = true;
+                poseAct.play();
+                this.currentOneShot = poseAct;
+                return;
+              }
+            }
+            ev.action.fadeOut(0.25);
+            this.idleAction.reset().fadeIn(0.25).play();
+            this.currentOneShot = null;
+          }
+        });
+      }
+
+      this._applyDetailImmediate(this.detailFactor);
+    } catch (err) {
+      console.warn('MilitaryDreamCamp v2 GLB load error:', err);
     }
+  }
 
-    registerGrowSteps(this.anim, this.house, { stepInterval: 0.085, landmarkMaxStep: 1 });
+  _playClip(clipName, { holdAfter = false } = {}) {
+    if (!this.mixer) return false;
+    const clip = this.clipsByName.get(clipName);
+    if (!clip) return false;
+    if (this.currentOneShot) {
+      this.currentOneShot.stop();
+      this.currentOneShot = null;
+    }
+    const act = this.mixer.clipAction(clip);
+    act.reset();
+    act.setLoop(THREE.LoopOnce, 1);
+    act.clampWhenFinished = holdAfter;
+    act.fadeIn(0.14).play();
+    this.currentOneShot = act;
+    return true;
+  }
+
+  _pulseBounce(actionKey) {
+    const target = this.bounceTargets.get(actionKey);
+    if (!target) return;
+    const existing = this.bounceFX.find((b) => b.obj === target);
+    if (existing) {
+      existing.t = 0;
+      return;
+    }
+    this.bounceFX.push({
+      obj: target,
+      baseY: target.position.y,
+      t: 0,
+      dur: 0.45,
+    });
+  }
+
+  _applyDetailImmediate(factor) {
+    const show = factor > 0.25;
+    for (const d of this.detailNodes) {
+      d.progress = show ? 1 : 0;
+      d.obj.visible = show && !d.obj.userData?.studioHidden;
+      if (show) d.obj.scale.copy(d.baseScale);
+      else d.obj.scale.copy(d.baseScale).multiplyScalar(0.001);
+    }
   }
 
   triggerBuild() {
-    this.anim.triggerBuild(() => sfx.rise?.());
+    this.state = 'ready';
+    this.syncColliders(true);
   }
 
   triggerCollapse() {}
 
   replayBuild(speed = this.buildSpeed) {
     this.buildSpeed = speed;
-    this.state = 'dormant';
     this.triggerBuild();
   }
 
   forceBuilt() {
-    this.anim.forceBuilt();
+    this.state = 'ready';
+    this.syncColliders(true);
+  }
+
+  get isAlbumOpen() {
+    return this._merchGallery?.isOpen() ?? false;
+  }
+
+  openShowcase() {
+    const display = this.merchShowcase;
+    if (!display || !display.parent.visible || !this.root.visible) return false;
+    if (!this._merchGallery) {
+      this._merchGallery = createMerchGallery({
+        onClose: (index) => display.userData.select(index),
+      });
+    }
+    this._merchGallery.open(display.userData.getCurrentIndex());
+    return true;
   }
 
   handleClick(hitObj) {
@@ -323,89 +441,109 @@ export class DreamSpaceScene {
       return true;
     }
     const act = hitObj?.userData?.dreamAction;
-    if (act === 'sandbox') {
-      const bpName = this.sandbox?.userData?.buildNext?.() || '球迷微缩展位';
-      sfx.clack?.(2);
+
+    if (act === 'submarine') {
+      this._playClip('submarine_action');
+      sfx.boing?.(2);
       getStoryDialogueUI().showDialogue({
-        speaker: '全民共创 · 积木沙盘拼搭桌',
-        speakerColor: '#4E82B4',
-        html: `拼搭完成！<b>${bpName}</b> 已落座沙盘！继续点击沙盘桌可随机切换 4 套球迷共创蓝图。`,
-        hint: '点击继续漫步 ▼',
-      });
-      return true;
-    }
-    if (act === 'mailbox') {
-      const cnt = this.mailbox?.userData?.sendClue?.() || 13;
-      sfx.treasure?.();
-      getStoryDialogueUI().showDialogue({
-        speaker: '队史线索投稿小邮箱',
-        speakerColor: '#C9543D',
-        html: `已投递第 <b>${cnt}</b> 封队史线索明信片！纸飞机正载着球迷记忆飞往北环 <b>2020–2022 空白站台</b>补全十年故事。`,
-        hint: '点击继续漫步 ▼',
-      });
-      return true;
-    }
-    if (act === 'merch_item' && hitObj.userData.merchItem) {
-      const res = this.merchSet?.userData?.selectItem?.(hitObj.userData.merchItem);
-      sfx.pop?.(2);
-      if (res?.active) {
-        getStoryDialogueUI().showDialogue({
-          speaker: `军工文创快闪 · ${res.title}`,
-          speakerColor: '#5D7053',
-          html: `正在 360° 悬浮展示 <b>${res.title}</b>！点击其他挂架或展示箱单品即可切换预览。`,
-          hint: '点击继续漫步 ▼',
-        });
-      }
-      return true;
-    }
-    if (act === 'camp_vending') {
-      this.campVending?.userData?.trigger?.();
-      sfx.pop?.(2);
-      getStoryDialogueUI().showDialogue({
-        speaker: '军工营地文创补给机',
-        speakerColor: '#5D7053',
-        html: '叮咚！弹出十周年限定饮品与徽章胶囊，逛累了就在营地篝火旁歇脚吧！',
-        hint: '点击继续漫步 ▼',
-      });
-      return true;
-    }
-    if (act === 'campfire') {
-      sfx.pop?.(1);
-      getStoryDialogueUI().showDialogue({
-        speaker: '露营篝火圈',
-        speakerColor: '#E0675A',
-        html: '暖橙篝火映着原木长凳，球迷和老队员们常在这里围坐聊天。',
-        hint: '点击继续漫步 ▼',
-      });
-      return true;
-    }
-    if (act === 'telescope') {
-      sfx.clack?.(2);
-      getStoryDialogueUI().showDialogue({
-        speaker: '望海观景镜',
+        speaker: '军工造梦营 · 潜艇主题装置',
         speakerColor: '#3B7BA8',
-        html: '从望远镜可以望向东南外海与灯塔，顺着木栈桥就能前往码头登船出海。',
+        html: '激活军工潜艇模型互动！致敬军工精神与硬核造梦力量，鼓励小将们如深海潜航般稳扎稳打。',
         hint: '点击继续漫步 ▼',
       });
       return true;
     }
+
+    if (act === 'missile') {
+      this._playClip('missile_launch_ready');
+      sfx.rise?.();
+      getStoryDialogueUI().showDialogue({
+        speaker: '军工造梦营 · 导弹发射车',
+        speakerColor: '#C9543D',
+        html: '导弹发射车已进入待命仰角！寓意中国足球小将一飞冲天、直指更高赛场！',
+        hint: '点击继续漫步 ▼',
+      });
+      return true;
+    }
+
+    if (act === 'campfire') {
+      this.campfireLit = !this.campfireLit;
+      if (this.campfireLit) {
+        this._playClip('campfire_ignite');
+        sfx.treasure?.();
+      } else {
+        this._playClip('campfire_extinguish', { holdAfter: true });
+        sfx.pop?.(1);
+      }
+      getStoryDialogueUI().showDialogue({
+        speaker: '营地篝火圈',
+        speakerColor: '#E0675A',
+        html: this.campfireLit
+          ? '篝火重新燃起！暖橙火光照亮营地圆木凳，欢迎随时回来围炉夜话。'
+          : '篝火已暂时熄灭（再次点击即可重新点燃），留意周围的露营小彩蛋。',
+        hint: '点击继续漫步 ▼',
+      });
+      return true;
+    }
+
+    if (act === 'soccer_ball') {
+      this._playClip('soccer_ball_kick');
+      sfx.kick?.();
+      getStoryDialogueUI().showDialogue({
+        speaker: '营地互动足球',
+        speakerColor: '#5D7053',
+        html: '起脚传球！军工营地草坪上也少不了绿茵脚感训练。',
+        hint: '点击继续漫步 ▼',
+      });
+      return true;
+    }
+
     if (act === 'tent') {
-      this.tent?.userData?.bounce?.();
+      this._playClip('tent_bounce');
       sfx.boing?.(1);
       getStoryDialogueUI().showDialogue({
         speaker: '军工文创大帐篷',
         speakerColor: '#5D7053',
-        html: '帐篷内收有十周年文创展示架、积木沙盘桌与 2020–2022 队史线索邮箱。',
+        html: '帐篷外驻扎着潜艇与导弹车主题展品，右侧的联名好物展示柜正在轮播 19 件周边，点柜子就能看高清大图。',
         hint: '点击继续漫步 ▼',
       });
       return true;
     }
+
+    if (act === 'telescope') {
+      this._playClip('arch_telescope_scan');
+      sfx.clack?.(2);
+      getStoryDialogueUI().showDialogue({
+        speaker: '望远拱门观测台',
+        speakerColor: '#3B7BA8',
+        html: '转动观景望远镜远眺外海灯塔与远征列车，感受全园的十年足迹。',
+        hint: '点击继续漫步 ▼',
+      });
+      return true;
+    }
+
+    if (act === 'merch_item') {
+      return this.openShowcase();
+    }
+
+    if (act === 'camp_vending') {
+      this._pulseBounce('camp_vending');
+      sfx.clack?.(2);
+      getStoryDialogueUI().showDialogue({
+        speaker: '军工营地补给箱',
+        speakerColor: '#5D7053',
+        html: '打开营地补给箱！整装待发，继续向其他主题板块进发！',
+        hint: '点击继续漫步 ▼',
+      });
+      return true;
+    }
+
+    this._playClip('tent_bounce');
     sfx.pop?.(2);
-    this.tent?.userData?.bounce?.();
     getStoryDialogueUI().showDialogue({
-      speaker: '造梦大营地',
+      speaker: '军工造梦营',
       speakerColor: '#4E82B4',
-      html: '可点击<b>积木沙盘</b>拼搭球迷作品，或点击<b>文创展架、线索邮箱</b>体验互动。',
+      html: '可点击<b>潜艇</b>、<b>导弹发射车</b>、<b>营地篝火</b>、<b>帐篷</b>与<b>互动足球</b>触发专属动作！',
       hint: '点击继续漫步 ▼',
     });
     return true;
@@ -415,28 +553,51 @@ export class DreamSpaceScene {
     this.time += dt;
     this.root.position.set(this.cx, 0, this.cz);
     this.root.rotation.y = this.rotY;
-    this.house.scale.setScalar(this.scale);
+    const scaleMul = this.detailFactor <= 0.25 ? 0.84 : 1.0;
+    this.house.scale.setScalar(this.scale * scaleMul);
     this.syncColliders(this.state === 'building' || this.state === 'ready');
-    this.anim.step(dt, (i) => sfx.clack?.(i));
 
-    this.tent?.userData?.update?.(dt, this.time);
-    this.merchSet?.userData?.update?.(dt);
-    this.sandbox?.userData?.update?.(dt);
-    this.mailbox?.userData?.update?.(dt);
-    this.campVending?.userData?.update?.(dt, this.time);
-    this.campfire?.userData?.update?.(dt, this.time);
-    this.telescope?.userData?.update?.(dt, this.time);
+    if (this.mixer) this.mixer.update(dt);
+    const display = this.merchShowcase;
+    display?.userData.update(dt, this.root.visible && display.parent.visible && !this.isAlbumOpen);
 
-    const showPlanes = this.state === 'ready';
-    this.planes.forEach((pl) => {
-      pl.mesh.visible = showPlanes;
-      if (!showPlanes || !this.planeCurve) return;
-      pl.u = (pl.u + dt * 0.085) % 1;
-      const p = this.planeCurve.getPointAt(pl.u);
-      const nx = this.planeCurve.getPointAt((pl.u + 0.02) % 1);
-      pl.mesh.position.copy(p);
-      pl.mesh.lookAt(nx);
-    });
+    // 大鸟瞰隐藏 → 近景交互平滑缩放展开潜艇、导弹车及地面小道具
+    const targetP = this.detailFactor > 0.25 ? 1 : 0;
+    for (const d of this.detailNodes) {
+      d.progress = THREE.MathUtils.damp(d.progress, targetP, targetP > 0.5 ? 7.5 : 10.5, dt);
+      if (d.obj.userData?.studioHidden || d.progress <= 0.02) {
+        d.obj.visible = false;
+      } else {
+        d.obj.visible = true;
+        const ease = d.progress < 0.001 ? 0.001 : d.progress;
+        if (d.flatY) {
+          d.obj.scale.set(d.baseScale.x * ease, d.baseScale.y, d.baseScale.z * ease);
+        } else {
+          d.obj.scale.copy(d.baseScale).multiplyScalar(ease);
+        }
+      }
+    }
+
+    for (let i = this.bounceFX.length - 1; i >= 0; i--) {
+      const b = this.bounceFX[i];
+      b.t += dt;
+      const u = Math.min(1, b.t / b.dur);
+      b.obj.position.y = b.baseY + Math.sin(u * Math.PI) * 0.18;
+      if (u >= 1) {
+        b.obj.position.y = b.baseY;
+        this.bounceFX.splice(i, 1);
+      }
+    }
     return null;
+  }
+
+  setDetailLevel(factor = 1) {
+    this.detailFactor = THREE.MathUtils.clamp(factor, 0, 1);
+    const scaleMul = this.detailFactor <= 0.25 ? 0.84 : 1.0;
+    this.house.scale.setScalar(this.scale * scaleMul);
+    // 初始化首帧或瞬时切鸟瞰时立即收敛可见性，防止首帧露出一角
+    if (this.detailFactor <= 0.05 && this.time < 0.2) {
+      this._applyDetailImmediate(0);
+    }
   }
 }

@@ -438,14 +438,18 @@ export function createStarterPicker({
 
   function getCameraGoal() {
     if (!active) return null;
-    // 完整纳入北侧十周年欢迎拱门顶梁、签到票亭、双闸机、导览路牌与前方 5 位 3D 小将，绝不裁顶
-    const target = entranceScene.localToWorld(0, 1.15, 0.85);
+    // 正面低俯视角居中框住 5 位小将（对齐参考视角，保留脚下余量与后方售票亭/闸机/路牌）
+    const target = entranceScene.localToWorld(0, 0.36, 3.05);
     const aspect = window.innerWidth / Math.max(1, window.innerHeight);
-    const zoom = aspect < 0.85 ? 0.84 : 1.00;
+    const baseViewH = aspect < 1 ? Math.max(9.6, 7.6 / aspect) : 9.0;
+    const desiredViewW = 8.45;
+    const zoom = aspect < 0.85
+      ? THREE.MathUtils.clamp((baseViewH * aspect) / desiredViewW, 0.78, 0.96)
+      : THREE.MathUtils.clamp((baseViewH * aspect) / desiredViewW, 1.05, 1.85);
     return {
       target,
-      pitchDeg: 40,
-      yawDeg: -26,
+      pitchDeg: 15,
+      yawDeg: 0,
       zoom,
       damp: 5.2,
     };

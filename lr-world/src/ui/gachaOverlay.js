@@ -280,6 +280,7 @@ export function createGachaSystemUI({
   onExitCloseup,
   onCollectionChanged,
   onCollectCardShowcase = null,
+  onOpenQuestCenter = null,
 }) {
   // 懒加载卡面资源：首屏启动不阻塞下载 37 张卡图，进入展示台或抽卡时再按需加载
   const style = document.createElement('style');
@@ -797,9 +798,10 @@ export function createGachaSystemUI({
   root.className = 'gacha-root';
   root.innerHTML = `
     <div class="gacha-closeup-hud" id="gacha-closeup-hud">
-      <div class="gacha-closeup-top">
-        <button class="gc-pill" id="gc-btn-back-roam" type="button">← 返回探索乐园</button>
-        <span class="gc-pill" style="cursor:default">🎟 抽卡券 <b id="gc-tickets-num">${INITIAL_GACHA_TICKETS}</b> · ✨星光值 <b id="gc-stardust-num">0</b>/${STARDUST_PER_TICKET}</span>
+      <div class="gacha-closeup-top" style="font-family:'PingFang SC','Microsoft YaHei UI',system-ui,sans-serif;">
+        <button class="gc-pill" id="gc-btn-back-roam" type="button" style="font-family:inherit;font-weight:700;">← 返回乐园</button>
+        <span class="gc-pill" style="cursor:default;font-family:inherit;font-weight:700;">抽卡券 <b id="gc-tickets-num">${INITIAL_GACHA_TICKETS}</b> 张 · 星光 <b id="gc-stardust-num">0</b>/${STARDUST_PER_TICKET}</span>
+        <button class="gc-pill" id="gc-btn-quests" type="button" style="background:#FFF4D6;border-color:#C58B2B;color:#5D3C0B;font-family:inherit;font-weight:700;">领券任务<span id="gc-quest-dot" style="display:none;margin-left:5px;padding:0 5px;border-radius:999px;background:#D83B28;color:#FFF;font-size:10.5px;font-weight:800;">1</span></button>
       </div>
       <div class="gacha-closeup-bottom">
         <div class="gacha-closeup-row">
@@ -815,14 +817,15 @@ export function createGachaSystemUI({
       <div id="gc-three-canvas"></div>
       <div id="gc-gold-flash"></div>
 
-      <div class="gc-ov-top">
+      <div class="gc-ov-top" style="font-family:'PingFang SC','Microsoft YaHei UI',system-ui,sans-serif;">
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-          <button class="gc-glass-pill" id="gc-back-select" type="button" style="display:none;">← 换个卡包</button>
-          <span class="gc-glass-pill" style="cursor:default">🎟 抽卡券 <b id="gc-ov-tickets">${INITIAL_GACHA_TICKETS}</b> · ✨星光值 <b id="gc-ov-stardust">0</b>/${STARDUST_PER_TICKET} · 已集 <b id="gc-ov-col">0</b>/${ALL_GACHA_CARDS.length}</span>
+          <button class="gc-glass-pill" id="gc-back-select" type="button" style="display:none;font-family:inherit;font-weight:700;">← 换个卡包</button>
+          <span class="gc-glass-pill" style="cursor:default;font-family:inherit;font-weight:700;">抽卡券 <b id="gc-ov-tickets">${INITIAL_GACHA_TICKETS}</b> 张 · 星光 <b id="gc-ov-stardust">0</b>/${STARDUST_PER_TICKET} · 已集 <b id="gc-ov-col">0</b>/${ALL_GACHA_CARDS.length}</span>
         </div>
-        <div style="display:flex;gap:8px;">
-          <button class="gc-glass-pill" id="gc-ov-pedestal" type="button">🏛 展示台</button>
-          <button class="gc-glass-pill" id="gc-close-ov" type="button">✕ 收起</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="gc-glass-pill" id="gc-ov-quests" type="button" style="background:rgba(255,244,214,0.94);color:#5A3A0E;border-color:#DFA93E;font-family:inherit;font-weight:700;">领券任务<span id="gc-ov-quest-dot" style="display:none;margin-left:5px;padding:0 5px;border-radius:999px;background:#D83B28;color:#FFF;font-size:10.5px;font-weight:800;">1</span></button>
+          <button class="gc-glass-pill" id="gc-ov-pedestal" type="button" style="font-family:inherit;font-weight:700;">展示台</button>
+          <button class="gc-glass-pill" id="gc-close-ov" type="button" style="font-family:inherit;font-weight:700;">收起</button>
         </div>
       </div>
 
@@ -915,7 +918,7 @@ export function createGachaSystemUI({
           </div>
         </div>
         <div class="ped-footer-note">
-          继续探索乐园打卡展区收集 ✨星光值（满 ${STARDUST_PER_TICKET} 点兑换 1 次抽卡机会），概率获得金光 / 炫彩 / 镭射稀有闪卡！（重复卡面自动转化为 +1 ✨星光值）
+          提示：完成入园指引、每日登录及各展区互动均可直接获赠抽卡券；重复卡片自动转化为 +1 ✨星光值（满 ${STARDUST_PER_TICKET} 颗兑换 1 张）。
         </div>
       </div>
     </div>
@@ -1641,6 +1644,7 @@ export function createGachaSystemUI({
     const tickets = playerStore.getGachaTickets?.() ?? INITIAL_GACHA_TICKETS;
     const dust = playerStore.getStardust?.() ?? 0;
     const ownedCount = playerStore.getCollectedCardIds().size;
+    const claimable = playerStore.getClaimableCount?.() ?? 0;
     root.querySelector('#gc-tickets-num').textContent = tickets;
     root.querySelector('#gc-stardust-num').textContent = dust;
     root.querySelector('#gc-col-count').textContent = ownedCount;
@@ -1648,6 +1652,12 @@ export function createGachaSystemUI({
     const ovDust = root.querySelector('#gc-ov-stardust');
     if (ovDust) ovDust.textContent = dust;
     root.querySelector('#gc-ov-col').textContent = ownedCount;
+    ['#gc-quest-dot', '#gc-ov-quest-dot'].forEach((sel) => {
+      const el = root.querySelector(sel);
+      if (!el) return;
+      el.textContent = String(claimable);
+      el.style.display = claimable > 0 ? 'inline-block' : 'none';
+    });
   }
 
   async function recordCardObtained(card, finishInfo = FINISH_TIERS.normal) {
@@ -2320,6 +2330,16 @@ export function createGachaSystemUI({
     sfx.pop?.(2);
     openPedestal();
   };
+  root.querySelector('#gc-btn-quests')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    sfx.pop?.(1);
+    onOpenQuestCenter?.();
+  });
+  root.querySelector('#gc-ov-quests')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    sfx.pop?.(1);
+    onOpenQuestCenter?.();
+  });
   root.querySelector('#ped-close-btn').onclick = () => pedestalModal.classList.remove('open');
   pedestalModal.onclick = (e) => { if (e.target === pedestalModal) pedestalModal.classList.remove('open'); };
   root.querySelector('#gc-close-ov').onclick = () => closePackOverlay();

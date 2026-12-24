@@ -79,7 +79,7 @@ const RAW_PACKS = [
       { id: 's14_zhouyanqi',   baseName: '周延岐', en: 'ZHOUYANQI',   grade: '2014级', num: '4',  cardImg: './assets/gacha/cards/series14/s14_08_zhouyanqi.webp',   accent: '#65A30D' },
       { id: 's14_chensiyuan',  baseName: '陈思源', en: 'CHENGSIYUAN', grade: '2014级', num: '1',  cardImg: './assets/gacha/cards/series14/s14_09_chensiyuan.webp',  accent: '#38BDF8' },
       { id: 's14_mengxinyi',   baseName: '孟新艺', en: 'MENGXINGYI',  grade: '2014级', num: '10', cardImg: './assets/gacha/cards/series14/s14_10_mengxinyi.webp',   accent: '#991B1B' },
-      { id: 's14_jinminyu',    baseName: '金珉宇', en: 'JINGMINGYU',  grade: '2014级', num: '77', cardImg: './assets/gacha/cards/series14/s14_11_jinminyu.webp',    accent: '#EAB308' },
+      { id: 's14_jinminyu',    baseName: '金岷骏', en: 'JINGMINGJUN', grade: '2014级', num: '77', cardImg: './assets/gacha/cards/series14/s14_11_jinminyu.webp',    accent: '#EAB308' },
       { id: 's14_fanyuchu',    baseName: '樊禹初', en: 'FANYUCHU',    grade: '2014级', num: '29', cardImg: './assets/gacha/cards/series14/s14_12_fanyuchu.webp',    accent: '#8B5CF6' },
       { id: 's14_tianjunming', baseName: '田峻铭', en: 'TIANJUNMING', grade: '2014级', num: '8',  cardImg: './assets/gacha/cards/series14/s14_13_tianjunming.webp', accent: '#F59E0B' },
       { id: 's14_chenyile',    baseName: '陈奕乐', en: 'CHENYILE',    grade: '2014级', num: '18', cardImg: './assets/gacha/cards/series14/s14_14_chenyile.webp',    accent: '#D97706' },

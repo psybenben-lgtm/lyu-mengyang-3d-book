@@ -11,6 +11,8 @@ import { clayMat, roundedBoxGeo, makeSignTex } from './clayHelpers.js';
 void roundedBoxGeo;
 import { canvasTexture, FONT } from '../textures.js';
 import { sfx } from '../audio.js';
+import { makeTetheredBalloon } from './parkBalloon.js';
+import balloonLabels from '../config/balloonLabels.json';
 
 function makeLamp10Post(lampId = '10') {
   const g = new THREE.Group();
@@ -192,89 +194,7 @@ function makeVintageMailbox() {
   return { group: g, hit, postcard };
 }
 
-function makeCheerBalloon10(colorHex = 0xE57A67, labelText = '10TH') {
-  const g = new THREE.Group();
-  const baseMat = clayMat(0x526A58, 0.86);
-  const stoneMat = clayMat(0xF6F0E4, 0.86);
-  const ropeMat = clayMat(0xEFE5D0, 0.88);
-  const bMat = clayMat(colorHex, 0.82);
-
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.20, 0.16, 12), baseMat);
-  base.position.y = 0.08;
-  const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 2.55, 6), ropeMat);
-  rope.position.y = 1.38;
-
-  const head = new THREE.Group();
-  head.position.y = 2.85;
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.66, 20, 16), bMat);
-  ball.scale.set(1, 1.18, 1);
-  ball.castShadow = true;
-
-  const bandTex = makeSignTex([labelText], {
-    w: 220, h: 110, bg: '#FFF9EC', fg: '#C95D48', border: '#E0966B', fs: 52, radius: 18,
-  });
-  const badge = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.66, 0.34),
-    new THREE.MeshBasicMaterial({ map: bandTex, toneMapped: false })
-  );
-  badge.position.set(0, 0.02, 0.67);
-  const badgeBack = badge.clone();
-  badgeBack.position.z = -0.67;
-  badgeBack.rotation.y = Math.PI;
-
-  const basket = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.16, 12), stoneMat);
-  basket.position.y = -0.82;
-
-  head.add(ball, badge, badgeBack, basket);
-  g.add(base, rope, head);
-  return { group: g, head };
-}
-
-function makeZoneHotAirBalloon(colorHex = 0xE57A67, line1 = '10TH', line2 = '') {
-  const g = new THREE.Group();
-  const baseMat = clayMat(0x526A58, 0.86);
-  const ropeMat = clayMat(0xEFE5D0, 0.88);
-  const bMat = clayMat(colorHex, 0.82);
-
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.22, 12), baseMat);
-  base.position.y = 0.11;
-  const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 5.2, 6), ropeMat);
-  rope.position.y = 2.75;
-
-  const head = new THREE.Group();
-  head.position.y = 5.6;
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.98, 20, 16), bMat);
-  ball.scale.set(1, 1.18, 1);
-  ball.castShadow = true;
-
-  const stripe = new THREE.Mesh(new THREE.CylinderGeometry(1.01, 1.01, 0.28, 20, 1, true), clayMat(0xFFF8E8, 0.84));
-  stripe.position.y = 0.04;
-
-  const lines = line2 ? [line1, line2] : [line1];
-  const bandTex = makeSignTex(lines, {
-    w: 256, h: line2 ? 128 : 110, bg: '#FFF9EC', fg: '#3554A8', border: '#E0966B', fs: line2 ? 40 : 52, fs2: 26, radius: 20,
-  });
-  const badge = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.96, 0.48),
-    new THREE.MeshBasicMaterial({ map: bandTex, toneMapped: false })
-  );
-  badge.position.set(0, 0.04, 1.02);
-  const badgeBack = badge.clone();
-  badgeBack.position.z = -1.02;
-  badgeBack.rotation.y = Math.PI;
-
-  const basket = new THREE.Mesh(roundedBoxGeo(0.42, 0.28, 0.42, 0.04), clayMat(0xB98D5F, 0.86));
-  basket.position.y = -1.42;
-  [-0.16, 0.16].forEach((sx) => [-0.16, 0.16].forEach((sz) => {
-    const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.45, 5), ropeMat);
-    cord.position.set(sx, -1.12, sz);
-    head.add(cord);
-  }));
-
-  head.add(ball, stripe, badge, badgeBack, basket);
-  g.add(base, rope, head);
-  return { group: g, head };
-}
+// 球身、吊篮、系绳和可替换的字牌由 parkBalloon.js 统一创建。
 
 function makeSoftBlimp10() {
   const blimp = new THREE.Group();
@@ -386,16 +306,26 @@ export function buildPlazaPerimeterProps(scene, { onBurstFx = null } = {}) {
       initZ: Number(group.position.z.toFixed(2)),
       initRotDeg: rotDeg,
       initScale: 1.0,
+      syncTransform(item) {
+        group.position.set(item.x ?? group.position.x, 0, item.z ?? group.position.z);
+        group.rotation.y = THREE.MathUtils.degToRad(-(item.rotDeg || 0));
+        group.userData.studioScale = item.scale ?? 1.0;
+        group.userData.studioHidden = Boolean(item.hidden);
+        group.scale.setScalar(Math.max(0.001, group.userData.studioScale));
+        group.visible = !group.userData.studioHidden;
+      },
     });
   };
   let time = 0;
 
-  // 1. 中央广场外圈 4 个斜角休闲角（略收拢到 R≈5.4–6.0，稳居 central_ring 内圈且避开主干道）
+  // 1. 中央广场外圈 4 个斜角休闲角（贴合 central_ring R=6.8 内圈，椅+灌木在鸟瞰保留，灯/彩旗等细节跟随显现）
+  const cornerDetailGroups = [];
+  const detailGroups = [];
   const corners = [
-    { x: -4.65, z: -4.15, yaw: 0.72,  lampId: '10', lounger: true,  postOff: [-1.15, 1.05] },  // 西北角
-    { x: 4.65,  z: -4.15, yaw: -0.72, lampId: '10', lounger: false, postOff: [1.15, 1.05] },   // 东北角
-    { x: -4.75, z: 3.35,  yaw: 2.32,  lampId: '10', lounger: false, postOff: [-1.05, -1.10] }, // 西南角（入口视野旁）
-    { x: 4.75,  z: 3.35,  yaw: -2.32, lampId: '10', lounger: true,  postOff: [1.05, -1.10] },  // 东南角
+    { x: -3.95, z: -3.65, yaw: 0.72,  lampId: '10', lounger: true,  postOff: [-1.15, 1.05] },  // 西北角
+    { x: 3.95,  z: -3.65, yaw: -0.72, lampId: '10', lounger: false, postOff: [1.15, 1.05] },   // 东北角
+    { x: -3.95, z: 3.15,  yaw: 2.32,  lampId: '10', lounger: false, postOff: [-1.05, -1.10] }, // 西南角
+    { x: 3.95,  z: 3.15,  yaw: -2.32, lampId: '10', lounger: true,  postOff: [1.05, -1.10] },  // 东南角
   ];
   const bushPalette = [0x82A46F, 0x95B781, 0xAAC696];
   corners.forEach((c, idx) => {
@@ -406,25 +336,28 @@ export function buildPlazaPerimeterProps(scene, { onBurstFx = null } = {}) {
     const bench = makePlazaBenchAndLounger(c.lounger);
     cg.add(bench);
 
+    const detailWrap = new THREE.Group();
     const lamp = makeLamp10Post(c.lampId);
     lamp.position.set(-1.12, 0, -0.35);
-    cg.add(lamp);
+    detailWrap.add(lamp);
 
     const auxPost = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.044, 2.05, 8), clayMat(0x526A58, 0.86));
     auxPost.position.set(1.22, 1.02, -0.25);
     const auxBall = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 8), clayMat(0xDEC278, 0.80));
     auxBall.position.set(1.22, 2.08, -0.25);
-    cg.add(auxPost, auxBall);
+    detailWrap.add(auxPost, auxBall);
 
     const bunting = buildWavingBuntingLine(
       new THREE.Vector3(-1.12, 1.98, -0.35),
       new THREE.Vector3(1.22, 2.02, -0.25),
       6
     );
-    cg.add(bunting.group);
+    detailWrap.add(bunting.group);
     animatedFlags.push(...bunting.items);
+    cg.add(detailWrap);
+    cornerDetailGroups.push(detailWrap);
 
-    // 角落低矮圆球花丛
+    // 角落低矮圆球花丛（鸟瞰保留）
     [[-1.45, 0.25, 0.36], [-1.05, -0.78, 0.28], [1.45, -0.45, 0.32]].forEach(([bx, bz, r], bi) => {
       const bush = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), clayMat(bushPalette[(idx + bi) % bushPalette.length], 0.86));
       bush.scale.set(1.15, 0.78, 1.1);
@@ -436,58 +369,57 @@ export function buildPlazaPerimeterProps(scene, { onBurstFx = null } = {}) {
     regScenery('plaza_corner', `广场休闲角${idx + 1}`, cg);
   });
 
-  // 2. 1 台可点击饮品售货机 + 1 个可点击复古邮筒（放于广场左右两侧绿地，退入 central_ring 内）
+  // 2. 1 台可点击饮品售货机 + 1 个可点击复古邮筒（放于广场左右两侧绿地）
   const vending = makeMiniVendingMachine();
-  vending.group.position.set(5.35, 0, -1.35);
+  vending.group.position.set(4.55, 0, -1.15);
   vending.group.rotation.y = -Math.PI * 0.48;
   root.add(vending.group);
   regScenery('plaza_vending', '广场饮品贩卖机', vending.group);
   clickables.push(vending.hit);
+  detailGroups.push(vending.group);
 
   const mailbox = makeVintageMailbox();
-  mailbox.group.position.set(-5.30, 0, 1.45);
+  mailbox.group.position.set(-4.50, 0, 1.25);
   mailbox.group.rotation.y = Math.PI * 0.44;
   root.add(mailbox.group);
   regScenery('plaza_mailbox', '广场复古邮筒', mailbox.group);
   clickables.push(mailbox.hit);
+  detailGroups.push(mailbox.group);
 
-  // 3. 4 颗较大 10TH 庆典热气球 + 4 颗高空分区系留热气球（柔和低对比色系）
-  const balloonSpecs = [
-    { x: -5.5, z: -5.2, col: 0xE57A67, txt: '10TH' },
-    { x: 5.5,  z: -5.2, col: 0x88ABC4, txt: '2017' },
-    { x: -5.5, z: 4.1,  col: 0xE7C56E, txt: '2026' },
-    { x: 5.5,  z: 2.8,  col: 0x99BA91, txt: '10TH' },
-  ];
-  balloonSpecs.forEach((bs, idx) => {
-    const b = makeCheerBalloon10(bs.col, bs.txt);
-    b.group.position.set(bs.x, 0, bs.z);
-    b.group.rotation.y = -0.52;
-    root.add(b.group);
-    regScenery('plaza_balloon', `广场气球·${bs.txt}`, b.group);
-    animatedBalloons.push({ head: b.head, baseY: 2.85, phase: idx * 1.4 });
-  });
+  // 顺序对应原有 F2 编号，位置仍允许通过工作室覆盖。
+  function addBalloon(prefix, idx, x, z, baseY, phase) {
+    const large = prefix === 'zone_balloon';
+    const label = balloonLabels[prefix + '_' + String(idx + 1).padStart(2, '0')];
+    const { group, head } = makeTetheredBalloon(label, baseY, large ? .98 : .66);
+    group.position.set(x, 0, z);
+    group.rotation.y = large ? -.45 : -.52;
+    root.add(group);
+    regScenery(prefix, (large ? '高空气球·' : '广场气球·') + label.title, group);
+    detailGroups.push(group);
+    animatedBalloons.push({ group, head, baseY, phase });
+  }
+  [
+    [-4.85, -4.25], [4.85, -4.25], [-4.85, 3.45], [4.85, 2.45],
+  ].forEach(([x, z], i) => addBalloon('plaza_balloon', i, x, z, 2.85, i * 1.4));
+  [
+    [-13.8, 5.8, 6.4], [7.2, -10.8, 6.8],
+    [-8.4, 10.6, 6.5], // 军工造梦营东北侧，避开东边的品牌区
+    [-5.6, -5.0, 7.2],
+  ].forEach(([x, z, y], i) => addBalloon('zone_balloon', i, x, z, y, 2.2 + i * 1.5));
 
-  const zoneBalloonSpecs = [
-    { x: -14.2, z: 6.5,   col: 0x7FA8C9, l1: '2034杯',   l2: '成长看台', baseY: 6.4 },
-    { x: 7.8,   z: -12.6, col: 0xE29B6B, l1: '同行者',   l2: '奖杯长廊', baseY: 6.8 },
-    { x: 15.8,  z: 6.8,   col: 0x85AE8C, l1: '造梦营地', l2: '军工共创', baseY: 6.5 },
-    { x: -6.2,  z: -5.8,  col: 0xE57A67, l1: '10TH 广场', l2: '星光中心', baseY: 7.2 },
-  ];
-  zoneBalloonSpecs.forEach((zb, idx) => {
-    const b = makeZoneHotAirBalloon(zb.col, zb.l1, zb.l2);
-    b.group.position.set(zb.x, 0, zb.z);
-    b.group.rotation.y = -0.45;
-    b.head.position.y = zb.baseY;
-    root.add(b.group);
-    regScenery('zone_balloon', `高空气球·${zb.l1}`, b.group);
-    animatedBalloons.push({ head: b.head, baseY: zb.baseY, phase: 2.2 + idx * 1.5 });
-  });
+  function faceBalloons(camera) {
+    if (!root.visible) return;
+    for (const { group } of animatedBalloons) {
+      if (group.visible) group.faceBalloon(camera);
+    }
+  }
 
-  // 4. 慢速巡航哑光低模软飞艇（「中国足球小将 · 10TH」）
+  // 4. 慢速巡航哑光低模软飞艇（「中国足球小将 · 10TH」，鸟瞰隐藏）
   const { blimp, propHub } = makeSoftBlimp10();
-  blimp.scale.setScalar(1.06);
-  blimp.position.set(0, 11.4, -14.5);
+  blimp.scale.setScalar(1.02);
+  blimp.position.set(0, 11.2, -10.6);
   root.add(blimp);
+  detailGroups.push(blimp);
 
   let vendingFx = 0;
   let mailboxFx = 0;
@@ -527,31 +459,32 @@ export function buildPlazaPerimeterProps(scene, { onBurstFx = null } = {}) {
     // 轻柔晃动的 10TH 气球
     animatedBalloons.forEach((ab) => {
       ab.head.position.y = ab.baseY + Math.sin(time * 1.7 + ab.phase) * 0.14;
-      ab.head.rotation.z = Math.sin(time * 1.2 + ab.phase) * 0.05;
-      ab.head.rotation.y = Math.cos(time * 0.9 + ab.phase) * 0.08;
+      ab.head.position.x = Math.sin(time * 1.2 + ab.phase) * 0.06;
+      ab.head.position.z = Math.cos(time * 0.9 + ab.phase) * 0.04;
     });
 
     // 慢速飞艇高空优雅环园巡航
     const ang = time * 0.105;
-    const rx = 16.5, rz = 13.8;
+    const rx = 12.8, rz = 10.6;
     const bx = Math.cos(ang) * rx;
     const bz = Math.sin(ang) * rz;
     const tx = -Math.sin(ang) * rx;
     const tz = Math.cos(ang) * rz;
-    blimp.position.set(bx, 11.4 + Math.sin(time * 0.95) * 0.38, bz);
+    blimp.position.set(bx, 11.2 + Math.sin(time * 0.95) * 0.35, bz);
     // 飞艇机头朝 +X，沿切线 (tx, tz) 转角为 atan2(-tz, tx)
     blimp.rotation.y = Math.atan2(-tz, tx);
     blimp.rotation.z = Math.sin(time * 1.2) * 0.035;
     propHub.rotation.x += dt * 11.5;
 
     if (vendingFx > 0) {
+      const baseScale = vending.group.userData?.studioScale ?? 1;
       vendingFx = Math.max(0, vendingFx - dt * 1.6);
       const bump = 1 + Math.sin(vendingFx * Math.PI) * 0.09;
-      vending.group.scale.set(bump, 2 - bump * 0.92, bump);
+      vending.group.scale.set(baseScale * bump, baseScale * (2 - bump * 0.92), baseScale * bump);
       vending.hopCan.position.y = 0.30 + Math.sin(vendingFx * Math.PI) * 0.52;
       vending.hopCan.rotation.z += dt * 8.0;
       if (vendingFx <= 0) {
-        vending.group.scale.setScalar(1);
+        vending.group.scale.setScalar(baseScale);
         vending.hopCan.visible = false;
       }
     }
@@ -563,6 +496,25 @@ export function buildPlazaPerimeterProps(scene, { onBurstFx = null } = {}) {
     }
   }
 
+  function setDetailLevel(factor = 1) {
+    const f = THREE.MathUtils.clamp(factor, 0, 1);
+    const vis = f > 0.05;
+    const sc = THREE.MathUtils.clamp((f - 0.05) / 0.95, 0.001, 1);
+    cornerDetailGroups.forEach((g) => {
+      g.visible = vis;
+      g.scale.setScalar(sc);
+    });
+    detailGroups.forEach((g) => {
+      if (g.userData?.studioHidden) {
+        g.visible = false;
+        return;
+      }
+      g.visible = vis;
+      const base = g.userData?.studioScale ?? (g === blimp ? 1.02 : 1);
+      g.scale.setScalar(Math.max(0.001, base * sc));
+    });
+  }
+
   scene.add(root);
-  return { root, clickables, sceneryItems, update, handleClick };
+  return { root, clickables, sceneryItems, update, handleClick, setDetailLevel, faceBalloons };
 }

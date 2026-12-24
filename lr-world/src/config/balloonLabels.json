@@ -1,0 +1,10 @@
+{
+  "zone_balloon_01": { "title": "2034杯", "subtitle": "成长看台", "color": "#75a8cf" },
+  "zone_balloon_02": { "title": "同行者", "subtitle": "奖杯长廊", "color": "#efa259" },
+  "zone_balloon_03": { "title": "造梦营地", "subtitle": "军工共创", "color": "#82b794" },
+  "zone_balloon_04": { "title": "10TH 广场", "subtitle": "星光中心", "color": "#ea7862" },
+  "plaza_balloon_01": { "title": "10TH", "subtitle": "", "color": "#e77760" },
+  "plaza_balloon_02": { "title": "2017", "subtitle": "", "color": "#88abc4" },
+  "plaza_balloon_03": { "title": "2026", "subtitle": "", "color": "#e7c56e" },
+  "plaza_balloon_04": { "title": "10TH", "subtitle": "", "color": "#99ba91" }
+}

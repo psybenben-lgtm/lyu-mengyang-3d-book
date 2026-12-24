@@ -159,7 +159,7 @@ export function buildTurf(group) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = 'bold 53px ' + FONT;
-    ctx.fillText('两日两胜 · 连夺双冠', 410, 51, 780);
+    ctx.fillText('两日两胜 · 同一对手 · 连夺双冠', 410, 51, 780);
   });
   piece(group, new THREE.PlaneGeometry(2.82, .28), label, 0, FLOOR + .005, 1.87).rotation.x = -Math.PI / 2;
 
@@ -167,8 +167,8 @@ export function buildTurf(group) {
 
 export function storyBoard(group) {
   const pages = [
-    ['循环赛  1 : 0  FC PORTA', 'DAY 1 · 10.03 矢田部首冠'],
-    ['D场决赛  1 : 0  FC PORTA', 'DAY 2 · 10.04 两天两冠！'],
+    ['循环赛  1 : 0  FC PORTA', 'DAY 1 · 神栖市矢田部球场 · 首冠'],
+    ['D场决赛  1 : 0  FC PORTA', 'DAY 2 · 神栖市矢田部球场 · 两日两冠'],
   ];
   const blue = '#4A87BD';
   const leg = clay(0xbf935e);
@@ -183,7 +183,7 @@ export function storyBoard(group) {
     ctx.textBaseline = 'middle';
     ctx.font = 'bold 48px ' + FONT;
     ctx.fillStyle = '#fffdf6';
-    ctx.fillText('日本 PORTA FESTA ELITE', 420, 47, 780);
+    ctx.fillText('2016级 · 日本 PORTA FESTA ELITE', 420, 47, 780);
     ctx.fillStyle = '#25475B';
     ctx.font = 'bold 88px ' + FONT;
     ctx.fillText(title, 420, 174, 775);

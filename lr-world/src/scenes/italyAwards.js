@@ -1,14 +1,16 @@
+import { exhibitGlow } from './exhibitGlow.js';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { blobShadowTexture, FONT, rng, roughLine } from '../textures.js';
+import { blobShadowTexture, canvasTexture, FONT, rng } from '../textures.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { sfx } from '../audio.js';
-import { batchFittings, goldStar, texture } from './celebrationProps.js';
+import { enableClayShadows } from './chibiFigures.js';
 
 const DECK_HEIGHT = 0.32;
 const REVEAL_DURATION = 2.18;
 const UP = new THREE.Vector3(0, 1, 0);
 
-function material(color, roughness = 0.82, metalness = 0) {
+function material(color, roughness = 0.88, metalness = 0) {
   return new THREE.MeshStandardMaterial({ color, roughness, metalness });
 }
 
@@ -38,6 +40,14 @@ function curveTube(parent, surface, radius, points) {
   return mesh(parent, new THREE.TubeGeometry(curve, 24, radius, 6, false), surface);
 }
 
+function texture(width, height, draw) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  draw(canvas.getContext('2d'), width, height);
+  return canvasTexture(canvas);
+}
+
 function textile(color, seed) {
   return texture(192, 128, (ctx, w, h) => {
     ctx.fillStyle = color;
@@ -64,9 +74,60 @@ function photoTexture(url) {
   return image;
 }
 
+function goldStar(ctx, cx, cy, size) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const angle = i * Math.PI / 5 - Math.PI / 2;
+    const radius = size * (i % 2 ? 0.42 : 1);
+    const x = cx + Math.cos(angle) * radius;
+    const y = cy + Math.sin(angle) * radius;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.fill();
+}
+
+// Combine fixed fittings by finish, keeping the moving parts on independent pivots.
+export function batchFittings(group) {
+  group.updateMatrixWorld(true);
+  const local = group.matrixWorld.clone().invert();
+  const buckets = new Map();
+  group.traverse(part => {
+    if (!part.isMesh) return;
+    const geo = part.geometry.index ? part.geometry.toNonIndexed() : part.geometry.clone();
+    geo.applyMatrix4(local.clone().multiply(part.matrixWorld));
+    const batch = buckets.get(part.material) || [];
+    batch.push(geo);
+    buckets.set(part.material, batch);
+  });
+  group.clear();
+  for (const [surface, parts] of buckets) {
+    const geo = mergeGeometries(parts);
+    group.add(new THREE.Mesh(geo, surface));
+    parts.forEach(part => part.dispose());
+  }
+}
+
+export function supportersFlag() {
+  return texture(384, 256, (ctx,w,h) => {
+    ctx.fillStyle='#d92c33';
+    ctx.fillRect(0,0,w,h);
+    ctx.fillStyle='#ffd859';
+    goldStar(ctx,64,64,38);
+    for (const [x,y] of [[128,25.6],[153.6,51.2],[153.6,89.6],[128,115.2]]) {
+      ctx.save();
+      ctx.translate(x,y);
+      ctx.rotate(Math.atan2(64-y,64-x)+Math.PI/2);
+      goldStar(ctx,0,0,12.8);
+      ctx.restore();
+    }
+  });
+}
+
 export function buildMedalFlags(group) {
-  const brass=material(0xd6a659,0.57,0.16), steel=material(0xb6c2c7), navy=material(0x213954);
-  const fabric=[0x244979,0xf4c46a,0xb84049].map(c=>material(c));
+  const brass=material(0xdfb365,0.62,0.14), steel=material(0xc2cbd0), navy=material(0x3e567a);
+  const fabric=[0x4b6a96,0xe8c06f,0xc45e5c].map(c=>material(c));
   fabric.forEach(m=>{m.side=THREE.DoubleSide;});
   const half=3.78, tie=1.78;
   const depth=x=>-3.62+0.94*(x/half+1)/2;
@@ -98,6 +159,7 @@ export function buildMedalFlags(group) {
     badge.rotation.z=Math.PI/2;
   }
   batchFittings(group);
+  enableClayShadows(group,{cast:true,receive:true});
 }
 
 function buildPodiumFrame(deck, fan, palette) {
@@ -136,7 +198,7 @@ function buildPodiumFrame(deck, fan, palette) {
   const dial=mesh(fan,new THREE.CylinderGeometry(0.82,0.82,0.115,48),gold,0,1.48,-0.82);
   dial.rotation.x=Math.PI/2;
   const seal=texture(512,512,(ctx,w,h)=>{
-    const g=ctx.createLinearGradient(0,0,0,h);g.addColorStop(0,'#294e75');g.addColorStop(1,'#132b48');
+    const g=ctx.createLinearGradient(0,0,0,h);g.addColorStop(0,'#415d85');g.addColorStop(1,'#2b3e5e');
     ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
     ctx.strokeStyle='#e4bf73';ctx.lineWidth=4;
     ctx.beginPath();ctx.arc(256,256,238,0,Math.PI*2);ctx.stroke();
@@ -155,8 +217,8 @@ function buildPodiumFrame(deck, fan, palette) {
 function valanceTexture() {
   return texture(768, 96, (ctx, w, h) => {
     const sky = ctx.createLinearGradient(0, 0, 0, h);
-    sky.addColorStop(0, '#314778');
-    sky.addColorStop(1, '#22365e');
+    sky.addColorStop(0, '#475d8a');
+    sky.addColorStop(1, '#34476e');
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, w, h);
     ctx.strokeStyle = '#ecbf70';
@@ -289,7 +351,7 @@ function trophyBody(trophy, palette) {
     curveTube(cup, finish, 0.017, [[side * .187, .66, 0], [side * .327, .766, 0],
       [side * .411, .93, 0], [side * .421, 1.064, 0], [side * .365, 1.115, 0],
       [side * .304, 1.084, 0], [side * .301, 1.031, 0]]);
-    const colors = side < 0 ? [0x4d96cf, 0xeabb56] : [0xc1333b, 0xde514b];
+    const colors = side < 0 ? [0x6692b8, 0xe5bc68] : [0xc45550, 0xd87062];
     colors.forEach((color, index) => {
       const cloth = material(color, 0.87);
       cloth.side = THREE.DoubleSide;
@@ -368,7 +430,7 @@ function buildScarfDisplay(display, palette) {
   display.add(label);
   rounded(label, gold, 0.53, 0.31, 0.04, 0.018, 0, 0, 0);
   const title = texture(384, 228, (ctx, w, h) => {
-    ctx.fillStyle = '#283c66';
+    ctx.fillStyle = '#3d5278';
     ctx.fillRect(0, 0, w, h);
     ctx.strokeStyle = '#efcb86';
     ctx.lineWidth = 3;
@@ -385,34 +447,6 @@ function buildScarfDisplay(display, palette) {
   });
   mesh(label, new THREE.PlaneGeometry(0.495, 0.275), new THREE.MeshBasicMaterial({ map: title }), 0, 0, 0.025);
   return { scarf, photo, fabric };
-}
-
-function makeGuide(text) {
-  const map = texture(512, 192, (ctx) => {
-    ctx.fillStyle = '#fff3d4';
-    ctx.strokeStyle = '#b47137';
-    ctx.lineWidth = 3.5;
-    ctx.beginPath();
-    ctx.roundRect(35, 9, 442, 115, 32);
-    ctx.fill();
-    ctx.stroke();
-    ctx.font = `bold 92px ${FONT}`;
-    ctx.fillStyle = '#553a26';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(text, 256, 69);
-    roughLine(ctx, [[256, 120], [256, 173], [239, 153], [256, 173], [274, 153]],
-      { color: '#f5bb59', width: 10, jitter: 1.4, passes: 3 });
-    ctx.fillStyle = '#efb652';
-    goldStar(ctx, 25, 66, 15);
-    goldStar(ctx, 482, 52, 14);
-  });
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
-    map, transparent: true, depthWrite: false, toneMapped: false,
-  }));
-  sprite.renderOrder = 17;
-  sprite.scale.set(1.28, 0.48, 1);
-  return sprite;
 }
 
 function pop(time, delay, duration) {
@@ -432,17 +466,17 @@ export class ItalyAwards {
     this.root = new THREE.Group();
     this.root.name = 'Italy awards';
     const palette = {
-      charcoal: material(0x353542),
-      trim: material(0xb9bfbe, 0.53, 0.20),
-      rubber: material(0x464449, 0.94),
-      ivory: material(0xfaecd1),
-      gold: material(0xd6ac65, 0.55, 0.12),
-      silver: material(0xd3dcdf, 0.30, 0.32),
-      navyCloth: new THREE.MeshStandardMaterial({ map: textile('#293d63', 1706), roughness: 0.96 }),
-      redCloth: new THREE.MeshStandardMaterial({ map: textile('#9e3946', 1707), roughness: 0.96 }),
+      charcoal: material(0x41424d),
+      trim: material(0xc4c8c6, 0.60, 0.16),
+      rubber: material(0x4d4b50, 0.94),
+      ivory: material(0xf5eddb),
+      gold: material(0xe2b668, 0.58, 0.12),
+      silver: material(0xd7dee2, 0.42, 0.24),
+      navyCloth: new THREE.MeshStandardMaterial({ map: textile('#42597d', 1706), roughness: 0.96 }),
+      redCloth: new THREE.MeshStandardMaterial({ map: textile('#aa4e54', 1707), roughness: 0.96 }),
     };
     this.shadow = mesh(this.root, new THREE.PlaneGeometry(4.9, 2.9), new THREE.MeshBasicMaterial({
-      map: blobShadowTexture(), transparent: true, depthWrite: false, opacity: 0.4,
+      map: blobShadowTexture(), transparent: true, depthWrite: false, opacity: 0.22,
     }), 0, 0.009, 0.03);
     this.shadow.rotation.x = -Math.PI / 2;
     this.deck = new THREE.Group();
@@ -453,24 +487,22 @@ export class ItalyAwards {
     batchFittings(this.deck);
     this.deck.add(this.fan);
     this.items = {
-      trophy: this.createItem('trophy', -0.87, 0.14, 0.95, 1.15, 0.64, 1.53, '领取奖杯'),
-      scarf: this.createItem('scarf', 0.71, 0.05, 1.56, 0.89, 0.70, 1.25, '领取围巾'),
+      trophy: this.createItem('trophy', -0.87, 0.14, 0.95, 1.15, 0.64),
+      scarf: this.createItem('scarf', 0.71, 0.05, 1.56, 0.89, 0.70),
     };
     const trophy = trophyBody(this.items.trophy.model, palette);
     const display = buildScarfDisplay(this.items.scarf.model, palette);
     this.scarfCloth = display.scarf;
     this.photo = display.photo;
     this.highlights = [trophy, { object: display.scarf, finish: display.fabric }];
-    for (const { finish } of this.highlights) {
-      finish.emissive.setHex(0xffc56c);
-      finish.emissiveIntensity = 0;
-    }
-    this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    this.clickables = Object.values(this.items).flatMap((item) => [item.hit, item.guide]);
+    this.glows = this.highlights.map(({ finish }, i) =>
+      exhibitGlow([finish], { phase: i * Math.PI, intensity:.42 }));
+    this.clickables = Object.values(this.items).map((item) => item.hit);
+    enableClayShadows(this.root,{cast:true,receive:true});
     this.reset();
   }
 
-  createItem(action, x, z, width, height, depth, guideY, label) {
+  createItem(action, x, z, width, height, depth) {
     const model = new THREE.Group();
     model.position.set(x, DECK_HEIGHT, z);
     this.deck.add(model);
@@ -478,28 +510,20 @@ export class ItalyAwards {
       new THREE.MeshBasicMaterial({ visible: false }), 0, height * 0.47, 0.11);
     hit.name = `Italy reward ${action}`;
     hit.userData.action = action;
-    const guide = makeGuide(label);
-    guide.userData.action = action;
-    guide.position.set(0.02, guideY, 0.22);
-    model.add(guide);
-    return { model, hit, guide, guideY, claimed: false };
+    return { model, hit, claimed:false };
   }
 
   reset() {
     this.root.visible = false;
     this.ready = false;
     this.elapsed = 0;
-    for (const { object, finish } of this.highlights) {
-      object.position.y = 0;
-      finish.emissiveIntensity = 0;
-    }
+    this.glows.forEach(update => update(0, false));
     this.fan.visible = false;
     this.photo.visible = this.scarfCloth.visible = false;
     this.deck.scale.set(0.84, 0.01, 0.84);
     this.shadow.material.opacity = 0;
     for (const item of Object.values(this.items)) {
       item.model.visible = false;
-      item.guide.visible = false;
     }
   }
 
@@ -510,7 +534,7 @@ export class ItalyAwards {
   setClaimed(action, claimed) {
     const item = this.items[action];
     item.claimed = claimed;
-    item.guide.visible = this.ready && !claimed;
+    if (claimed) this.glows[Object.keys(this.items).indexOf(action)](this.elapsed, false);
   }
 
   worldPosition(action) {
@@ -525,7 +549,7 @@ export class ItalyAwards {
       const t = this.elapsed;
       const deck = pop(t, 0, 0.46);
       this.deck.scale.set(0.68 + deck * 0.32, Math.max(0.01, deck), 0.66 + deck * 0.34);
-      this.shadow.material.opacity = 0.38 * Math.min(1, deck);
+      this.shadow.material.opacity = 0.22 * Math.min(1, deck);
       const unfurl = pop(t,0.12,0.52);
       this.fan.visible = unfurl > 0;
       this.fan.rotation.x = -(1-unfurl)*1.24;
@@ -556,15 +580,7 @@ export class ItalyAwards {
       this.ready = this.elapsed >= REVEAL_DURATION;
     }
     Object.values(this.items).forEach((item, i) => {
-      if (this.ready) {
-        const phase = (this.elapsed - REVEAL_DURATION + 2.1*i) % 4.2;
-        const pulse = phase < 0.8 ? Math.sin(Math.PI * phase / 0.8) ** 2 : 0;
-        const { object, finish } = this.highlights[i];
-        object.position.y = this.reducedMotion.matches ? 0 : 0.14*pulse;
-        finish.emissiveIntensity = 0.42*pulse;
-      }
-      item.guide.visible = this.ready && !item.claimed;
-      item.guide.position.y = item.guideY + Math.sin(this.elapsed * 3.8 + i * 1.7) * 0.054;
+      this.glows[i](this.elapsed, this.ready && !item.claimed);
     });
   }
 }

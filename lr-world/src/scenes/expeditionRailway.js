@@ -1224,14 +1224,15 @@ export class ExpeditionRailway {
     this.root.add(this.portalHit);
   }
 
-  unfoldStation(st, instant = false) {
+    unfoldStation(st, instant = false) {
     if (st.built && !instant) return;
     st.built = true;
-    st.stGrp.visible = true;
+    st.stGrp.visible = !st.stGrp.userData?.studioHidden;
     st.eventGroup.visible = true;
+    const targetScale = st.stGrp.userData?.studioScale ?? 1;
     if (instant) {
       st.popT = 1;
-      st.stGrp.scale.setScalar(1);
+      st.stGrp.scale.setScalar(targetScale);
       st.eventGroup.scale.setScalar(1);
     } else {
       st.popT = 0.001;
@@ -1426,7 +1427,7 @@ export class ExpeditionRailway {
       if (st.built && st.popT < 1) {
         st.popT = Math.min(1, st.popT + dt * 2.0);
         const s = Math.max(0.001, easeOutBack(st.popT));
-        st.stGrp.scale.setScalar(s);
+        st.stGrp.scale.setScalar(s * (st.stGrp.userData?.studioScale ?? 1));
         st.eventGroup.scale.setScalar(s);
       }
     });

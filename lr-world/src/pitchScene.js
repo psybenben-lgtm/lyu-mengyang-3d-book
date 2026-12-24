@@ -1,19 +1,21 @@
-// 绿茵点球舞台：射门撞网、场边吉祥物庆祝和 Brava 杯赛事相册。
+// 西班牙 Brava 杯 · 乔治主罚，庆祝结束后留场合影。
 import * as THREE from 'three';
 import {
   blobShadowTexture, crayonShadowTexture, downArrowTexture,
-  shootIconTexture, createSoccerBallGeometry
+  canvasTexture
 } from './textures.js';
 import { makePenaltyPitchDecal } from './turfArt.js';
 import { sfx } from './audio.js';
-import { BravaCelebration, GOAL_TIME, PHOTO_TIME } from './scenes/bravaCelebration.js';
+import { BravaCelebration, GOAL_TIME, KICK_CONTACT_TIME, PHOTO_TIME } from './scenes/bravaCelebration.js';
+import { bravaStory } from './scenes/bravaStory.js';
+import { ExhibitStory } from './ui/exhibitStory.js';
 import { bravaAlbum } from './ui/bravaAlbum.js';
-import { makeSignBoard } from './scenes/clayHelpers.js';
-import { getStoryDialogueUI } from './ui/dialogueBox.js';
 
 const PITCH_READY_TIME = 1.77;
-const KICK_CONTACT_TIME = .78;
-const REPLAY_FADE_END = 1.24;
+const BALL_START = new THREE.Vector3(0, .20, .58);
+const BALL_END = new THREE.Vector3(.68, 1.08, -2.32);
+const REPLAY_START = -.46, REPLAY_RETURN = -.20;
+const { smoothstep, clamp, lerp } = THREE.MathUtils;
 
 function easeOutBack(x) {
   const c1 = 1.9, c3 = c1 + 1;
@@ -35,6 +37,28 @@ function matte(hex, rough = 0.84, emissive = 0x000000, emissiveIntensity = 0) {
   });
 }
 
+// 手绘感五边形足球纹理
+function makeSoccerTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#FAF8F2';
+  ctx.fillRect(0, 0, 512, 256);
+  ctx.fillStyle = '#363940';
+  const pts = [[64, 72], [192, 72], [320, 72], [448, 72], [128, 184], [256, 184], [384, 184], [0, 184], [512, 184], [256, 18], [128, 242]];
+  pts.forEach(([x, y]) => {
+    ctx.beginPath();
+    for (let k = 0; k < 5; k++) {
+      const a = (k * 72 - 90) * Math.PI / 180;
+      const px = x + 28 * Math.cos(a), py = y + 28 * Math.sin(a);
+      k === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+  });
+  return canvasTexture(c);
+}
+
 export class PitchScene {
   constructor(scene, world, cx = 10.5, cz = -5.5, groundArt) {
     this.scene = scene;
@@ -42,6 +66,8 @@ export class PitchScene {
     this.groundArt = groundArt;
     this.cx = cx;
     this.cz = cz;
+    this.scale = 1;
+    this.focusRadius = 5.2;
     this.rotY = 0.12; // 轻微手账自然歪角
 
     this.root = new THREE.Group();
@@ -54,6 +80,9 @@ export class PitchScene {
     this.buildSpeed = 1.0;
     this.shootTime = 0;
     this.time = 0;
+    this.completed = this.near = false;
+    this.story = new ExhibitStory(bravaStory);
+    this.hitCenter = new THREE.Vector3();
     this.netImpact = { active: false, t: 0, hitLocal: new THREE.Vector3(0.55, 1.05, -0.45) };
     this.sfxFlags = {};
 
@@ -64,42 +93,48 @@ export class PitchScene {
     return this.root.localToWorld(new THREE.Vector3(lx, ly, lz));
   }
 
-  get standSpot() { return this.toWorld(0, 0, 2.25); }
-  get kickerWalking() {
-    return this.shootTime < .62 || (this.shootTime > 1.74 && this.shootTime < 2.78);
-  }
-  get ballRestLocal() { return new THREE.Vector3(0, 0.20, 0.58); }
-  get focusTarget() {
-    return this.show?.root.visible ? this.toWorld(.08, 1.36, -.89) : this.toWorld(0, .45, -.25);
-  }
-  get clickables() { return this.show.root.visible ? this.show.clickables : []; }
+  get standSpot() { return this.toWorld(-1.36, 0, 3.36); }
+  get focusTarget() { return this.toWorld(0, this.completed ? 1.37 : 1.06, -.36); }
   get isAlbumOpen() { return this.album.isOpen(); }
-
-  openAlbum() {
-    this.album.open();
+  get available() {
+    return this.near && this.state === 'ready' && !this.story.busy && !this.isAlbumOpen;
+  }
+  get clickables() {
+    if (!this.available) return [];
+    return this.completed ? this.afterGoalHits : this.beforeGoalHits;
   }
 
-  openStoryDialogue() {
-    sfx.pop?.(2);
-    getStoryDialogueUI().showDialogue({
-      speaker: '2026·04 · 西班牙 Brava 国际杯',
-      speakerColor: '#4B8258',
-      html: '2014 级小将在西班牙 Brava 国际杯决赛点球夺冠！点击门前足球即可亲自踢进点球，翻看夺冠相册。',
-      hint: '点击继续 ▼',
-    });
+  interact(action) {
+    if (!this.available) return false;
+    if (action === 'george') return this.triggerShoot();
+    if (action === 'mail') this.story.open();
+    else if (action === 'camera' && this.completed) {
+      sfx.pressShutter(0);
+      this.album.open();
+    } else return false;
+    return true;
+  }
+
+  drawExhibit(camera, visible) {
+    const show = visible && this.available;
+    if (show) {
+      this.show.strikerHit.getWorldPosition(this.hitCenter);
+      if (this.completed) this.hitCenter.y -= .47 * this.scale;
+    }
+    this.story.draw(camera, show, this.hitCenter, (this.completed ? 1.13 : .69) * this.scale, this.completed);
   }
 
   async init() {
     // 1. 与中央广场使用相同蜡笔笔触的禁区线，保留触发前的草地底垫。
-    const fieldDecal = makePenaltyPitchDecal(this.groundArt);
-    const fieldW = 7.4;
+    const fieldW = 7.4, fieldZ = -.15;
+    const fieldDecal = makePenaltyPitchDecal(this.groundArt, (BALL_START.z - fieldZ) / fieldW);
     const fieldMat = new THREE.MeshBasicMaterial({
       map: fieldDecal.tex, transparent: true, depthWrite: false, toneMapped: false,
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     });
     const fieldMesh = new THREE.Mesh(new THREE.PlaneGeometry(fieldW, fieldW / fieldDecal.aspect), fieldMat);
     fieldMesh.rotation.x = -Math.PI / 2;
-    fieldMesh.position.set(0, 0.003, -0.15);
+    fieldMesh.position.set(0, 0.003, fieldZ);
     fieldMesh.renderOrder = 3;
     this.root.add(fieldMesh);
 
@@ -138,20 +173,14 @@ export class PitchScene {
 
     this.show = new BravaCelebration(this.root);
     await this.show.init();
-    this.album = bravaAlbum(() => this.finishShot());
+    this.album = bravaAlbum(bravaStory.pages);
+    this.stand = new THREE.Group();
+    this.stand.position.set(-3.28, 0, .34);
+    this.root.add(this.stand);
+    this.reader = this.story.mountAlbum(this.stand);
+    this.beforeGoalHits = [this.show.strikerHit, this.reader.hit];
+    this.afterGoalHits = [...this.beforeGoalHits, this.show.albumHit];
     this.buildBall();
-
-    // Brava 点球舞台解说提示立牌（引导玩家点击足球射门或相册留念）
-    this.storyBoard = makeSignBoard(['2026 Brava 点球决胜', '点足球主罚 · 点立牌看故事'], {
-      w: 2.05, h: 0.78, postH: 0.56, bg: '#FFF8EA', border: '#4B8258', fg: '#2C5C3E', fs: 28, fs2: 20,
-    });
-    this.storyBoard.position.set(2.45, 0, 1.35);
-    this.storyBoard.rotation.y = -0.52;
-    this.storyHit = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.8, 1.2), new THREE.MeshBasicMaterial({ visible: false }));
-    this.storyHit.position.set(2.45, 0.9, 1.35);
-    this.storyHit.userData.pitchStory = true;
-    this.root.add(this.storyBoard, this.storyHit);
-    this.show.clickables.push(this.storyHit);
 
     // 初始全部隐藏 3D 舞台元素
     this.applyBuildProgress(0, false);
@@ -161,7 +190,42 @@ export class PitchScene {
     const pR = this.toWorld(1.62, 0, -1.85);
     this.colPostL = { x: pL.x, z: pL.z, r: 0.25, enabled: false };
     this.colPostR = { x: pR.x, z: pR.z, r: 0.25, enabled: false };
-    this.world.circles.push(this.colPostL, this.colPostR);
+    const obstacle = (point, radius) => {
+      const local = point.clone();
+      const { x, z } = this.root.localToWorld(local.clone());
+      return { x, z, r: radius * this.scale, baseR: radius, local, enabled: false };
+    };
+    this.colBook = obstacle(this.stand.position, this.reader.radius);
+    this.colCamera = obstacle(this.show.camera.base.position, .33);
+    this.colStriker = obstacle(this.show.rabbit.root.position, .42);
+    this.colPair = obstacle(new THREE.Vector3(0, 0, -.7), .47);
+    this.world.circles.push(this.colPostL, this.colPostR, this.colBook,
+      this.colCamera, this.colStriker, this.colPair);
+  }
+
+  syncColliders(enabled) {
+    if (!this.colPostL) return;
+    this.root.updateMatrixWorld(true);
+    const pL = this.toWorld(-1.62, 0, -1.85);
+    const pR = this.toWorld(1.62, 0, -1.85);
+    this.colPostL.x = pL.x;
+    this.colPostL.z = pL.z;
+    this.colPostL.r = 0.25 * this.scale;
+    this.colPostR.x = pR.x;
+    this.colPostR.z = pR.z;
+    this.colPostR.r = 0.25 * this.scale;
+    for (const col of [this.colBook, this.colCamera, this.colStriker, this.colPair]) {
+      if (!col?.local) continue;
+      const w = this.root.localToWorld(col.local.clone());
+      col.x = w.x;
+      col.z = w.z;
+      col.r = (col.baseR ?? col.r) * this.scale;
+    }
+    if (typeof enabled === 'boolean') {
+      for (const col of [this.colPostL, this.colPostR, this.colBook, this.colCamera, this.colStriker, this.colPair]) {
+        col.enabled = enabled;
+      }
+    }
   }
 
   buildGoal() {
@@ -271,32 +335,29 @@ export class PitchScene {
       new THREE.MeshBasicMaterial({ map: blobShadowTexture(), transparent: true, depthWrite: false, opacity: 0.5, toneMapped: false })
     );
     this.ballShadow.rotation.x = -Math.PI / 2;
-    this.ballShadow.position.set(0, 0.01, 0.58);
+    this.ballShadow.position.set(0, 0.01, BALL_START.z);
     this.root.add(this.ballShadow);
 
     this.ballMesh = new THREE.Mesh(
-      createSoccerBallGeometry(0.20),
-      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.74, metalness: 0, emissive: new THREE.Color(0xfffcf5), emissiveIntensity: 0.08 })
+      new THREE.SphereGeometry(0.20, 24, 20),
+      new THREE.MeshStandardMaterial({ map: makeSoccerTexture(), roughness: 0.72, metalness: 0 })
     );
-    this.ballWrap.position.copy(this.ballRestLocal);
+    this.ballWrap.position.copy(BALL_START);
     this.ballWrap.add(this.ballMesh);
+  }
 
-    // 极简手绘射门圆图标（浮在足球上方，不写任何文字）
-    this.shootSprite = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: shootIconTexture(), transparent: true, depthTest: false, toneMapped: false,
-    }));
-    this.shootSprite.scale.set(0.68, 0.68, 1);
-    this.shootSprite.position.set(0, 0.88, 0.58);
-    this.shootSprite.renderOrder = 48;
-    this.root.add(this.shootSprite);
+  setDisplayBuilt(built) {
+    this.colPostL.enabled = this.colPostR.enabled = this.colBook.enabled = built;
+    this.colStriker.enabled = built && !this.completed;
+    this.colCamera.enabled = this.colPair.enabled = built && this.completed;
+  }
 
-    // 射门点击热区
-    this.shootHit = new THREE.Mesh(
-      new THREE.SphereGeometry(0.95, 12, 10),
-      new THREE.MeshBasicMaterial({ visible: false })
-    );
-    this.shootHit.position.set(0, 0.55, 0.58);
-    this.root.add(this.shootHit);
+  resetDisplay() {
+    this.completed = false;
+    this.story.reset();
+    this.album.close();
+    this.show.reset();
+    this.setDisplayBuilt(true);
   }
 
   // 启动 0→1 生长动画
@@ -308,21 +369,20 @@ export class PitchScene {
       this.buildTime = 0;
       this.sfxFlags = {};
     }
-    this.colPostL.enabled = true;
-    this.colPostR.enabled = true;
+    this.resetDisplay();
   }
 
   triggerCollapse() {
     if (this.state !== 'ready' && this.state !== 'building') return;
     this.state = 'collapsing';
-    this.colPostL.enabled = false;
-    this.colPostR.enabled = false;
-    this.shootSprite.visible = false;
+    this.resetDisplay();
+    this.setDisplayBuilt(false);
     sfx.collapse();
   }
 
   // 创作者控制台专用：随时重播 0→1 生长节奏
   replayBuild(speed = 1.0) {
+    this.resetDisplay();
     this.buildSpeed = speed;
     this.state = 'building';
     this.buildTime = 0;
@@ -335,39 +395,18 @@ export class PitchScene {
     this.state = 'ready';
     this.buildTime = PITCH_READY_TIME;
     this.portalArrow.visible = false;
-    this.colPostL.enabled = true;
-    this.colPostR.enabled = true;
+    this.resetDisplay();
     this.applyBuildProgress(PITCH_READY_TIME, false);
   }
 
-  triggerShoot(lyu) {
-    if (this.state !== 'ready') return false;
+  triggerShoot() {
+    if (this.state !== 'ready' || this.isAlbumOpen || !this.story.beginPerformance()) return false;
     this.state = 'shooting';
     this.album.preload();
-    this.kicker = lyu;
-    this.shootTime = 0;
-    this.sfxFlags = {};
-    this.shootSprite.visible = false;
-    // 把吕孟洋放到禁区弧外助跑起点
-    const startW = this.toWorld(-0.25, 0, 2.35);
-    lyu.setPosition(startW.x, startW.z);
-    const goalW = this.toWorld(0.35, 0, -1.85);
-    lyu.faceTowards(goalW.x - startW.x, goalW.z - startW.z);
+    this.shootTime = this.completed ? REPLAY_START : 0;
+    this.completed = false;
+    this.show.glowCamera(this.time, false);
     return true;
-  }
-
-  finishShot() {
-    if (this.state !== 'shooting') return;
-    this.kicker.forced = null;
-    this.kicker = null;
-    this.state = 'ready';
-    this.shootTime = 0;
-    this.show.moveAside();
-    this.ballWrap.position.copy(this.ballRestLocal);
-    this.ballShadow.position.set(0, 0.01, this.ballRestLocal.z);
-    this.ballShadow.scale.set(1, 1, 1);
-    this.shootSprite.visible = true;
-    this.shootSprite.material.opacity = 1;
   }
 
   applyBuildProgress(t, playSfx = true) {
@@ -396,21 +435,24 @@ export class PitchScene {
     // 1.03 ~ 1.55s: 3D 足球弹跳滚落到点球点
     const bP = THREE.MathUtils.clamp((t - 1.03) / 0.52, 0, 1);
     this.ballWrap.visible = bP > 0;
+    this.ballWrap.scale.setScalar(1);
     this.ballShadow.visible = bP > 0;
     if (bP > 0) {
       once('ball', () => sfx.clack(2));
       const b = easeOutBounce(bP);
       const y = 0.20 + (1 - b) * 1.85;
-      this.ballWrap.position.set(0, y, 0.58 + (1 - bP) * 0.45);
-      this.ballMesh.rotation.x = -bP * 4.2;
+      this.ballWrap.position.set(0, y, BALL_START.z + (1 - bP) * 0.45);
+      this.ballMesh.rotation.set(-bP * 4.2, 0, 0);
       const hs = 1 - Math.min(0.55, (y - 0.2) * 0.35);
       this.ballShadow.scale.set(hs, hs, 1);
       this.ballShadow.position.set(0, 0.01, this.ballWrap.position.z);
     }
 
-    const iconP = THREE.MathUtils.clamp((t - 1.52) / 0.25, 0, 1);
-    this.shootSprite.visible = iconP > 0 && this.state !== 'shooting';
-    this.shootSprite.material.opacity = iconP;
+    this.show.buildSidelines(t);
+    const standP = clamp((t - .63) / .59, 0, 1);
+    this.stand.visible = standP > 0;
+    this.stand.scale.setScalar(.89 * easeOutBack(standP));
+    this.show.poseStriker(this.time, 0, easeOutBack(clamp((t - 1.13) / .60, 0, 1)));
   }
 
   // 更新三维球网物理回弹鼓包
@@ -444,8 +486,10 @@ export class PitchScene {
   }
 
   // 每帧更新，若处于 shooting 状态则返回场边摄影机追拍参数 { target, pitchDeg, yawDeg, zoom }
-  update(dt, lyu) {
+  update(dt, player) {
     this.time += dt;
+    this.near = !!player && Math.hypot(player.position.x - this.cx, player.position.z - this.cz) < this.focusRadius;
+    this.story.update(dt, this.state === 'shooting' || (this.near && !this.isAlbumOpen));
 
     // 未触发前：浮动 ⇩ 箭头
     if (this.state === 'dormant') {
@@ -481,119 +525,86 @@ export class PitchScene {
       this.applyBuildProgress(this.buildTime, false);
     }
 
-    // 射门图标呼吸动效
-    if (this.state === 'ready' && this.shootSprite.visible) {
-      const pulse = 0.66 + Math.sin(this.time * 4.2) * 0.05;
-      this.shootSprite.scale.set(pulse, pulse, 1);
-      this.shootSprite.position.y = 0.88 + Math.sin(this.time * 3.5) * 0.05;
-    }
-
-    // 球网回弹
     this.updateNetPhysics(dt);
-    // ==================== 场边摄影机追拍射门状态机 ====================
-    if (this.state === 'shooting') {
-      const previous = this.shootTime;
-      this.shootTime = Math.min(PHOTO_TIME, previous + dt);
-      const t = this.shootTime;
-      if (previous < GOAL_TIME && t >= GOAL_TIME) this.show.start(t);
-      else this.show.advance(dt);
-      if (previous < PHOTO_TIME) {
-        this.show.sound(previous, t);
-      }
-      const once = (k, fn) => { if (!this.sfxFlags[k]) { this.sfxFlags[k] = true; fn(); } };
-
-      const runStart = this.toWorld(-0.25, 0, 2.35);
-      const kickSpot = this.toWorld(-0.06, 0, 0.92);
-      const ballStart = new THREE.Vector3(0, 0.20, 0.58);
-      const ballEnd = new THREE.Vector3(0.68, 1.08, -2.32); // 右上死角入网！
-
-      if (t < 0.62) {
-        // 阶段 1：吕孟洋小步助跑，场边低机位推近跟拍
-        const p = t / 0.62;
-        const cur = new THREE.Vector3().lerpVectors(runStart, kickSpot, p);
-        lyu.setPosition(cur.x, cur.z);
-        const goalW = this.toWorld(0.55, 0, -1.85);
-        lyu.faceTowards(goalW.x - cur.x, goalW.z - cur.z);
-        lyu.forced = null;
-        return {
-          target: new THREE.Vector3(cur.x, 0.58, cur.z - 0.35),
-          pitchDeg: 21,
-          yawDeg: -56,
-          zoom: 1.64,
-          damp: 7.0,
-        };
-      } else if (t < GOAL_TIME) {
-        // 阶段 2：跃起腾空抽射 + 足球弧线飞向死角 + 摄影机摇镜追球！
-        once('kickAnim', () => {
-          lyu.forced = { type: 'kick', t: 0 };
-        });
-        if (t > KICK_CONTACT_TIME) {
-          once('kickHit', () => { sfx.kick(); sfx.whoosh(); });
-          if (this.show.root.visible) {
-            this.show.fadeMascots(1 - THREE.MathUtils.smoothstep(t, KICK_CONTACT_TIME, REPLAY_FADE_END));
-          }
-          const bp = THREE.MathUtils.clamp((t - KICK_CONTACT_TIME) / (GOAL_TIME - KICK_CONTACT_TIME), 0, 1);
-          const bx = THREE.MathUtils.lerp(ballStart.x, ballEnd.x, bp) - Math.sin(bp * Math.PI) * 0.28;
-          const by = THREE.MathUtils.lerp(ballStart.y, ballEnd.y, bp) + Math.sin(bp * Math.PI) * 0.52;
-          const bz = THREE.MathUtils.lerp(ballStart.z, ballEnd.z, bp);
-          this.ballWrap.position.set(bx, by, bz);
-          this.ballMesh.rotation.x -= dt * 18;
-          this.ballMesh.rotation.z += dt * 12;
-          this.ballShadow.position.set(bx, 0.01, bz);
-          const hs = Math.max(0.3, 1 - by * 0.35);
-          this.ballShadow.scale.set(hs, hs, 1);
-        }
-        const ballW = this.toWorld(this.ballWrap.position.x * 0.6, 0.75, this.ballWrap.position.z * 0.55 - 0.4);
-        return {
-          target: ballW,
-          pitchDeg: 20,
-          yawDeg: -48,
-          zoom: 1.62,
-          damp: 8.5,
-        };
+    if (this.state === 'shooting') return this.updateShot(dt);
+    if (this.state === 'ready') {
+      if (this.completed) {
+        this.show.advance(dt);
+        this.show.glowCamera(this.time, this.available);
       } else {
-        // 撞网后由场边礼花机、吉祥物和摄影机接棒。
-        once('goalHit', () => {
-          sfx.net();
-          sfx.championshipLanding();
-          this.netImpact = { active: true, t: 0, hitLocal: ballEnd.clone().sub(this.goalBasePos) };
-          lyu.forced = null;
-          lyu.faceTowards(-0.72, 0.68);
-        });
-        // 足球在球网内高光停留 0.25s 再顺网滑落，保证撞网瞬间极具视觉张力
-        const dropP = THREE.MathUtils.clamp((t - 1.52) / 0.62, 0, 1);
-        const by = dropP <= 0 ? ballEnd.y : 0.20 + (1 - easeOutBounce(dropP)) * (ballEnd.y - 0.20);
-        const bz = THREE.MathUtils.lerp(ballEnd.z, -2.12, dropP);
-        this.ballWrap.position.set(ballEnd.x * (1 - dropP * 0.22), by, bz);
-        this.ballShadow.position.set(this.ballWrap.position.x, 0.01, bz);
-        this.ballShadow.scale.set(0.85, 0.85, 1);
-
-        // Let the shooter walk clear of the camera's view of the two mascots.
-        const retreat = THREE.MathUtils.smoothstep(t, 1.74, 2.78);
-        const spectator = this.toWorld(-1.58, 0, .85);
-        const watcher = kickSpot.clone().lerp(spectator, retreat);
-        lyu.setPosition(watcher.x, watcher.z);
-        const duo = this.toWorld(0, .75, -.66);
-        if (retreat > 0 && retreat < 1) {
-          lyu.faceTowards(spectator.x-kickSpot.x, spectator.z-kickSpot.z);
-        } else {
-          lyu.faceTowards(duo.x-watcher.x, duo.z-watcher.z);
-        }
-        if (retreat === 1) once('watch', () => { lyu.forced = { type: 'cheer', t: 0 }; });
-        if (t >= PHOTO_TIME) once('photo', () => this.openAlbum());
-        const portrait = window.innerWidth < window.innerHeight;
-        const pose = THREE.MathUtils.smoothstep(t, 4.88, 6.23);
-        return {
-          target: this.toWorld(.12, 1.38 + pose * .06, -.74),
-          pitchDeg: 31 - pose * 7,
-          yawDeg: -17 + pose * 5,
-          zoom: portrait ? .90 + pose * .10 : 1.55 + pose * .14,
-          damp: 5.2,
-        };
+        this.show.poseStriker(this.time);
       }
     }
-
-    this.show.advance(dt);
     return null;
+  }
+
+  updateShot(dt) {
+    const previous = this.shootTime;
+    const t = this.shootTime = Math.min(PHOTO_TIME, previous + dt);
+    // Replaying returns the same rabbit to the ball. The player stays where they stood.
+    if (t < REPLAY_RETURN) {
+      this.show.advance(dt);
+      this.show.fadeMascots(1 - smoothstep(t, REPLAY_START, REPLAY_RETURN));
+    } else if (t < GOAL_TIME) {
+      if (previous < REPLAY_RETURN) {
+        this.show.lion.root.visible = false;
+        this.show.fadeMascots(1);
+      }
+      const appear = smoothstep(t, REPLAY_RETURN, 0);
+      this.show.poseStriker(this.time, Math.max(0, t), appear);
+      if (previous < KICK_CONTACT_TIME && t >= KICK_CONTACT_TIME) {
+        sfx.kick();
+        sfx.whoosh();
+      }
+      const p = clamp((t - KICK_CONTACT_TIME) / (GOAL_TIME - KICK_CONTACT_TIME), 0, 1);
+      const arc = Math.sin(Math.PI * p);
+      const ball = this.ballWrap.position.lerpVectors(BALL_START, BALL_END, p);
+      ball.x -= .28 * arc;
+      ball.y += .52 * arc;
+      this.ballWrap.scale.setScalar(appear);
+      this.ballMesh.rotation.set(-4.2 - 9.72 * p, 0, 6.48 * p);
+      this.updateBallShadow(appear);
+    } else {
+      if (previous < GOAL_TIME) {
+        this.show.poseStriker(this.time, GOAL_TIME);
+        this.show.start(t);
+        sfx.net();
+        sfx.championshipLanding();
+        this.netImpact = { active: true, t: 0, hitLocal: BALL_END.clone().sub(this.goalBasePos) };
+      } else this.show.advance(t - previous);
+      this.show.sound(previous, t);
+      const drop = clamp((t - 1.52) / .62, 0, 1);
+      this.ballWrap.position.set(
+        BALL_END.x * (1 - drop * .22),
+        lerp(BALL_END.y, .20, easeOutBounce(drop)),
+        lerp(BALL_END.z, -2.12, drop)
+      );
+      this.updateBallShadow(1);
+      if (t >= PHOTO_TIME) {
+        this.completed = true;
+        this.state = 'ready';
+        this.setDisplayBuilt(true);
+        this.story.completePerformance();
+        this.story.update(0, true);
+        this.onComplete?.(this.toWorld(0, 1.2, -0.3));
+      }
+    }
+    const goal = smoothstep(t, .84, 1.85);
+    const side = this.show.reduced.matches ? 0 : smoothstep(t, 0, .48) * (1 - goal);
+    const pose = smoothstep(t, 4.55, 6.05);
+    return {
+      target: this.toWorld(.08, 1.06 + .26 * goal + .21 * pose, -.34 - .31 * goal),
+      pitchDeg: 37 - 4 * goal - 5 * pose,
+      yawDeg: -17 - 27 * side + goal + 4 * pose,
+      zoom: window.innerWidth < window.innerHeight ? .91 : 1.13 + .13 * pose,
+      damp: 5.6,
+    };
+  }
+
+  updateBallShadow(appear) {
+    const { x, y, z } = this.ballWrap.position;
+    this.ballShadow.position.set(x, .01, z);
+    const size = appear * Math.max(.30, 1 - (y - .20) * .36);
+    this.ballShadow.scale.set(size, size, 1);
   }
 }

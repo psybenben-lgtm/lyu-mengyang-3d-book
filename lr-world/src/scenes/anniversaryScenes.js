@@ -476,7 +476,7 @@ function addChibiAnimal(M, parent, type, pos, rotY, options = {}) {
 }
 
 export class AnniversaryStage {
-  constructor(scene, world, { id, kind, cx, cz, x = 0, z = 0, rotDeg = 0, scale = 0.75, buildSpeed = 1.0 } = {}) {
+  constructor(scene, world, { id, kind, cx, cz, x = 0, z = 0, rotDeg = 0, scale = 0.75, buildSpeed = 1.0, showGreyCat = true } = {}) {
     this.scene = scene;
     this.world = world;
     this.id = id || 'stage';
@@ -486,6 +486,7 @@ export class AnniversaryStage {
     this.rotY = THREE.MathUtils.degToRad(-rotDeg);
     this.scale = scale;
     this.buildSpeed = buildSpeed;
+    this.showGreyCat = showGreyCat;
 
     this.root = new THREE.Group();
     this.root.position.set(this.cx, 0, this.cz);
@@ -1048,34 +1049,36 @@ export class AnniversaryStage {
     addMesh(gRehab, new THREE.CylinderGeometry(0.035, 0.15, 0.34, 16), M.cone, [0.95, 0.14, 0.85], [0.2, 0.4, Math.PI / 2 - 0.15]);
 
     const gGreyCat = this.addAssemblyGroup('grey_cat', [-0.45, 0.02, 1.85], 2.45, 0.58, 'pop', [0, 0, 1]);
-    const catG = new THREE.Group(); gGreyCat.add(catG);
-    addMesh(catG, roundedBoxGeo(0.46, 0.28, 0.56, 0.12), M.furGrey, [0, 0.16, 0]);
-    addMesh(catG, new THREE.SphereGeometry(0.26, 20, 16), M.greyCatFace, [0, 0.36, 0.24], [0, -Math.PI / 2, 0]);
-    addMesh(catG, new THREE.ConeGeometry(0.085, 0.16, 12), M.furGrey, [-0.16, 0.58, 0.24], [0, 0, 0.24]);
-    addMesh(catG, new THREE.ConeGeometry(0.085, 0.16, 12), M.furGrey, [0.16, 0.58, 0.24], [0, 0, -0.24]);
-    addMesh(catG, roundedBoxGeo(0.11, 0.10, 0.20, 0.04), M.cream, [-0.14, 0.06, 0.34]);
-    addMesh(catG, roundedBoxGeo(0.11, 0.10, 0.20, 0.04), M.cream, [0.14, 0.06, 0.34]);
-    const tail = addMesh(catG, roundedBoxGeo(0.08, 0.08, 0.34, 0.04), M.furGrey, [0, 0.14, -0.36], [0.25, 0.2, 0]);
-    let purrHop = 0;
-    this.markClickable(catG, () => {
-      purrHop = 1.0;
-      sfx.boing(2);
-      getStoryDialogueUI().showDialogue({
-        speaker: '西班牙场边灰猫',
-        speakerColor: '#6D88AD',
-        html: '喵呜~ 就算比赛遇上小雨和伤病，在<b class="hl">西班牙黄昏暖灯替补席</b>歇一歇、贴好创可贴，明天又是一条好汉！',
-        hint: '点击继续 ▼',
+    if (this.showGreyCat) {
+      const catG = new THREE.Group(); gGreyCat.add(catG);
+      addMesh(catG, roundedBoxGeo(0.46, 0.28, 0.56, 0.12), M.furGrey, [0, 0.16, 0]);
+      addMesh(catG, new THREE.SphereGeometry(0.26, 20, 16), M.greyCatFace, [0, 0.36, 0.24], [0, -Math.PI / 2, 0]);
+      addMesh(catG, new THREE.ConeGeometry(0.085, 0.16, 12), M.furGrey, [-0.16, 0.58, 0.24], [0, 0, 0.24]);
+      addMesh(catG, new THREE.ConeGeometry(0.085, 0.16, 12), M.furGrey, [0.16, 0.58, 0.24], [0, 0, -0.24]);
+      addMesh(catG, roundedBoxGeo(0.11, 0.10, 0.20, 0.04), M.cream, [-0.14, 0.06, 0.34]);
+      addMesh(catG, roundedBoxGeo(0.11, 0.10, 0.20, 0.04), M.cream, [0.14, 0.06, 0.34]);
+      const tail = addMesh(catG, roundedBoxGeo(0.08, 0.08, 0.34, 0.04), M.furGrey, [0, 0.14, -0.36], [0.25, 0.2, 0]);
+      let purrHop = 0;
+      this.markClickable(catG, () => {
+        purrHop = 1.0;
+        sfx.boing(2);
+        getStoryDialogueUI().showDialogue({
+          speaker: '西班牙场边灰猫',
+          speakerColor: '#6D88AD',
+          html: '喵呜~ 就算比赛遇上小雨和伤病，在<b class="hl">西班牙黄昏暖灯替补席</b>歇一歇、贴好创可贴，明天又是一条好汉！',
+          hint: '点击继续 ▼',
+        });
       });
-    });
-    this.updaters.push((t) => {
-      tail.rotation.y = Math.sin(t * 2.4) * 0.32;
-      if (purrHop > 0.01) {
-        catG.position.y = Math.sin(purrHop * Math.PI) * 0.22;
-        purrHop *= 0.88;
-      } else {
-        catG.position.y = 0;
-      }
-    });
+      this.updaters.push((t) => {
+        tail.rotation.y = Math.sin(t * 2.4) * 0.32;
+        if (purrHop > 0.01) {
+          catG.position.y = Math.sin(purrHop * Math.PI) * 0.22;
+          purrHop *= 0.88;
+        } else {
+          catG.position.y = 0;
+        }
+      });
+    }
     const ball = addMesh(gGreyCat, new THREE.SphereGeometry(0.25, 22, 16), M.ball, [0.68, 0.25, 0.08]);
     let bVy = 0, bY = 0.25;
     this.markClickable(ball, () => { bVy = 0.16; sfx.dribbleTap(2); });

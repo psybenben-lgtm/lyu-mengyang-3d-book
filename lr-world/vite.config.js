@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
+import { brandVotePlugin } from './server/brandVotes.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -117,7 +118,7 @@ function studioLocalPersistPlugin() {
 
 export default defineConfig({
   base: './',
-  plugins: [studioLocalPersistPlugin()],
+  plugins: [studioLocalPersistPlugin(), brandVotePlugin(__dirname)],
   build: {
     outDir: 'dist',
     assetsInlineLimit: 4096,

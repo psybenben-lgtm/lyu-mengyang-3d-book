@@ -1,10 +1,6 @@
 // ============================================================================
-// 右上角手账绘本风「光影效果实时调节台 + 全景大俯瞰一键切换」控制器（lightingControl.js）
-// 功能：
-//   1. 默认升级为明朗通透的「晴朗晨光」手账光照（彻底告别昏暗发灰的阴影面）
-//   2. 提供 4 套一键氛围预设 + 整体明度 / 主阳光强度 / 柔和环境补光 / 冷暖色温 4 项实时滑块
-//   3. 右上角极简手绘圆钮并列：全景大俯瞰 (M) + 光效调节 (☀️) + 音效小喇叭，不污染主画面
-//   4. 自动记忆用户本地光效配置（localStorage），刷新即刻生效
+// 奶油玻璃手账风全园 HUD（顶部品牌/导览/编号/换角色/4光效预设 + 底部 01-07 分区坞站 + 快捷射门/抽卡）
+// （lightingControl.js）
 // ============================================================================
 import * as THREE from 'three';
 import { FONT } from '../textures.js';
@@ -16,17 +12,19 @@ export const LIGHTING_PRESETS = {
   bright: {
     id: 'bright',
     label: '☀️ 暖阳白天',
-    exposure: 1.12,
-    hemi: 1.24,
-    key: 1.66,
-    fill: 0.42,
+    shortLabel: '暖阳',
+    exposure: 1.14,
+    hemi: 1.32,
+    key: 1.88,
+    fill: 0.46,
     rim: 0.34,
-    warmth: 0.12,
-    sunAngle: 126,
+    warmth: 0.08,
+    sunAngle: 128,
   },
   soft: {
     id: 'soft',
     label: '☁️ 柔光绘本',
+    shortLabel: '绘本',
     exposure: 1.10,
     hemi: 1.68,
     key: 1.18,
@@ -38,6 +36,7 @@ export const LIGHTING_PRESETS = {
   sunset: {
     id: 'sunset',
     label: '🌅 日落荣耀',
+    shortLabel: '日落',
     exposure: 1.08,
     hemi: 1.05,
     key: 1.76,
@@ -49,6 +48,7 @@ export const LIGHTING_PRESETS = {
   night: {
     id: 'night',
     label: '🌙 星光夜场',
+    shortLabel: '夜场',
     exposure: 1.06,
     hemi: 0.68,
     key: 0.86,
@@ -59,7 +59,34 @@ export const LIGHTING_PRESETS = {
   },
 };
 
-export function createTopToolsAndLightingUI({ renderer, lights, skyAtmosphere, onToggleOverview, onToggleExpandAll, onSelectCameraMode, onReplayBootIntro }) {
+const DOCK_DISTRICTS = [
+  { id: 'entrance', num: '01', name: '入园站', color: '#D65B4A' },
+  { id: 'gacha', num: '02', name: '星光抽卡', color: '#E59A3C' },
+  { id: 'stadium_2034', num: '03', name: '2034杯', color: '#3554A8' },
+  { id: 'expedition', num: '04', name: '远征列车', color: '#C26652' },
+  { id: 'brand_reserved', num: '05', name: '品牌VI', color: '#7FB7A8' },
+  { id: 'dream_space', num: '06', name: '军工营', color: '#6D865A' },
+  { id: 'sea_bay', num: '07', name: '出海码头', color: '#3B7BA8' },
+  { id: 'trophy_gallery', num: '08', name: '奖杯同行', color: '#E0B24C' },
+];
+
+export function createTopToolsAndLightingUI({
+  renderer,
+  lights,
+  skyAtmosphere,
+  onToggleOverview,
+  onToggleExpandAll,
+  onSelectCameraMode,
+  onReplayBootIntro,
+  onQuickJump,
+  onToggleMiniMap,
+  onOpenNotebook,
+  onOpenStarterPicker,
+  onToggleZoneInfo,
+  onOpenQuestCenter,
+  onOpenShare,
+  onOpenMailbox,
+}) {
   const { hemi, keyLight, fillLight, rimLight } = lights;
 
   let settings = { ...LIGHTING_PRESETS.bright };
@@ -72,7 +99,7 @@ export function createTopToolsAndLightingUI({ renderer, lights, skyAtmosphere, o
   } catch (_) {}
 
   function applyLighting() {
-    renderer.toneMapping = THREE.LinearToneMapping;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = settings.exposure;
 
     hemi.intensity = settings.hemi;
@@ -80,11 +107,9 @@ export function createTopToolsAndLightingUI({ renderer, lights, skyAtmosphere, o
     fillLight.intensity = settings.fill;
     if (rimLight) rimLight.intensity = settings.rim;
 
-    // 实时调节主光源与阴影投影角度（0°–360°）
     const sunRad = THREE.MathUtils.degToRad(settings.sunAngle ?? 126);
     keyLight.position.set(Math.cos(sunRad) * 28, 32, Math.sin(sunRad) * 28);
 
-    // 按色温 (-1 冷白 ~ +1 暖金橘) 平滑插值各光源颜色，保证 3D 黏土既明亮又有层次
     const w = THREE.MathUtils.clamp(settings.warmth || 0, -1, 1);
     const coolSky = new THREE.Color('#F2F7FF');
     const neutSky = new THREE.Color('#FFFDF9');
@@ -115,75 +140,315 @@ export function createTopToolsAndLightingUI({ renderer, lights, skyAtmosphere, o
     } catch (_) {}
   }
 
-  // 注入手账风右上角双快捷圆钮 + 调光浮卡 + 全景大俯瞰顶部横幅样式
   const style = document.createElement('style');
   style.textContent = `
-    .top-tool-btn {
+    :root {
+      --cream-glass: rgba(255, 251, 243, 0.88);
+      --gold-line: rgba(210, 158, 72, 0.42);
+      --ink-dark: #2B2825;
+      --ink-muted: #766857;
+      --accent-cobalt: #3554A8;
+      --accent-coral: #D65B4A;
+      --shadow-soft: 0 6px 20px rgba(42, 34, 24, 0.12);
+    }
+    .expo-hud {
       position: fixed;
-      top: max(18px, env(safe-area-inset-top, 18px));
-      z-index: 35;
-      width: 42px;
-      height: 42px;
+      inset: 0;
+      z-index: 32;
+      pointer-events: none;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.25s ease, visibility 0.25s ease;
+      font-family: ${FONT};
+    }
+    .expo-hud.visible {
+      opacity: 1;
+      visibility: visible;
+    }
+    .expo-hud:not(.visible) * { pointer-events: none !important; }
+
+    .hud-top {
+      position: fixed;
+      top: max(14px, env(safe-area-inset-top, 14px));
+      left: 16px;
+      right: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+    }
+    .hud-top-left, .hud-top-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      pointer-events: auto;
+    }
+    .hud-top-right { padding-right: 52px; }
+
+    .hud-circle-btn {
+      position: relative;
+      width: 44px;
+      height: 44px;
+      padding: 0;
       border-radius: 50%;
-      border: 2.2px solid #3D3630;
-      background: rgba(253, 251, 245, 0.94);
-      color: #3D3630;
+      background: #FAF7EE;
+      border: 2.6px solid #3A322C;
+      box-shadow: 0 3px 0 #3A322C;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       cursor: pointer;
+      color: #3A322C;
+      transition: transform 0.14s ease, background 0.14s ease;
+    }
+    .hud-circle-btn:hover {
+      transform: translateY(-1px) scale(1.03);
+      background: #FFF9E2;
+    }
+    .hud-circle-btn:active {
+      transform: translateY(1px);
+      box-shadow: 0 1px 0 #3A322C;
+    }
+    .hud-circle-btn.is-active, .hud-circle-btn.active {
+      background: #FDE7A4;
+    }
+    .hud-circle-btn svg {
+      width: 24px;
+      height: 24px;
+      display: block;
+    }
+    .hud-labeled-btn {
+      position: relative;
+      height: 44px;
+      padding: 0 13px 0 10px;
+      border-radius: 999px;
+      background: #FAF7EE;
+      border: 2.6px solid #3A322C;
+      box-shadow: 0 3px 0 #3A322C;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      cursor: pointer;
+      color: #3A322C;
+      font-family: "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif;
+      font-size: 13px;
+      font-weight: 800;
+      white-space: nowrap;
+      transition: transform 0.14s ease, background 0.14s ease;
+    }
+    .hud-labeled-btn:hover {
+      transform: translateY(-1px) scale(1.02);
+      background: #FFF9E2;
+    }
+    .hud-labeled-btn:active {
+      transform: translateY(1px);
+      box-shadow: 0 1px 0 #3A322C;
+    }
+    .hud-labeled-btn svg {
+      width: 20px;
+      height: 20px;
+      display: block;
+      flex-shrink: 0;
+    }
+    .hud-btn-badge {
+      position: absolute;
+      top: -5px;
+      right: -4px;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 4px;
+      border-radius: 999px;
+      background: #C95749;
+      border: 1.8px solid #FFFBF2;
+      color: #FFFDF8;
+      font-size: 10.5px;
+      font-weight: 800;
+      line-height: 14px;
+      text-align: center;
+      box-sizing: border-box;
+    }
+    .hud-social-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+    @media (max-width: 680px) {
+      .hud-top-right { gap: 6px; padding-right: 46px; }
+      .hud-circle-btn { width: 38px; height: 38px; }
+      .hud-social-group {
+        position: fixed;
+        top: calc(max(14px, env(safe-area-inset-top, 14px)) + 48px);
+        right: 12px;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 7px;
+        z-index: 33;
+      }
+      .hud-labeled-btn { height: 36px; padding: 0 11px 0 9px; font-size: 12px; gap: 4px; }
+      .hud-labeled-btn svg { width: 17px; height: 17px; }
+    }
+
+    .pill-btn, .icon-btn {
+      background: var(--cream-glass);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: var(--ink-dark);
+      border: 1.5px solid rgba(56, 61, 71, 0.16);
+      border-radius: 999px;
+      box-shadow: var(--shadow-soft);
+      cursor: pointer;
+      font-family: ${FONT};
+      font-size: 12px;
+      font-weight: 700;
+      transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+    .pill-btn {
+      padding: 6px 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+    .hud-zone-info-float {
+      position: fixed;
+      top: 222px;
+      left: max(16px, env(safe-area-inset-left, 16px));
+      z-index: 31;
+      pointer-events: auto;
+    }
+
+    .l1-hint-pill {
+      position: fixed;
+      bottom: 70px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 6px 16px;
+      border-radius: 999px;
+      background: rgba(47, 51, 59, 0.78);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: #FAF4E6;
+      font-size: 11.5px;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.22s ease;
+    }
+    .l1-hint-pill.visible { opacity: 1; }
+
+    .hud-bottom {
+      position: fixed;
+      bottom: max(14px, env(safe-area-inset-bottom, 14px));
+      left: 16px;
+      right: 16px;
       display: flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 3px 0 #3D3630, 0 6px 14px rgba(52, 42, 30, 0.14);
-      opacity: 0;
-      visibility: hidden;
+      gap: 10px;
       pointer-events: none;
-      transform: scale(0.84);
-      transition: opacity 0.28s ease, visibility 0.28s ease, transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.18s ease;
-      font-family: ${FONT};
     }
-    .top-tool-btn.visible {
-      opacity: 1;
-      visibility: visible;
+    .district-dock {
       pointer-events: auto;
-      transform: scale(1);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px;
+      border-radius: 999px;
+      background: var(--cream-glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1.5px solid var(--gold-line);
+      box-shadow: var(--shadow-soft);
+      max-width: calc(100vw - 490px);
+      overflow-x: auto;
+      scrollbar-width: none;
     }
-    .top-tool-btn:hover {
-      transform: translateY(-2px) scale(1.07);
-      background: #FFF9E6;
+    @media (max-width: 1180px) {
+      .district-dock { max-width: calc(100vw - 380px); }
     }
-    .top-tool-btn.active {
-      background: #F6C856;
-      color: #2B241E;
+    .district-dock::-webkit-scrollbar { display: none; }
+    .dock-btn {
+      border: none;
+      background: transparent;
+      color: var(--ink-dark);
+      border-radius: 999px;
+      padding: 5px 9px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: ${FONT};
+      font-size: 11.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
     }
-    .top-tool-btn.light-btn {
-      right: calc(max(20px, env(safe-area-inset-right, 20px)) + 52px);
+    .dock-btn:hover { background: rgba(56, 61, 71, 0.08); }
+    .dock-btn.is-active {
+      background: var(--ink-dark);
+      color: #FFFDF8;
     }
-    .top-tool-btn.overview-btn {
-      right: calc(max(20px, env(safe-area-inset-right, 20px)) + 104px);
+    .dock-dot {
+      width: 7.5px;
+      height: 7.5px;
+      border-radius: 50%;
+      flex-shrink: 0;
     }
 
-    /* 暖奶油手账风「光影调节」下拉小面板 */
+    .hud-quick-actions {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .action-orb {
+      border: 1.5px solid rgba(56, 61, 71, 0.18);
+      border-radius: 999px;
+      padding: 8px 15px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: ${FONT};
+      font-size: 12.5px;
+      font-weight: 800;
+      box-shadow: var(--shadow-soft);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.15s ease;
+    }
+    .action-orb:hover { transform: translateY(-1px); }
+    .orb-kick { background: #FFFDF7; color: var(--ink-dark); }
+    .orb-gacha { background: var(--accent-coral); color: #FFFDF8; border-color: #B44132; }
+    .orb-badge {
+      background: rgba(255, 255, 255, 0.28);
+      border-radius: 999px;
+      padding: 1px 7px;
+      font-size: 11px;
+    }
+
+    /* 高级光效微调下拉卡 */
     .light-popover {
       position: fixed;
-      top: calc(max(18px, env(safe-area-inset-top, 18px)) + 52px);
-      right: max(18px, env(safe-area-inset-right, 18px));
+      top: calc(max(14px, env(safe-area-inset-top, 14px)) + 48px);
+      right: 16px;
       z-index: 46;
-      width: min(298px, calc(100vw - 32px));
+      width: min(296px, calc(100vw - 32px));
       background: #FCF8EE;
-      background-image:
-        linear-gradient(to right, rgba(212, 204, 190, 0.34) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(212, 204, 190, 0.34) 1px, transparent 1px);
-      background-size: 18px 18px;
-      border: 2.5px solid #3D3630;
+      border: 2px solid #D2B888;
       border-radius: 20px;
       padding: 14px 16px 15px;
-      box-shadow: 0 5px 0 #3D3630, 0 14px 32px rgba(45, 36, 24, 0.22);
+      box-shadow: 0 12px 32px rgba(45, 36, 24, 0.22);
       font-family: ${FONT};
       color: #38312B;
       opacity: 0;
       visibility: hidden;
       pointer-events: none;
       transform: translateY(-8px) scale(0.95);
-      transition: opacity 0.22s ease, visibility 0.22s ease, transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
+      transition: opacity 0.16s ease, transform 0.16s ease;
     }
     .light-popover.open {
       opacity: 1;
@@ -192,230 +457,136 @@ export function createTopToolsAndLightingUI({ renderer, lights, skyAtmosphere, o
       transform: translateY(0) scale(1);
     }
     .light-popover:not(.open) * { pointer-events: none !important; }
+    .lp-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .lp-title { font-size: 15px; font-weight: 800; }
+    .lp-reset { border: 1px solid #C5B9A5; background: #FFFDF8; color: #6B5F52; border-radius: 999px; padding: 3px 10px; font-family: ${FONT}; font-size: 11.5px; cursor: pointer; }
+    .lp-presets { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+    .lp-preset-btn { border: 1.5px solid #D5C8B2; background: #FFFDF8; color: #463E36; border-radius: 10px; padding: 5px 8px; font-family: ${FONT}; font-size: 12px; cursor: pointer; }
+    .lp-preset-btn.active { border-color: #2B2825; background: #FBE4A2; color: #2A231D; }
+    .lp-slider-row { margin-bottom: 7px; }
+    .lp-slider-row label { display: flex; justify-content: space-between; font-size: 12px; color: #5C5248; margin-bottom: 2px; }
+    .lp-slider-row input[type="range"] { width: 100%; accent-color: #E58442; cursor: pointer; }
 
-    .lp-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 10px;
-    }
-    .lp-title {
-      font-size: 16px;
-      letter-spacing: 0.5px;
-    }
-    .lp-reset {
-      border: 1.5px solid #C5B9A5;
-      background: #FFFDF8;
-      color: #6B5F52;
-      border-radius: 999px;
-      padding: 3px 10px;
-      font-family: ${FONT};
-      font-size: 12px;
-      cursor: pointer;
-    }
-    .lp-reset:hover { background: #F7EFE0; }
-
-    .lp-presets {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 7px;
-      margin-bottom: 12px;
-    }
-    .lp-preset-btn {
-      border: 2px solid #D5C8B2;
-      background: #FFFDF8;
-      color: #463E36;
-      border-radius: 12px;
-      padding: 6px 8px;
-      font-family: ${FONT};
-      font-size: 13px;
-      cursor: pointer;
-      transition: transform 0.14s ease;
-    }
-    .lp-preset-btn:hover { transform: translateY(-1px); border-color: #B49F7E; }
-    .lp-preset-btn.active {
-      border-color: #3D3630;
-      background: #FBE4A2;
-      color: #2A231D;
-      box-shadow: 0 2px 0 #3D3630;
-    }
-
-    .lp-slider-row {
-      margin-bottom: 8px;
-    }
-    .lp-slider-row label {
-      display: flex;
-      justify-content: space-between;
-      font-size: 12.5px;
-      color: #5C5248;
-      margin-bottom: 2px;
-    }
-    .lp-slider-row input[type="range"] {
-      width: 100%;
-      accent-color: #E58442;
-      cursor: pointer;
-    }
-
-    /* 自由探索 / 全景大俯瞰顶部操作条（紧接视角栏下方排布，零重叠！） */
-    .overview-hud-bar {
-      position: fixed;
-      top: calc(max(16px, env(safe-area-inset-top, 16px)) + 44px);
-      left: 50%;
-      transform: translateX(-50%) translateY(-10px);
-      z-index: 33;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-      justify-content: center;
-      max-width: calc(100vw - 168px);
-      opacity: 0;
-      visibility: hidden;
-      pointer-events: none;
-      transition: opacity 0.26s ease, visibility 0.26s ease, transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
-      font-family: ${FONT};
-    }
-    .overview-hud-bar.visible {
-      opacity: 1;
-      visibility: visible;
-      pointer-events: auto;
-      transform: translateX(-50%) translateY(0);
-    }
-    .overview-hud-bar:not(.visible) * { pointer-events: none !important; }
-    .ov-pill {
-      border: 2.2px solid #3D3630;
-      background: #FCF9F0;
-      color: #342E28;
-      border-radius: 999px;
-      padding: 7px 14px;
-      font-family: ${FONT};
-      font-size: 13.5px;
-      box-shadow: 0 3px 0 #3D3630, 0 8px 18px rgba(42, 34, 24, 0.14);
-      white-space: nowrap;
-      cursor: pointer;
-      transition: transform 0.16s ease;
-    }
-    .ov-pill:hover { transform: translateY(-2px); }
-    .ov-pill.primary {
-      background: #EA7A62;
-      color: #FFFDF8;
-    }
-    .ov-pill.active {
-      background: #F6C856;
-    }
-    .ov-tip {
-      cursor: default;
-      background: rgba(252, 249, 240, 0.92);
-      border-style: dashed;
-      border-color: #B4A58E;
-      box-shadow: none;
-      font-size: 12.5px;
-      color: #5C5248;
+    @media (max-width: 900px) {
+      .l1-hint-pill { display: none; }
+      .district-dock { max-width: calc(100vw - 180px); }
     }
     @media (max-width: 680px) {
-      .top-tool-btn { width: 38px; height: 38px; }
-      .top-tool-btn.light-btn { right: calc(max(16px, env(safe-area-inset-right, 16px)) + 48px); }
-      .top-tool-btn.overview-btn { right: calc(max(16px, env(safe-area-inset-right, 16px)) + 94px); }
-      .overview-hud-bar {
-        top: max(64px, calc(58px + env(safe-area-inset-top, 0px)));
-        max-width: calc(100vw - 24px);
-      }
-      .ov-tip { display: none; }
-      .ov-pill { font-size: 12.5px; padding: 6px 12px; }
+      .hud-zone-info-float { top: 176px; }
+      .district-dock { max-width: calc(100vw - 160px); }
+      .action-orb { padding: 7px 11px; font-size: 11.5px; }
     }
   `;
   document.head.appendChild(style);
 
-  // 1. 全景大俯瞰按钮（望远镜/全图图标）
-  const overviewBtn = document.createElement('button');
-  overviewBtn.type = 'button';
-  overviewBtn.className = 'top-tool-btn overview-btn';
-  overviewBtn.id = 'btn-overview-mode';
-  overviewBtn.title = '切换全景大俯瞰视角 (快捷键: M)';
-  overviewBtn.setAttribute('aria-label', '切换全景大俯瞰视角');
-  overviewBtn.innerHTML = `
-    <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-      <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/>
-      <line x1="9" y1="3" x2="9" y2="18"/>
-      <line x1="15" y1="6" x2="15" y2="21"/>
-    </svg>
-  `;
-  document.body.appendChild(overviewBtn);
+  const hud = document.createElement('div');
+  hud.className = 'expo-hud';
+  hud.innerHTML = `
+    <header class="hud-top">
+      <div class="hud-top-left">
+        <button type="button" class="pill-btn hud-zone-info-float" id="btn-hud-zone-info" style="display:none">📖 展区说明</button>
+      </div>
+      <div class="hud-top-right">
+        <div class="hud-social-group">
+          <button type="button" class="hud-labeled-btn" id="btn-share-poster" title="生成探索海报并分享" aria-label="分享海报">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#3A322C" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 12v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/>
+              <polyline points="16 6 12 2 8 6"/>
+              <line x1="12" y1="2" x2="12" y2="15"/>
+            </svg>
+            <span>分享</span>
+          </button>
+          <button type="button" class="hud-labeled-btn" id="btn-mailbox" title="打开乐园建议信箱（每天可提 3 次建议）" aria-label="建议信箱">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#3A322C" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="5" width="18" height="14" rx="2.5" fill="#FDE9B6"/>
+              <path d="M3.5 7 12 13l8.5-6"/>
+            </svg>
+            <span>信箱</span>
+            <span class="hud-btn-badge" id="hud-mailbox-badge" style="display:none">3</span>
+          </button>
+        </div>
+        <button type="button" class="hud-circle-btn is-active" id="btn-overview-mode" title="全景沙盘 / 返回漫游" aria-label="全景沙盘">
+          <svg viewBox="0 0 28 28" fill="none" stroke="#3A322C" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4.5 7.2 10.6 4.8 17.4 7.4 23.5 5v15.8l-6.1 2.4-6.8-2.6-6.1 2.4V7.2Z"/>
+            <path d="M10.6 4.8v15.8M17.4 7.4v15.8"/>
+          </svg>
+        </button>
+        <button type="button" class="hud-circle-btn" id="btn-lighting-panel" title="画面光影与模式" aria-label="画面光影与模式">
+          <svg viewBox="0 0 28 28" fill="none" stroke="#3A322C" stroke-width="2.2" stroke-linecap="round">
+            <circle cx="14" cy="14" r="5.2" fill="#F3BE3A"/>
+            <path d="M14 3.4v2.6M14 22v2.6M3.4 14h2.6M22 14h2.6M6.5 6.5l1.9 1.9M19.6 19.6l1.9 1.9M21.5 6.5l-1.9 1.9M8.4 19.6l-1.9 1.9"/>
+          </svg>
+        </button>
+      </div>
+    </header>
 
-  // 2. 光效调节小太阳按钮
-  const lightBtn = document.createElement('button');
-  lightBtn.type = 'button';
-  lightBtn.className = 'top-tool-btn light-btn';
-  lightBtn.id = 'btn-lighting-panel';
-  lightBtn.title = '调节画面明度与光影效果';
-  lightBtn.setAttribute('aria-label', '调节画面光影效果');
-  lightBtn.innerHTML = `
-    <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-      <circle cx="12" cy="12" r="4.2" fill="#F6C856"/>
-      <line x1="12" y1="2.2" x2="12" y2="4.6"/>
-      <line x1="12" y1="19.4" x2="12" y2="21.8"/>
-      <line x1="4.9" y1="4.9" x2="6.6" y2="6.6"/>
-      <line x1="17.4" y1="17.4" x2="19.1" y2="19.1"/>
-      <line x1="2.2" y1="12" x2="4.6" y2="12"/>
-      <line x1="19.4" y1="12" x2="21.8" y2="12"/>
-      <line x1="4.9" y1="19.1" x2="6.6" y2="17.4"/>
-      <line x1="17.4" y1="6.6" x2="19.1" y2="4.9"/>
-    </svg>
-  `;
-  document.body.appendChild(lightBtn);
+    <div class="l1-hint-pill" id="l1-hint-pill">点击任意主题台地或编号徽章进入区域探索 · 左键旋转 · 右键平移 · 滚轮缩放</div>
 
-  // 3. 光效调节下拉浮卡
+    <footer class="hud-bottom">
+      <div class="district-dock" id="district-dock">
+        <button type="button" class="dock-btn is-active" data-dist="__overview">🗺️ 全景沙盘</button>
+        ${DOCK_DISTRICTS.map((d) => `
+          <button type="button" class="dock-btn" data-dist="${d.id}">
+            <span class="dock-dot" style="background:${d.color}"></span>
+            <span>${d.num} ${d.name}</span>
+          </button>
+        `).join('')}
+      </div>
+    </footer>
+  `;
+  hud.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button, .brand-chip, .light-switcher, .district-dock')) {
+      e.stopPropagation();
+    }
+  });
+  document.body.appendChild(hud);
+
+  const overviewBtn = hud.querySelector('#btn-overview-mode');
+  const zoneInfoBtn = hud.querySelector('#btn-hud-zone-info');
+  const lightBtn = hud.querySelector('#btn-lighting-panel');
+  const expandEyeBtn = hud.querySelector('#btn-expand-details');
+  const l1HintPill = hud.querySelector('#l1-hint-pill');
+  const dockEl = hud.querySelector('#district-dock');
+
   const popover = document.createElement('div');
   popover.className = 'light-popover';
   popover.id = 'lighting-popover';
   popover.innerHTML = `
     <div class="lp-head">
-      <span class="lp-title">☀️ 画面光影调节</span>
-      <button type="button" class="lp-reset" id="lp-reset-btn">恢复明朗默认</button>
+      <span class="lp-title">☀️ 画面光影微调</span>
+      <button type="button" class="lp-reset" id="lp-reset-btn">恢复默认</button>
     </div>
     <div class="lp-presets" id="lp-presets">
       ${Object.values(LIGHTING_PRESETS).map(p => `<button type="button" class="lp-preset-btn" data-preset="${p.id}">${p.label}</button>`).join('')}
     </div>
     <div class="lp-slider-row">
-      <label><span>整体画面明度</span><b id="lp-v-exp">1.14</b></label>
+      <label><span>整体画面明度</span><b id="lp-v-exp">1.12</b></label>
       <input type="range" id="lp-s-exp" min="0.82" max="1.45" step="0.02" />
     </div>
     <div class="lp-slider-row">
-      <label><span>柔和环境补光</span><b id="lp-v-hemi">1.82</b></label>
-      <input type="range" id="lp-s-hemi" min="0.90" max="2.50" step="0.04" />
+      <label><span>柔和环境补光</span><b id="lp-v-hemi">1.24</b></label>
+      <input type="range" id="lp-s-hemi" min="0.60" max="2.50" step="0.04" />
     </div>
     <div class="lp-slider-row">
-      <label><span>主太阳光强度</span><b id="lp-v-key">1.28</b></label>
-      <input type="range" id="lp-s-key" min="0.50" max="2.10" step="0.04" />
+      <label><span>主太阳光强度</span><b id="lp-v-key">1.66</b></label>
+      <input type="range" id="lp-s-key" min="0.50" max="2.20" step="0.04" />
     </div>
     <div class="lp-slider-row">
-      <label><span>色温 · 冷白至暖阳</span><b id="lp-v-warm">+0.12</b></label>
+      <label><span>色温 · 冷白至暖阳</span><b id="lp-v-warm">+0.14</b></label>
       <input type="range" id="lp-s-warm" min="-0.8" max="1.0" step="0.04" />
     </div>
     <div class="lp-slider-row" style="margin-bottom:10px">
       <label><span>阴影角度</span><b id="lp-v-ang">126°</b></label>
       <input type="range" id="lp-s-ang" min="0" max="360" step="2" />
     </div>
-    <div style="border-top:1.5px dashed #D6C8B0;padding-top:10px;display:flex;gap:8px;justify-content:space-between;">
-      <button type="button" class="lp-preset-btn" id="cam-replay-boot" style="flex:1;font-size:12px;color:#3554A8;" title="重播开机穿越动画">↻ 重播开机</button>
-      <button type="button" class="lp-preset-btn" id="cam-reset-save" style="flex:1;font-size:12px;color:#C94D40;" title="清除历史缓存">🗑 重置存档</button>
+    <div style="border-top:1px dashed #D6C8B0;padding-top:9px;display:flex;gap:8px;">
+      <button type="button" class="lp-preset-btn" id="cam-replay-boot" style="flex:1;color:#3554A8;">↻ 重播开机</button>
+      <button type="button" class="lp-preset-btn" id="cam-reset-save" style="flex:1;color:#C94D40;">🗑 重置存档</button>
     </div>
   `;
   popover.addEventListener('pointerdown', e => e.stopPropagation());
   popover.addEventListener('wheel', e => e.stopPropagation());
   document.body.appendChild(popover);
-
-  // 4. 全景大俯瞰顶部操作条
-  const overviewBar = document.createElement('div');
-  overviewBar.className = 'overview-hud-bar';
-  overviewBar.id = 'overview-hud-bar';
-  overviewBar.innerHTML = `
-    <button type="button" class="ov-pill primary" id="ov-exit-btn">回到地图</button>
-    <button type="button" class="ov-pill" id="ov-expand-all">全景俯瞰</button>
-    <span class="ov-pill ov-tip">WASD/左拖平移 · 右拖/Q/E转视角 · 滚轮缩放 · 轻点飞降</span>
-  `;
-  overviewBar.addEventListener('pointerdown', e => e.stopPropagation());
-  document.body.appendChild(overviewBar);
 
   const sExp = popover.querySelector('#lp-s-exp');
   const sHemi = popover.querySelector('#lp-s-hemi');
@@ -439,21 +610,34 @@ export function createTopToolsAndLightingUI({ renderer, lights, skyAtmosphere, o
     vKey.textContent = settings.key.toFixed(2);
     vWarm.textContent = (settings.warmth >= 0 ? '+' : '') + settings.warmth.toFixed(2);
     if (vAng) vAng.textContent = `${Math.round(settings.sunAngle ?? 126)}°`;
-    popover.querySelectorAll('.lp-preset-btn').forEach(btn => {
+    popover.querySelectorAll('.lp-preset-btn[data-preset]').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.preset === settings.id);
+    });
+    hud.querySelectorAll('#hud-light-switcher button').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.preset === settings.id);
     });
   }
 
-  popover.querySelectorAll('.lp-preset-btn').forEach(btn => {
+  const selectPreset = (presetId) => {
+    const preset = LIGHTING_PRESETS[presetId];
+    if (!preset) return;
+    settings = { ...preset, skyMood: preset.id };
+    applyLighting();
+    saveSettings();
+    syncUI();
+    sfx.pop?.(2);
+  };
+
+  popover.querySelectorAll('.lp-preset-btn[data-preset]').forEach(btn => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
-      const preset = LIGHTING_PRESETS[btn.dataset.preset];
-      if (!preset) return;
-      settings = { ...preset, skyMood: preset.id };
-      applyLighting();
-      saveSettings();
-      syncUI();
-      sfx.pop?.(2);
+      selectPreset(btn.dataset.preset);
+    });
+  });
+  hud.querySelectorAll('#hud-light-switcher button').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      selectPreset(btn.dataset.preset);
     });
   });
 
@@ -474,11 +658,7 @@ export function createTopToolsAndLightingUI({ renderer, lights, skyAtmosphere, o
 
   popover.querySelector('#lp-reset-btn').addEventListener('click', (e) => {
     e.stopPropagation();
-    settings = { ...LIGHTING_PRESETS.bright };
-    applyLighting();
-    saveSettings();
-    syncUI();
-    sfx.pop?.(1);
+    selectPreset('bright');
   });
 
   let panelOpen = false;
@@ -488,14 +668,19 @@ export function createTopToolsAndLightingUI({ renderer, lights, skyAtmosphere, o
     lightBtn.classList.toggle('active', panelOpen);
   }
 
-  lightBtn.addEventListener('pointerdown', e => e.stopPropagation());
   lightBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     sfx.pop?.(1);
     setPanelOpen(!panelOpen);
   });
 
-  overviewBtn.addEventListener('pointerdown', e => e.stopPropagation());
+  hud.querySelector('#hud-brand-home')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setPanelOpen(false);
+    sfx.pop?.(1);
+    onToggleOverview?.(true);
+  });
+
   overviewBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     setPanelOpen(false);
@@ -503,109 +688,61 @@ export function createTopToolsAndLightingUI({ renderer, lights, skyAtmosphere, o
     onToggleOverview?.();
   });
 
-  overviewBar.querySelector('#ov-exit-btn').addEventListener('click', (e) => {
-    e.stopPropagation();
-    sfx.pop?.(1);
-    onToggleOverview?.(false);
-  });
-
   let expandedAll = false;
-  const expandBtn = overviewBar.querySelector('#ov-expand-all');
-  expandBtn.addEventListener('click', (e) => {
+  expandEyeBtn?.addEventListener('click', (e) => {
     e.stopPropagation();
     expandedAll = !expandedAll;
-    expandBtn.classList.toggle('active', expandedAll);
-    expandBtn.textContent = expandedAll ? '✓ 已展开全景' : '全景俯瞰';
+    expandEyeBtn.classList.toggle('active', expandedAll);
     sfx.rise?.();
     onToggleExpandAll?.(expandedAll);
   });
 
-  // 4视角模式快捷条（跟拍 / 第一视角 / 自由探索 / 乘车观景 + 重播开机）
-  const camStyle = document.createElement('style');
-  camStyle.textContent = `
-    .cam-mode-bar {
-      position: fixed;
-      top: max(18px, env(safe-area-inset-top, 18px));
-      left: 50%;
-      transform: translateX(-50%) translateY(-10px);
-      z-index: 34;
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      padding: 4px 6px;
-      border-radius: 999px;
-      background: rgba(253, 250, 243, 0.92);
-      border: 2px solid #D9CCB3;
-      box-shadow: 0 5px 14px rgba(56, 45, 34, 0.12);
-      font-family: ${FONT};
-      opacity: 0;
-      visibility: hidden;
-      pointer-events: none;
-      transition: opacity 0.25s ease, visibility 0.25s ease, transform 0.25s ease;
-    }
-    .cam-mode-bar.visible {
-      opacity: 1;
-      visibility: visible;
-      pointer-events: auto;
-      transform: translateX(-50%) translateY(0);
-    }
-    .cam-mode-btn {
-      border: 1.5px solid transparent;
-      background: transparent;
-      color: #5C4F43;
-      font-family: ${FONT};
-      font-size: 12px;
-      font-weight: 700;
-      padding: 4px 10px;
-      border-radius: 999px;
-      cursor: pointer;
-      white-space: nowrap;
-      transition: all 0.15s ease;
-    }
-    .cam-mode-btn:hover { background: rgba(235, 223, 198, 0.65); }
-    .cam-mode-btn.active {
-      background: #E0675A;
-      color: #FFFDF8;
-      border-color: #B84A3E;
-      box-shadow: 0 2px 6px rgba(224, 103, 90, 0.30);
-    }
-    .cam-mode-btn.replay-btn {
-      border-left: 1.5px solid #E2D5BE;
-      border-radius: 0 999px 999px 0;
-      padding-left: 10px;
-      color: #3554A8;
-    }
-    @media (max-width: 780px) {
-      .cam-mode-bar { top: auto; bottom: max(76px, env(safe-area-inset-bottom, 76px)); gap: 2px; padding: 3px 5px; }
-      .cam-mode-btn { font-size: 11px; padding: 3px 7px; }
-    }
-  `;
-  document.head.appendChild(camStyle);
+  hud.querySelector('#btn-hud-minimap')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    sfx.pop?.(1);
+    onToggleMiniMap?.();
+  });
+  hud.querySelector('#btn-hud-ticket')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    sfx.pop?.(1);
+    onOpenNotebook?.();
+  });
+  hud.querySelector('#btn-hud-swap')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    sfx.pop?.(1);
+    onOpenStarterPicker?.();
+  });
+  hud.querySelector('#btn-share-poster')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setPanelOpen(false);
+    sfx.pop?.(1);
+    onOpenShare?.();
+  });
+  hud.querySelector('#btn-mailbox')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setPanelOpen(false);
+    sfx.pop?.(1);
+    onOpenMailbox?.();
+  });
+  zoneInfoBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    sfx.pop?.(1);
+    onToggleZoneInfo?.();
+  });
 
-  const camBar = document.createElement('div');
-  camBar.className = 'cam-mode-bar';
-  camBar.innerHTML = `
-    <button type="button" class="cam-mode-btn active" data-cam="roam">跟拍</button>
-    <button type="button" class="cam-mode-btn" data-cam="first_person">第一视角</button>
-    <button type="button" class="cam-mode-btn" data-cam="free_explore">自由探索</button>
-    <button type="button" class="cam-mode-btn" data-cam="train_ride">乘车观景</button>
-  `;
-  camBar.addEventListener('pointerdown', (e) => e.stopPropagation());
-  document.body.appendChild(camBar);
-
-  function setCameraModeActive(mode) {
-    camBar.querySelectorAll('.cam-mode-btn[data-cam]').forEach((b) => {
-      b.classList.toggle('active', b.dataset.cam === mode);
-    });
-  }
-
-  camBar.querySelectorAll('.cam-mode-btn[data-cam]').forEach((btn) => {
+  dockEl.querySelectorAll('.dock-btn').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
-      const mode = btn.dataset.cam;
+      const dist = btn.dataset.dist;
+      dockEl.querySelectorAll('.dock-btn').forEach((b) => b.classList.toggle('is-active', b === btn));
       sfx.pop?.(1);
-      setCameraModeActive(mode);
-      onSelectCameraMode?.(mode);
+      if (dist === '__overview') {
+        onToggleOverview?.(true);
+      } else if (dist === 'expedition') {
+        onQuickJump?.('star_cup');
+      } else {
+        onQuickJump?.(dist);
+      }
     });
   });
 
@@ -617,7 +754,7 @@ export function createTopToolsAndLightingUI({ renderer, lights, skyAtmosphere, o
   });
   popover.querySelector('#cam-reset-save')?.addEventListener('click', (e) => {
     e.stopPropagation();
-    if (window.confirm('确认清除玩家进度、背包与抽卡券，以全新状态重新进入展馆？（保留 F2 画布调参台与光效设置）')) {
+    if (window.confirm('确认清除玩家进度、背包与抽卡券，以全新状态重新进入展馆？')) {
       try {
         localStorage.removeItem('lyu_player_profile_v1');
         localStorage.removeItem('lr_intro_seen_v1');
@@ -626,36 +763,58 @@ export function createTopToolsAndLightingUI({ renderer, lights, skyAtmosphere, o
     }
   });
 
-  // 立即应用默认明朗晨光
   applyLighting();
   syncUI();
 
+  let currentOverview = false;
+
   return {
     setVisible(v) {
-      overviewBtn.classList.toggle('visible', !!v);
-      lightBtn.classList.toggle('visible', !!v);
-      camBar.classList.toggle('visible', !!v);
+      hud.classList.toggle('visible', !!v);
       if (!v) setPanelOpen(false);
     },
-    setCameraModeActive,
+    setCameraModeActive() {},
+    setExpandAllActive(active) {
+      expandedAll = !!active;
+      expandEyeBtn?.classList.toggle('active', expandedAll);
+    },
     setOverviewActive(active) {
-      overviewBtn.classList.toggle('active', !!active);
-      overviewBar.classList.toggle('visible', !!active);
-      if (overviewBtn.classList.contains('visible')) camBar.classList.add('visible');
+      currentOverview = !!active;
+      overviewBtn.classList.toggle('is-active', currentOverview);
+      if (zoneInfoBtn) zoneInfoBtn.style.display = currentOverview ? 'none' : 'inline-flex';
+      l1HintPill.classList.toggle('visible', currentOverview);
+      if (currentOverview) {
+        dockEl.querySelectorAll('.dock-btn').forEach((b) => b.classList.toggle('is-active', b.dataset.dist === '__overview'));
+      }
       if (!active) {
         expandedAll = false;
-        expandBtn.classList.remove('active');
-        expandBtn.textContent = '全景俯瞰';
+        expandEyeBtn?.classList.remove('active');
       }
+    },
+    setActiveDistrict(distId) {
+      const key = distId || '__overview';
+      dockEl.querySelectorAll('.dock-btn').forEach((b) => b.classList.toggle('is-active', b.dataset.dist === key));
+    },
+    updateStats({ serial, collected = 0, total = 16, tickets = 0 } = {}) {
+      const sEl = hud.querySelector('#hud-serial-text');
+      const cEl = hud.querySelector('#hud-collect-text');
+      const tEl = hud.querySelector('#hud-ticket-badge');
+      if (sEl && serial) sEl.textContent = serial;
+      if (cEl) cEl.textContent = `${collected}/${total}`;
+      if (tEl) tEl.textContent = String(tickets);
     },
     setPanelOpen,
     isPanelOpen: () => panelOpen,
+    setQuestBadge() {},
+    setMailboxQuota(rem) {
+      const b = hud.querySelector('#hud-mailbox-badge');
+      if (!b) return;
+      const n = Math.max(0, Number(rem) || 0);
+      b.style.display = n > 0 ? 'inline-block' : 'none';
+      b.textContent = String(n);
+    },
     applyPreset(presetId) {
-      if (LIGHTING_PRESETS[presetId]) {
-        settings = { ...LIGHTING_PRESETS[presetId], skyMood: presetId };
-        applyLighting();
-        syncUI();
-      }
+      if (LIGHTING_PRESETS[presetId]) selectPreset(presetId);
     },
   };
 }

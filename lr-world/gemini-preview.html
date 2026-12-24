@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>中国足球小将十周年探索乐园 · Gemini 预览版</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%23FFF8EB' stroke='%23234350' stroke-width='4'/%3E%3Cpolygon points='32,16 44,25 39,40 25,40 20,25' fill='%23234350'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/src/gemini-park-preview/styles.css" />
+</head>
+<body>
+  <div id="park-canvas-wrap" aria-label="3D 乐园画布"></div>
+
+  <!-- 3D 锚点中文区名牌（由 JS 按相机投影实时更新） -->
+  <div id="zone-labels" aria-label="园区地标导航"></div>
+
+  <!-- 顶部轻导航栏 -->
+  <header class="top-bar">
+    <div class="brand-badge">
+      <span class="brand-title">中国足球小将 · 十周年探索乐园</span>
+      <span class="brand-tag">Gemini 预览层 · 复用 Codex 地标</span>
+    </div>
+    <div class="top-actions">
+      <button id="btn-back-overview" class="btn-back hidden" type="button">
+        ← 返回全园
+      </button>
+      <button id="btn-reset-view" class="btn-ghost" type="button" title="回到默认总览视角">
+        重置视角
+      </button>
+    </div>
+  </header>
+
+  <!-- 总览态底部轻提示条 -->
+  <div id="overview-hint" class="overview-hint">
+    点击任意建筑或区名即可进入参观 · 拖动可轻转视角
+  </div>
+
+  <!-- 展区详情面板（桌面右侧抽屉 / 手机底部卡片） -->
+  <aside id="venue-panel" class="venue-panel hidden" aria-live="polite">
+    <div class="panel-header">
+      <div>
+        <div id="panel-kicker" class="panel-kicker"></div>
+        <h2 id="panel-title" class="panel-title"></h2>
+      </div>
+      <button id="btn-panel-close" class="btn-close" type="button" aria-label="返回全园">
+        返回全园
+      </button>
+    </div>
+    <div id="panel-body" class="panel-body"></div>
+  </aside>
+
+  <script type="module" src="/src/gemini-park-preview/app.js"></script>
+</body>
+</html>

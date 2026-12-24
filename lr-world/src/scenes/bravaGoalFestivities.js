@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { rng } from '../textures.js';
-import { balloonCluster, podiumLight, supportersFlag } from './celebrationProps.js';
+import { supportersFlag } from './italyAwards.js';
+import { balloonCluster, podiumLight } from './italyCelebration.js';
 import { finish, piece } from './bravaProps.js';
 
 const GOLD = 0xffbc32, RED = 0xf04438, BLUE = 0x247ac5;
@@ -310,3 +311,4 @@ export class BravaGoalFestivities {
     mesh.instanceColor.needsUpdate = true;
   }
 }
+

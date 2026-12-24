@@ -3,13 +3,10 @@ const clamp=x=>Math.max(0,Math.min(1,x));
 const ease=x=>{const u=clamp(x);return u*u*(3-2*u);};
 const pulse=(x,a,b)=>Math.sin(Math.PI*ease((x-a)/(b-a)));
 
-const NOOP_BONE={rotation:{x:0,y:0,z:0,set(){}}};
 export function preparePerformer(p){
-  const skinned=p.root.getObjectByProperty('isSkinnedMesh',true);
-  const rig=skinned?.skeleton;
-  p.torso=rig?.getBoneByName('Torso')||NOOP_BONE;
-  p.hips=rig?.getBoneByName('Hips')||NOOP_BONE;
-  p.limbs.forEach((joint,i)=>{joint.hand=rig?.getBoneByName(i?'HandR':'HandL')||NOOP_BONE;});
+  const rig=p.root.getObjectByProperty('isSkinnedMesh',true).skeleton;
+  p.torso=rig.getBoneByName('Torso');p.hips=rig.getBoneByName('Hips');
+  p.limbs.forEach((joint,i)=>joint.hand=rig.getBoneByName(i?'HandR':'HandL'));
 }
 function reach(p,side,raise,bend,forward=0){
   const arm=p.limbs[side],s=arm.side;
@@ -24,12 +21,12 @@ export function perform(stage,duration){
     p.hips.rotation.set(.018*breathe,.049*Math.sin(beat*.53),.031*(weight-.5));
     p.torso.rotation.set(.026*breathe,.046*Math.sin(beat*.62+i),-.045*(weight-.5));
     p.head.rotation.y=.115*Math.sin(beat*.62-.37);p.head.rotation.z=.035*Math.cos(beat*.58);
-    p.limbs.forEach(l=>{l.hand.rotation.set(0,0,0);l.elbow.rotation.x+=.06*breathe*l.side;l.shin.rotation.x+=.07*weight;});
+    p.limbs.forEach(l=>{l.hand.rotation.set(0,0,0);l.thigh.rotation.z=0;l.elbow.rotation.x+=.06*breathe*l.side;l.shin.rotation.x+=.07*weight;});
     if(!action){
       if(id===1){p.head.rotation.x+=.16+.08*breathe;p.torso.rotation.x+=.10;}
-      if(id===5&&i===0){p.head.rotation.y+=.25;reach(p,0,.27+.17*weight,.46,.20);}
+      if(id===4&&i===0){p.head.rotation.y+=.25;reach(p,0,.27+.17*weight,.46,.20);}
       if(id===3){p.head.rotation.y+=(i===0?.25:-.23);reach(p,i%2,.14,.27,.07);}
-      if(id===4||id===6){const wave=pulse((t*.20+i*.43)%1,.12,.75);reach(p,i%2,.90*wave,.32*wave);p.head.rotation.z-=.10*wave;}
+      if(id===3||id===5){const wave=pulse((t*.20+i*.43)%1,.12,.75);reach(p,i%2,.90*wave,.32*wave);p.head.rotation.z-=.10*wave;}
       return;
     }
     const wind=pulse(u,.02,.36),impact=pulse(u,.21,.52),settle=pulse(u,.44,.88);
@@ -53,10 +50,7 @@ export function perform(stage,duration){
       reach(p,0,.32*lift,.57*lift,.32*lift);reach(p,1,.21*lift,.46*lift,.39*lift);
       p.limbs.forEach(l=>{l.thigh.rotation.x-=dip*.25;l.shin.rotation.x+=dip*.46;l.boot.rotation.x-=dip*.20;});return;
     }
-    if(action==='sign'){
-      p.torso.rotation.x+=(i===0?.32:.16)*impact;p.head.rotation.x+=.29*(wind+impact);
-      reach(p,1,(i===0?.67:.28)*impact,.65*impact,.58*impact);p.head.rotation.y+=.22*settle;
-    }else if(action==='coach'&&i===0){
+    if(action==='coach'&&i===0){
       p.torso.rotation.y+=.48*wind-.26*settle;p.head.rotation.y+=.30*wind-.31*settle;
       reach(p,1,.62*impact,.34*impact,.50*impact);
     }else if(action==='salute'){
@@ -70,3 +64,4 @@ export function perform(stage,duration){
     }
   });
 }
+

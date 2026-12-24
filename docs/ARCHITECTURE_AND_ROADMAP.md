@@ -1,75 +1,33 @@
-# 线上展览馆（3D 手账绘本世界）长期架构与演进方案
+# 展馆架构与兼容性索引
 
-本文档固化本项目的顶层技术架构设计，确保从当前 **0→1 创意探索期（B/C/D 新场景与细节试验）** 到后期 **A→A+ 精细化调优与正式上云部署** 全程架构一致、不返工。
+新版入口为 `index.html` 和 `src/park/main.js`。布局与地标见 `src/park/world.js`。不读取旧编辑器坐标和玩家存档。
 
----
+以下路径相对 `lr-world/`。前半部分描述旧版如何运行，末节记录改版方向。仅在涉及相应功能时查阅。
 
-## 一、核心定位：可交互的「模块化 3D 立体绘本引擎」
+## 修改导览或场景
 
-```mermaid
-flowchart TB
-  subgraph Canvas["方格手账纸大世界 (Orthographic 2.5D)"]
-    Cover["正俯视手绘封面层 (cover.js)"]
-    Hero["真 3D 主角吕孟洋 + 渐隐猫爪印 (character.js)"]
-    Paper["地面彩铅涂鸦 & 微立面倒影纸牌 (world.js)"]
-    SlotA["卡槽 A: 绿茵点球舞台 (pitchScene.js)"]
-    SlotB["卡槽 B: 球队温馨更衣室 (lockerScene.js)"]
-    SlotN["卡槽 C/D/...: 后续外部新板块热插拔"]
-  end
+`index.html` 和 `src/main.js` 负责启动、相机、输入和转场。`src/scenes/stageRegistry.js` 装配旧场景。`src/config/bookManifest.js` 提供默认参数，`src/scenes/districtGrounds.js` 和 `src/scenes/parkScenery.js` 另有路网和装饰位置。检查同一地标的画面、点击区、文字和落点是否一致。
 
-  Manifest["声明式绘本清单 (bookManifest.js / JSON)"] --> Canvas
-  Studio["伴随式调参台 (按 F2 或 ?studio=1 唤醒)"] <--> Manifest
+`src/ui/worldLabels.js`、`src/ui/miniMap.js`、`src/ui/bagAndShowcase.js` 和 `src/main.js` 目前分别维护部分区名与导航。变更时检查入口、导览、任务与返回路径。旧场景的构建方法按具体调用方适配。
 
-  subgraph Services["可插拔业务与上云接口层"]
-    Store["PlayerStore (专属编号 NO.00xxxx + 收集背包 + 历史档案)"]
-    Presence["PresenceService (视野恒定 4~5 人假在线 / 异步真实轨迹回放)"]
-  end
+## 修改布局或外部模型
 
-  Canvas <--> Services
-  Store -. "当前: LocalAdapter (零服务器)" .-> LocalDB[("浏览器本地持久化")]
-  Store -. "上线: CloudAdapter (一键切换)" .-> CloudAPI[("Serverless / 轻量云 DB")]
-  Presence -. "L1 本地 AI / L2 异步轨迹池" .-> CloudAPI
-```
+旧版普通入口可读取浏览器布局。`src/studio/studioInspector.js` 还会按环境和签名应用 `public/studio-layout.json`。`?qa=` 在未启用 Studio 时跳过这些覆盖。`vite.config.js` 中的编辑器保存可能写入 public 和 dist。保留旧快照、外部模型文件、IndexedDB 和 F2 导入导出能力。
 
----
+涉及外部 GLB 时查 `src/studio/externalModelLoader.js` 和 `src/studio/externalModelProtocol.js`。保持节点命名、动画、交互锚点及本地解码依赖，验证首次导入与刷新恢复行为一致。编辑拖拽和访客点击互斥。
 
-## 二、三大核心诉求落地架构与服务器选型建议
+## 修改内容、奖励或人物
 
-### 1. 玩家历史档案：专属唯一数字编号（`NO.00xxxx`）+ 收集品背包
+队史可从 `src/scenes/expeditionRailway.js` 查找，赛历在 `src/scenes/cup2034Program.js`。关键年月、比分、人名或合作方露出有冲突时，核对已确认文案。展示名称与存档 ID 分开管理。
 
-- **业务流设计**：
-  - 玩家首次进入绘本世界（或在特定仪式节点，如唤醒球场/打开更衣室球衣柜/盖章台）可领取**全球唯一专属数字编号**（如 `NO.008924`），并生成可保存的手绘纪念票卡；
-  - 地图各场景可埋设可收集物件（如限量号码球衣徽章、手绘战术残页、金靴纪念贴纸、双胞胎彩蛋卡），拾取后调用 `playerStore.collectItem()` 存入个人手账背包，下次打开网页依然都在。
-- **技术实现（`lr-world/src/services/playerStore.js` 已就绪）**：
-  - **探索期（当下零成本）**：默认启用 `LocalPlayerAdapter`，自动持久化在本地 `localStorage`；
-  - **正式上线期（服务器怎么选最稳？）**：
-    - **国内访问为主（推荐方案 A）**：**腾讯云开发 CloudBase / 阿里云 Serverless 函数计算 + Redis/云数据库**，或 **1 台 2核4G 轻量应用服务器（约 ¥60/月，跑 Node.js Fastify + SQLite WAL 模式）**。使用数据库原子自增主键或 `INCR serial_counter` 发号，**单机可轻松支撑每秒 5,000+ 人同时领号不重号、不崩服**！
-    - **海外/全球访问为主（推荐方案 B）**：**Cloudflare Pages（免费无限带宽静态托管）+ Cloudflare Workers + D1 数据库**，或 **Supabase**。全免费额度即可扛住数万日活。
-  - **切换成本**：确定服务器后，仅需把 `new PlayerStore({ apiEndpoint: 'https://你的域名/api' })` 填入配置，前端所有场景与背包代码**一行不用改**。
+`src/services/playerStore.js` 管理编号、收藏、抽卡券和参观记录。保留 `lyu_player_profile_v1`、已有展项与卡片 ID、奖励去重键和 `src/home/homeCatalog.js` 的解锁关系。`src/config/cardPacks.js` 定义卡包与资源。改入口不应额外发奖或扣券。
 
----
+`src/services/presenceService.js` 的展示模式默认为关闭。当前本地编号不承诺全局唯一。新增联网发号、轨迹上传或多人功能时，再评估授权、数据最小化与容量。
 
-### 2. 千人进场、周围 4~5 人漫游的「轻社交假在线」方案（最稳防炸服架构！）
+## 选择验证范围
 
-- **为什么“视野内恒定 4~5 个虚拟/异步小人”是绝佳决策？**
-  1. 如果 1,000 人做真 WebSocket 实时同服广播，消息量是 $1000 \times 1000$ 级，普通服务器瞬间带宽打满崩溃，且画面挤满几百个小人会彻底破坏手账纸的留白美感；
-  2. 采用 **「4~5 人视野池化（Ambient Ghost Pool）」**，无论同时进场是 10 人还是 100,000 人，每个玩家身边永远只有 4~5 个柔和可爱的小伙伴陪他一起逛展览馆，既有热闹陪伴感又绝对干净松弛！
-- **两档渐进实现（`lr-world/src/services/presenceService.js` 已就绪）**：
-  - **第 1 档：纯本地路点漫游 AI（`mode: 'ai-ambient'`，零服务器负担）**
-    - 4~5 个戴着不同编号小牌子的小球迷分身沿着涂鸦路点散步、在球场边驻足欢呼、遇到玩家时歪头挥手。哪怕部署在纯静态网页托管上，百万并发也是 **0 服务器算力消耗**。
-  - **第 2 档：异步真实玩家轨迹回放（`mode: 'async-ghost'`，极省服务器却 100% 真人感！）**
-    - 真玩家漫游时，`presenceService.recordLocalStep()` 每 `0.5s` 采样一次 `(x, z, action)`，30 秒仅产生约 **600 字节** 的微轨迹包，静默上传到后端“最近 200 条活跃玩家轨迹池”；
-    - 其他玩家进入世界时，只需拉取一次普通 JSON，本地就会用这 4~5 个分身**真实重放刚才其他真玩家的专属编号（如 `#001024`）和他们走过的真实路线**！没有长连接开销，最便宜的入门服务器也能稳扛万人在线！
+普通入口核对首次访问和回访。视觉变化检查桌面与手机实机，展示清楚区名、动作、结果与返回。结构变化运行相应构建和交互回归。带球改动可用 `node --test tests/dribble.test.js`。`npm.cmd run validate` 和 `npm.cmd run smoke` 含旧园区假设，后者读取 dist 并写入 qa。迁移时保留旧测试，补充新入口断言。
 
----
+## 改版方向
 
-### 3. 3D 绘本控制台与外部板块搭载路线（兼顾眼下 0→1 创作与自主调参！）
-
-正如项目规划所言：现阶段重心仍然是 **0→1 创造和打磨 B、C、D 等新场景与新交互细节**，不适合花大量精力去造臃肿复杂的重型编辑器；但**数据契约与基础微调能力必须前置**，让你改位置、改大小、改生长快慢时不必每次找 AI。
-
-- **现已落地的两项利器**：
-  1. **伴随式微调台（按键盘 `F2` 或网址后加 `?studio=1`）**：
-     - 普通浏览时 100% 隐藏不打扰；按下 `F2` 即刻呼出。
-     - 可选中任意 **3D 场景板块 / 微立面纸牌 / 地面涂鸦**，拖动滑块实时调整 `X/Z 坐标`、`缩放大小`、`旋转角度`、`专属微调镜头 Pitch/Yaw/Zoom` 与 `0→1 生长速率`，支持一键「重播 0→1 生长动画」、「保存本地生效」与「导出 `book-manifest.json`」。
-  2. **外部场景标准卡槽（Scene Cartridge）**：
-     - 你可以在外部单独建好 `.glb` 模型，或者像之前单独调试 `3D场景.html` 一样在独立单页里打磨新板块，只要遵循 `AGENTS.md` 中的标准接口放入 `src/` 并在 `bookManifest.js` 的 `stages` 数组登记一行坐标，就能自动获得：**未触发蜡笔底垫 + 浮动 `⇩` 箭头 + 踩入自动生长 + 专属镜头微调 + 离开镜头恢复 + `F2` 调参台接管**！
+访客总览、区域近景和事件详情共用展区与事件标识。布局只决定呈现，不决定内容是否可用。选择新布局时只接受相应版本的草稿。旧数据可迁移、可回退。原有上云设想和旧坐标留在历史版本中备查。

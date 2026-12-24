@@ -1,96 +1,205 @@
 import * as THREE from 'three';
 import { group } from './cup2034Art.js';
 import { box, piece } from './exhibitProps.js';
-import { canvasTexture } from '../textures.js';
+import { canvasTexture, blobShadowTexture } from '../textures.js';
 import { programme } from './cup2034Program.js';
+import { batchFittings } from './italyAwards.js';
 
-const titles=['红队夺冠','点球决胜','逆转夺冠','落户苏州','万人决赛','混编队夺冠','三万目光'];
-const tones=['#a14d38','#406777','#a34c43','#417b68','#a66443','#3b7462','#705d84'];
-const PW=2.05,PH=1.50;
-export const bookSpot = { x: 5.55, z: 3.95 };
-const clay=color=>new THREE.MeshStandardMaterial({color,roughness:.77});
-function paper(index,side,reverse=false){
-  const canvas=document.createElement('canvas');canvas.width=640;canvas.height=468;
-  const c=canvas.getContext('2d'),W=canvas.width,H=canvas.height;
-  if(reverse){c.translate(W,0);c.scale(-1,1);}
-  const ch=programme[index],next=(index+1)%programme.length;
-  const base=c.createLinearGradient(0,0,W,0);base.addColorStop(0,side<0?'#fbefd2':'#dac7a7');
-  base.addColorStop(.12,'#fff4d9');base.addColorStop(.86,'#fff3d6');base.addColorStop(1,side<0?'#e5d1af':'#f1e1c5');
-  c.fillStyle=base;c.fillRect(0,0,W,H);
-  function line(text,x,y,size,color,font='sans-serif'){
-    c.textAlign='center';c.textBaseline='middle';c.font='bold '+size+'px '+font;c.fillStyle=color;c.fillText(text,x,y,W*.88);
+// World-space album on a grassy strip between the pitch and the visitor.
+export const bookSpot={x:-1.68,z:6.94};
+const W=2.52,H=1.69;
+const clay=color=>new THREE.MeshStandardMaterial({color,roughness:.88,metalness:0});
+const leather=clay(0xb06652),edge=clay(0x814e3d),tea=clay(0xdfb272),ivory=clay(0xf6eedb);
+const gold=clay(0xe5b868),sage=clay(0x6b9d8b);
+const ink='#394f68',red='#c2594a';
+function text(c,str,x,y,size,color,maxWidth,weight=3){
+  c.font='normal '+size+'px "ZCOOL KuaiLe", "YouYuan", "Microsoft YaHei",sans-serif';
+  c.fillStyle=c.strokeStyle=color;c.lineJoin='round';c.lineWidth=weight;
+  if(weight)c.strokeText(str,x,y,maxWidth);
+  c.fillText(str,x,y,maxWidth);
+}
+function star(c,x,y,s,color){
+  c.fillStyle=color;c.beginPath();
+  for(let i=0;i<10;i++){
+    const a=i*Math.PI/5-.5*Math.PI,r=i%2?s*.45:s;
+    c.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r);
   }
+  c.closePath();c.fill();
+}
+function printPage(canvas,ch,side){
+  const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
+  c.save();c.clearRect(0,0,w,h);
+  c.textAlign='center';c.textBaseline='middle';
+  c.beginPath();c.roundRect(0,0,w,h,side<0?[53,4,4,49]:[4,53,49,4]);c.clip();
+  c.fillStyle='#fff6e1';c.fillRect(0,0,w,h);
+  const grad=c.createLinearGradient(side<0?w:0,0,side<0?0:w,0);
+  grad.addColorStop(0,'#703f2252');grad.addColorStop(.14,'#f2d7a617');
+  grad.addColorStop(.63,'#fffdf462');grad.addColorStop(1,'#f4d6a72b');
+  c.fillStyle=grad;c.fillRect(0,0,w,h);
+  c.fillStyle='#bc8b5825';
+  for(let x=17;x<w;x+=23)for(let y=13;y<h;y+=23)c.fillRect(x,y,3.2,3.2);
+  c.save();c.setLineDash([12,10]);c.lineWidth=3.5;c.strokeStyle='#d6ad79';
+  c.beginPath();c.roundRect(side<0?21:-56,20,w+35,h-40,33);c.stroke();c.restore();
   if(side<0){
-    line('2034 杯赛历',W/2,64,52,'#3d5344');
-    c.fillStyle=tones[index];c.fillRect(48,104,W-96,5);
-    line(String(ch.year),W/2,193,150,tones[index],'Georgia');
-    line(titles[index],W/2,292,70,'#36483d');
-    if(index>0)line('‹  '+programme[index-1].year+' '+titles[index-1],W/2,401,43,'#6f5c47');
-    else line('第一届  ·  苏州',W/2,397,45,'#785e46');
+    // Painted sports numerals on cream paper, with a pencil underline.
+    text(c,'2034 杯',365,119,89,ink,457,4);
+    for(const d of [-1,1])star(c,365+d*234,110,22,'#e7aa48');
+    c.save();c.translate(367,298);c.rotate(-.047);
+    c.strokeStyle='#f9d37b';c.lineWidth=26;c.lineCap='round';
+    c.beginPath();c.moveTo(-234,83);c.quadraticCurveTo(-120,65,246,78);c.stroke();
+    const year=String(ch.year);
+    for(let j=0;j<4;j++){
+      c.save();c.translate((j-1.5)*136,j%2?4:-4);c.rotate(j%2?.04:-.025);
+      c.font='900 211px "Arial Black", Arial, sans-serif';
+      c.strokeStyle='#ffe6b4';c.lineWidth=18;c.strokeText(year[j],0,9,133);
+      c.strokeStyle=c.fillStyle=red;c.lineWidth=6;c.strokeText(year[j],0,0,133);c.fillText(year[j],0,0,133);
+      c.restore();
+    }
+    c.restore();
+    for(let j=0;j<programme.length;j++){
+      c.fillStyle=programme[j]===ch?red:'#e6cca1';c.beginPath();c.arc(246+j*48,443,programme[j]===ch?13:8,0,Math.PI*2);c.fill();
+    }
   }else{
-    line('翻页换届',W/2,64,55,'#72583e');
-    c.fillStyle=tones[next];c.fillRect(54,99,W-108,6);
-    line(String(programme[next].year),W/2,185,115,tones[next],'Georgia');
-    line(titles[next],W/2,282,74,'#3e5145');
-    line(next===0?'翻回首届   ›':'点页角或拖动   ›',W*.48,394,43,'#845439');
-    c.beginPath();c.moveTo(W-97,H);c.quadraticCurveTo(W-58,H-19,W-1,H-94);c.lineTo(W-1,H-1);c.closePath();c.fillStyle='#dac19c';c.fill();
+    const [subject,result]=ch.title;
+    c.save();c.translate(388,125);c.rotate(-.025);
+    c.fillStyle=ch.tint;c.beginPath();c.roundRect(-157,-59,314,110,42);c.fill();
+    text(c,ch.edition,0,2,76,'#fff5d9',263,3);c.restore();
+    text(c,subject,391,266,109,ink,645,5);
+    c.lineWidth=24;c.strokeStyle='#ffda83';c.lineCap='round';c.beginPath();
+    c.moveTo(236,429);c.lineTo(547,420);c.stroke();
+    text(c,result,389,395,138,red,442,6);
+    star(c,183,365,24,'#e6af5d');star(c,600,392,18,'#e6af5d');
   }
-  const material=new THREE.MeshBasicMaterial({map:canvasTexture(canvas),toneMapped:false});
-  return material;
+  c.restore();
+}
+function page(ch,side){
+  const canvas=document.createElement('canvas');canvas.width=768;canvas.height=516;
+  printPage(canvas,ch,side);
+  const map=canvasTexture(canvas);
+  // U runs outwards from the spine. Reverse the left page once, including
+  // when it is the reverse of a travelling right-hand leaf.
+  if(side<0){map.offset.x=1;map.repeat.x=-1;}
+  map.anisotropy=4;
+  document.fonts.ready.then(()=>{printPage(canvas,ch,side);map.needsUpdate=true;});
+  return new THREE.MeshBasicMaterial({map,toneMapped:false,alphaTest:.5});
+}
+function mouldLeaf(geo,side,angle,extra=0){
+  const {position,uv}=geo.attributes;
+  const halfway=Math.sin(angle);
+  for(let k=0;k<position.count;k++){
+    const u=uv.getX(k),v=uv.getY(k);
+    const theta=angle+halfway*(.24*u+.13*(v-.5));
+    const x=u*Math.cos(theta);
+    // Match the curvature of the resting spread at both ends of the turn.
+    const dome=.095*Math.sin(Math.PI*Math.abs(x))+.018*Math.abs(x);
+    const arc=.90*u*Math.sin(theta);
+    position.setXYZ(k,side*W*x,(v-.5)*H+.08*u*halfway,dome+arc+extra);
+  }
+  position.needsUpdate=true;
 }
 export function makeYearbook(parent){
   const stand=group(parent,bookSpot.x,0,bookSpot.z);
-  const green=clay('#23594d'),wood=clay('#bf8b59'),cream=clay('#f1ddaf'),gold=clay('#d9a954');
-  const portrait=window.matchMedia('(orientation: portrait)');
-  const pad=piece(stand,new THREE.CylinderGeometry(1,1,.065,48),clay('#a3b49c'),0,.043,-.03);
-  pad.scale.set(2.45,1,1.02);
-  for(const x of [-1.28,1.28]){
-    box(stand,wood,x,.34,-.27,.20,.58,.23);
-    box(stand,green,x,.12,-.27,.53,.13,.52);
+  const portrait=matchMedia('(orientation:portrait)');
+  const frame=group(stand,0,.74,0);
+  frame.rotation.set(-.79,.035,-.012);
+  const shell=group(frame);
+  const shade=piece(stand,new THREE.PlaneGeometry(6.42,2.97),
+    new THREE.MeshBasicMaterial({map:blobShadowTexture(),transparent:true,opacity:.22,depthWrite:false}),0,.035,.02);
+  shade.rotation.x=-Math.PI/2;
+  for(const side of [-1,1]){
+    const x=side*W*.51;
+    box(shell,edge,x,0,-.25,W+.14,H+.22,.16,.077);
+    box(shell,leather,x,.032,-.188,W+.14,H+.20,.13,.063);
+    box(shell,tea,x,.01,-.117,W+.02,H+.01,.084,.042);
+    box(shell,ivory,x,.02,-.062,W+.015,H,.093,.046);
+    box(shell,edge,side*1.74,.14,-.85,.16,.14,1.05,.06).rotation.x=.78;
   }
-  box(stand,wood,0,.38,-.35,3.25,.12,.42);
-  const lectern=group(stand,0,.73,0);lectern.rotation.x=-.74;
-  box(lectern,green,0,0,-.13,4.35,1.72,.17,.08);
-  const materials=new Map();
-  function face(index,side,reverse=false){
-    const key=index+':'+side+':'+reverse;
-    if(!materials.has(key))materials.set(key,paper(index,side,reverse));return materials.get(key);
+  box(shell,leather,0,0,-.20,.33,H+.21,.29,.115);
+  for(const y of [-.64,-.36,.36,.64]){
+    for(const side of [-1,1]){
+      piece(shell,new THREE.SphereGeometry(.047,12,8),edge,.103*side,y,.018);
+    }
+    piece(shell,new THREE.TorusGeometry(.115,.032,10,20,Math.PI),gold,0,y,.02).rotation.x=Math.PI/2;
   }
-  for(const s of [-1,1]){
-    box(lectern,cream,s*PW*.50,0,-.035,PW,PH,.14,.032);
-    for(let k=0;k<3;k++)box(lectern,wood,s*PW*.50,-PH/2-.010,-.064+.034*k,PW-.055,.014,.009);
+  const ribbon=group(shell,1.68,-.89,-.13);
+  box(ribbon,sage,0,0,0,.244,.49,.055,.023);
+  for(const side of [-1,1]){
+    box(ribbon,sage,.055*side,-.224,0,.137,.097,.047,.016).rotation.z=-side*.61;
   }
-  const mesh=(x,mat)=>piece(lectern,new THREE.PlaneGeometry(PW,PH),mat,x,0,.049);
-  const left=mesh(-PW/2,face(0,-1)),right=mesh(PW/2,face(0,1));
-  left.userData.cupAction='previousPage';right.userData.cupAction='nextPage';
-  box(lectern,gold,0,0,.066,.060,PH*.99,.057,.022);
-  const bookmark=box(lectern,clay('#ab5641'),-.15,-PH*.51,.055,.135,.38,.025);
-  const geom=new THREE.PlaneGeometry(PW,PH,28,5);geom.translate(PW/2,0,0);
-  const rest=geom.attributes.position.array.slice();
-  const front=piece(lectern,geom,face(0,1).clone(),0,0,.078);
-  const back=piece(lectern,geom,face(0,-1,true).clone(),0,0,.078);
-  front.frustumCulled=back.frustumCulled=false;front.visible=back.visible=false;
-  let from=0,to=0,dir=1;
-  function show(i){left.material=face(i,-1);right.material=face(i,1);left.userData.pageAvailable=i>0;}
-  function start(current,next,step){
-    from=current;to=next;dir=step;front.visible=back.visible=true;
-    front.material.map=face(from,dir,dir<0).map;back.material.map=face(to,-dir,dir>0).map;
-    front.material.side=THREE.FrontSide;back.material.side=THREE.BackSide;
-    if(dir===1)right.material=face(to,1);else left.material=face(to,-1);
+  batchFittings(shell);
+  const arrowTabs=[-1,1].map(side=>{
+    const tab=group(frame,0,0,-.15);
+    // Rounded leather thumb tabs with an inset ivory arrow and topstitch.
+    const shape=new THREE.Shape();
+    shape.moveTo(-.57,-.47);shape.lineTo(.02,-.47);
+    shape.bezierCurveTo(.61,-.47,.61,.47,.02,.47);
+    shape.lineTo(-.57,.47);shape.closePath();
+    const form=(material,amount,z,depth)=>{
+      const plate=piece(tab,new THREE.ExtrudeGeometry(shape,{depth,bevelSize:.032,
+        bevelThickness:.031,bevelSegments:2,curveSegments:24}),material,0,0,z);
+      plate.scale.set(side*amount,amount,1);
+    };
+    form(edge,1,-.12,.123);form(tea,.95,.015,.043);form(leather,.88,.066,.033);
+    const curve=new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-.068*side,.187,.115),new THREE.Vector3(.113*side,0,.115),
+      new THREE.Vector3(-.068*side,-.187,.115)
+    ]);
+    piece(tab,new THREE.TubeGeometry(curve,15,.061,8),ivory,0,0,0);
+    for(const d of [-1,1])piece(tab,new THREE.SphereGeometry(.061,10,8),ivory,-.068*side,.187*d,.115);
+    batchFittings(tab);return tab;
+  });
+  const papers=programme.map(ch=>[page(ch,-1),page(ch,1)]);
+  const leftPaper=new THREE.PlaneGeometry(W,H,22,3);
+  mouldLeaf(leftPaper,-1,0);
+  papers.forEach(pair=>{pair[0].side=THREE.BackSide;});
+  const rightPaper=new THREE.PlaneGeometry(W,H,22,3);
+  mouldLeaf(rightPaper,1,0);
+  const l=piece(frame,leftPaper,papers[0][0],0,0,0);
+  const r=piece(frame,rightPaper,papers[0][1],0,0,0);
+  const leaf=piece(frame,new THREE.PlaneGeometry(W,H,32,8),papers[0][1],0,0,0);
+  const verso=piece(frame,leaf.geometry,papers[1][0],0,0,0);
+  leaf.frustumCulled=verso.frustumCulled=false;
+  leaf.visible=verso.visible=false;
+  function hit(x,w,key){
+    const m=piece(frame,new THREE.BoxGeometry(w,H,.25),new THREE.MeshBasicMaterial({visible:false}),x,0,.04);
+    m.userData.cupAction=key;return m;
+  }
+  const left=hit(-2.99,1.25,'previousPage'),right=hit(2.99,1.25,'nextPage');
+  const center=hit(0,4.69,'turnPage');
+  let dir=1,progression=0;
+  function show(i){
+    l.material=papers[i][0];r.material=papers[i][1];
+    leaf.visible=verso.visible=false;progression=0;frame.rotation.z=-.012;
   }
   function progress(p){
-    const a=p*Math.PI,attr=geom.attributes.position;
-    for(let i=0;i<attr.count;i++){
-      const x=rest[i*3],y=rest[i*3+1],u=x/PW;
-      const curl=Math.sin(a)*(.43*u+.12*y/PH);
-      const angle=a+curl;
-      attr.setXYZ(i,dir*x*Math.cos(angle),y+.04*Math.sin(a)*u,x*Math.sin(angle)*.78+.054*Math.sin(u*Math.PI));
+    progression=p;mouldLeaf(leaf.geometry,dir,Math.PI*p,.013);
+    if(p>=1){
+      (dir>0?l:r).material=verso.material;
+      leaf.visible=verso.visible=false;
     }
-    attr.needsUpdate=true;geom.computeVertexNormals();
-    // A reverse turn mirrors the geometry; swap the facing sides as it crosses the spine.
-    front.material.side=dir===1?THREE.FrontSide:THREE.BackSide;
-    back.material.side=dir===1?THREE.BackSide:THREE.FrontSide;
+    frame.rotation.z=-.012+.025*dir*Math.sin(Math.PI*2*p);
   }
-  return {left,right,show,start,progress,finish(i){front.visible=back.visible=false;show(i);},
-    idle(t){stand.scale.setScalar(portrait.matches?1.15:1);bookmark.rotation.z=.038*Math.sin(t*2.65);}};
+  function layout(){
+    const small=portrait.matches;
+    stand.scale.setScalar(small?1.04:.80);
+    stand.position.x=small?-1.94:bookSpot.x;
+    stand.position.z=small?8.15:bookSpot.z;
+  }
+  layout();
+  return {left,right,center,show,finish:show,stand,layout,portrait,
+    start(i,j,s){
+      dir=s;const turnRight=dir===1;
+      leaf.material=papers[i][turnRight?1:0];verso.material=papers[j][turnRight?0:1];
+      if(turnRight)r.material=papers[j][1];else l.material=papers[j][0];
+      leaf.visible=verso.visible=true;progress(0);
+    },
+    progress,
+    idle(t){
+      arrowTabs.forEach((g,i)=>{
+        const s=i?1:-1;
+        g.position.x=s*(2.92+.041*Math.sin(t*3.24)-.11*Math.sin(progression*Math.PI));
+        g.rotation.z=s*.021*Math.sin(t*3);
+      });
+    },
+  };
 }

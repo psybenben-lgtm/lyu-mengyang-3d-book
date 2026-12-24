@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { lightTexture, streamerGeometry } from './taoduPropKit.js';
+import { lightTexture, streamerGeometry } from './italyCelebration.js';
 import { group } from './taoduStadium.js';
-import { piece } from './taoduPropKit.js';
+import { piece } from './exhibitProps.js';
 
 const colors=[0xffc744,0xf45057,0xffe7a0,0x50cdae,0x619ee8,0xff92b5];
 const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
