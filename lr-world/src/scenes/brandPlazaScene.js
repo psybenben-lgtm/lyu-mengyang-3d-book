@@ -12,6 +12,7 @@ import { getStoryDialogueUI } from '../ui/dialogueBox.js';
 import { createBrandVoteService } from '../services/brandVoteService.js';
 import { createBrandLogoPreview } from '../ui/brandLogoPreview.js';
 import { makeBrandVotingStations } from './brand/brandVotingStations.js';
+import { makeBrandGarden } from './brand/brandGarden.js';
 
 const BRAND_VI_URL = './models/brand_vi_voting.glb';
 
@@ -19,9 +20,8 @@ const OVERVIEW_KEEP_PREFIXES = [
   'Terrain_Base',
   'Hero_MascotStatue',
   'GrandStadiumArch',
-  'OliveTree_',
-  'Cypress_',
-  'Planter_',
+  'CrescentConsole_Base',
+  'LogoVoteStand_',
 ];
 
 const VOTE_BINDINGS = [0, 1, 2, 3].map(index => ({
@@ -138,6 +138,7 @@ export class BrandPlazaScene {
           }
           const hasVC = Boolean(m.vertexColors || obj.geometry?.attributes?.color);
           return new THREE.MeshStandardMaterial({
+            name: m.name,
             color: m.color ? m.color.clone() : new THREE.Color(0xffffff),
             map: m.map || null,
             vertexColors: hasVC,
@@ -164,9 +165,13 @@ export class BrandPlazaScene {
       wrap.add(raw);
       this.house.add(wrap);
 
-      // 大鸟瞰仅保留主雕塑、拱门、底台和橄榄树；投票台与展廊细节拉近后展开
+      // 两侧花境取代旧盆栽、细灯柱和小树，原 GLB 仍完整保留。
       for (const ch of raw.children) {
         const name = ch.name || '';
+        if (/^(OliveTree_|Planter_|Lamp_)/.test(name)) {
+          ch.visible = false;
+          continue;
+        }
         const keep = OVERVIEW_KEEP_PREFIXES.some((p) => name.startsWith(p));
         if (!keep) {
           this.detailNodes.push(ch);
@@ -200,6 +205,7 @@ export class BrandPlazaScene {
       raw.traverse(obj => { if (/^Number_0[1-4]$/.test(obj.name)) obj.visible = false; });
       this.voteStations = makeBrandVotingStations(raw, this.clickables);
       this.detailNodes.push(this.voteStations.group);
+      this.garden = makeBrandGarden(raw);
       this.votes.subscribe(s => this.voteStations.render(s));
       void this.votes.refresh();
 
@@ -253,9 +259,9 @@ export class BrandPlazaScene {
     sfx.cheer?.();
     this._playClip('mascot_bounce');
     getStoryDialogueUI().showDialogue({
-      speaker: '品牌 VI 投票区',
+      speaker: '小将品牌馆',
       speakerColor: '#5B9A8B',
-      html: '点击徽章查看原图，再按下红色按钮，为你心仪的新标志投票。四个方案共用一次投票机会。',
+      html: '点击红色按钮，为你心仪的小将新logo投票吧，每个账号限投一次哦～',
       hint: '点击继续漫步 ▼',
     });
   }
@@ -263,6 +269,8 @@ export class BrandPlazaScene {
   handleClick(hitObj) {
     const act = hitObj?.userData?.brandAction;
     if (!act) return false;
+    // Raycaster 能命中隐藏组中的子物体，转场时不要误投。
+    if (act.kind === 'vote' && !this.voteStations?.group.visible) return false;
     if (act === 'mascot_jump') {
       this.playMascotJump();
       return true;
@@ -339,5 +347,6 @@ export class BrandPlazaScene {
     for (const node of this.detailNodes) {
       if (node) node.visible = showDetails;
     }
+    this.garden?.setExpanded(showDetails, f);
   }
 }

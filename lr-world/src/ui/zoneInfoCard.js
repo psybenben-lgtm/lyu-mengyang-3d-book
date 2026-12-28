@@ -1,3 +1,5 @@
+import {districts,icon} from '../parkUI/guide.js';
+import {ZONE04_ORDER} from './exhibitNav.js';
 // ============================================================================
 // 右侧手账贴纸风展区讲解卡片（zoneInfoCard.js · 对齐参考图3 羊皮纸+胶带+语音+下一站引导）
 // ============================================================================
@@ -69,22 +71,22 @@ const ZONE_CARDS = {
     ],
     desc: '2018 年 8 月在德国，2009 级小将连胜五场捧起冠军奖杯；点击场上小将触发头球庆祝，打开翻页故事册并收入星章！',
     nextId: 'italy_flip',
-    nextLabel: '2026 意大利夺冠',
+    nextLabel: '2026 意大利Sigismondi Cup杯',
     step: 4,
     total: 7,
   },
   italy_flip: {
     id: 'italy_flip',
     badge: '2026.06 · 远征第 2 站',
-    title: '意大利国际杯夺冠空翻',
-    subtitle: '2014 级小将 · 锡吉斯蒙迪夺冠',
+    title: '意大利Sigismondi Cup杯夺冠空翻',
+    subtitle: '2014 级小将 · Sigismondi Cup 夺冠',
     icon: 'trophy',
     meta: [
       ['🤸', '经典瞬间', '金志轩终场哨后空翻庆祝'],
       ['🧣', '纪念藏品', '解锁冠军围巾与冠军奖杯'],
       ['📍', '位置', '北弧远征铁路西二站'],
     ],
-    desc: '2026 年 6 月意大利夺冠夜，小将完成空翻庆祝；靠近点击可观看绕场庆祝并领取围巾与奖杯纪念。',
+    desc: '2026 年 6 月意大利Sigismondi Cup杯夺冠夜，小将完成空翻庆祝；靠近点击可观看绕场庆祝并领取围巾与奖杯纪念。',
     nextId: 'lamasia_2026',
     nextLabel: '2026 拉玛西亚',
     step: 4,
@@ -161,15 +163,15 @@ const ZONE_CARDS = {
   ev2026_04_italy: {
     id: 'ev2026_04_italy',
     badge: '2026·04 · 远征第 1 站',
-    title: '意大利罗马夺冠空翻',
-    subtitle: 'CHAMPIONS 蓝白充气拱门秀场',
+    title: '意大利Sigismondi Cup杯夺冠空翻',
+    subtitle: 'Sigismondi Cup 蓝白充气拱门秀场',
     icon: 'trophy',
     meta: [
       ['🏆', '赛事高光', '国际邀请赛夺冠'],
       ['🤸', '经典瞬间', '金志轩赛后经典空翻'],
       ['📍', '位置', '北弧远征铁路西段'],
     ],
-    desc: '2026 年 4 月，足球小将夺得意大利国际邀请赛冠军，点击场景可触发小将空翻庆祝动画并领取纪念藏品。',
+    desc: '2026 年 4 月，足球小将夺得意大利Sigismondi Cup杯冠军，点击场景可触发小将空翻庆祝动画并领取纪念藏品。',
     nextId: 'ev2026_05_lamasia',
     nextLabel: '2026·05 拉玛西亚',
     step: 4,
@@ -262,8 +264,8 @@ const ZONE_CARDS = {
   },
   trophy_gallery: {
     id: 'trophy_gallery',
-    badge: '08 · 奖杯同行',
-    title: '奖杯同行展示区',
+    badge: '08 · 荣耀纪念台',
+    title: '荣耀纪念台',
     subtitle: '2034 世界杯荣耀殿堂 · 喷泉花坛庭院',
     icon: 'trophy',
     meta: [
@@ -273,14 +275,14 @@ const ZONE_CARDS = {
     ],
     desc: '汇聚历届荣耀奖杯与主题陈列，前场配以喷泉、花坛与休憩长椅，走近即可点击荣耀主杯触发庆祝动画。',
     nextId: 'brand_reserved',
-    nextLabel: '品牌VI投票区',
+    nextLabel: '小将品牌馆',
     step: 5,
     total: 7,
   },
   brand_reserved: {
     id: 'brand_reserved',
-    badge: '05 · 品牌共创',
-    title: '品牌VI投票区',
+    badge: '05 · 小将品牌馆',
+    title: '小将品牌馆',
     subtitle: '新 Logo 候选展台 · 同行伙伴长廊',
     icon: 'trophy',
     meta: [
@@ -305,7 +307,7 @@ const ZONE_CARDS = {
       ['👕', '联名好物', '服饰、温变杯等 19 件周边'],
       ['📍', '位置', '园区西南林间草坪'],
     ],
-    desc: '点开篝火右边的绿色展柜，左右滑动就能翻看联名图册。轻点大图，还可以放大看印花细节。',
+    desc: '点击帐篷，逛逛小将与军工的联名先行展。点衣服、帆布包或包上的士气章看大图，点「返回展摊」继续逛。',
     nextId: 'sea_bay',
     nextLabel: '出海码头',
     step: 6,
@@ -399,7 +401,7 @@ function getArtSvg(kind) {
   </svg>`;
 }
 
-export function createZoneInfoCardUI({ onNextZone, onClose } = {}) {
+export function createZoneInfoCardUI({ onNextZone, onClose, hasPier } = {}) {
   const styleId = 'zone-info-card-style';
   if (!document.getElementById(styleId)) {
     const st = document.createElement('style');
@@ -631,9 +633,9 @@ export function createZoneInfoCardUI({ onNextZone, onClose } = {}) {
       <div class="zic-box">
         <span class="zic-tape tl"></span>
         <span class="zic-tape br"></span>
-        <div class="zic-art">${getArtSvg(data.icon)}</div>
+        <div class="zic-art">${data.art?`<img src="${icon(data.art)}" width="64" alt="">`:getArtSvg(data.icon)}</div>
         <div class="zic-meta">
-          ${data.meta.map(([ico, k, v]) => `
+          ${(data.art==="train" ? [] : data.meta).map(([ico, k, v]) => `
             <div class="zic-meta-pill"><span>${ico}</span><span>${k}</span><b>${v}</b></div>
           `).join('')}
         </div>
@@ -692,14 +694,18 @@ export function createZoneInfoCardUI({ onNextZone, onClose } = {}) {
   }
 
   function show(zoneId) {
-    const key = ZONE_CARDS[zoneId]
-    ? zoneId
-    : zoneId === 'cup2034'
-      ? 'stadium_2034'
-      : 'entrance';
-    currentId = key;
+    const list=districts.filter(d=>hasPier||d.id!=='sea_bay');
+    const isTrip=ZONE04_ORDER.some(d=>d.id===zoneId);
+    const key=isTrip?'recruit':zoneId==='cup2034'?'stadium_2034':zoneId;
+    const idx=list.findIndex(d=>d.id===key);
+    const d=list[idx], next=list[(idx+1)%list.length];
+    const original=ZONE_CARDS[zoneId]||ZONE_CARDS[key];
+    if(!d&&!original)return;
+    currentId=zoneId;
     stopVoice();
-    render(ZONE_CARDS[key]);
+    const base=original||ZONE_CARDS.star_cup;
+    render(d?{...base,badge:d.num+' · 展区说明',title:isTrip?(original?.title||ZONE04_ORDER.find(x=>x.id===zoneId).short):base.title,
+      desc:original?.desc||d.tip,subtitle:original?.subtitle||d.name,art:d.art,step:idx+1,total:list.length,nextId:next.id,nextLabel:next.short}:base);
     open = true;
     card.classList.add('open');
   }

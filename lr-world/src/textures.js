@@ -1,9 +1,11 @@
 // 蜡笔 / 彩铅质感的 Canvas 绘制工具：手写字、粗糙线条、猫爪印、勾选框、箭头、软阴影
 import * as THREE from 'three';
+import { ACTIVE_DISPLAY_FONT, ACTIVE_DIALOGUE_FONT } from './config/fontTheme.js';
 
-export const FONT = '"ZCOOL KuaiLe", "YouYuan", "Microsoft YaHei UI", sans-serif';
+// 由 config/fontTheme.js 统一控制（默认系统默认黑体栈，可改 1 行或用 ?font=zcool 一键回退站酷快乐体）
+export const FONT = ACTIVE_DISPLAY_FONT;
 // 对话框专用免费可商用粗圆体（975Maru SC Bold，SIL OFL 1.1），配合水平缩放 90% 还原文艺粗圆质感
-export const DIALOGUE_FONT = '"975Maru SC", "ZCOOL KuaiLe", "YouYuan", "Microsoft YaHei UI", sans-serif';
+export const DIALOGUE_FONT = ACTIVE_DIALOGUE_FONT;
 
 // 可复现随机
 export function rng(seed = 1) {

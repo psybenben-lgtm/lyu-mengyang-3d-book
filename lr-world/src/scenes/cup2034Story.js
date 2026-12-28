@@ -1,84 +1,72 @@
 import { programme } from './cup2034Program.js';
+import { ExhibitStory } from '../ui/exhibitStory.js';
+import { CupPhoto, framePhoto } from './cup2034Photo.js';
 
-// Keep the album in programme order, with separate credits for the image and the match.
+// Local photos only. Research links stay in the handoff.
 const byYear = {
   2021: {
-    date: '05.04', heading: '在训练场上捧起第一座奖杯',
-    alt: '首届赛事中，两队球员在夜场的球门前争抢',
-    caption: '首届赛场，湘铝学校队的门前攻防',
-    credit: '红网时刻 · 首届比赛画面', photoUrl: 'https://hn.rednet.cn/content/2021/05/10/9326010.html',
-    source: '中国足球小将资料站', sourceUrl: 'https://www.xiaojiangfc.com/about/index.html',
-    body: [
-      '第一届 2034 杯，64 支球队来到苏州。孩子们在奥体中心的室外训练场踢球，观众就站在场边给他们加油。',
-      '决赛中，中国足球小将红队以 4 比 1 战胜深圳西班牙竞技，赢下首届冠军。队长邝兆镭还拿到了最有价值球员奖。'
-    ]
-  },
-  2022: {
-    date: '07.30', heading: '又遇老对手，这次踢到了点球',
-    alt: '夜幕下的第二届比赛，红衣球迷在场边看球',
-    caption: '灯光亮起，球迷在场边等着进球',
-    credit: '猫狗体育 Pro · 新浪体育', photoUrl: 'https://k.sina.cn/article_1304621502_4dc2f1be001012909.html?from=sports&subch=cnfootball',
-    source: '第二届决赛报道', sourceUrl: 'https://k.sina.com.cn/article_1304621502_4dc2f1be001012909.html',
-    body: [
-      '一年后，站在决赛场上的又是中国足球小将和深圳西班牙竞技。终场哨响，比分停在 1 比 1，冠军得靠点球决定。',
-      '球员们轮流走向点球点。小将们踢进了三球，对手踢进了五球。这一次，他们带着银牌离开苏州。'
-    ]
-  },
-  2023: {
-    date: '07.23', heading: '先追平，再反超',
-    alt: '两名身穿红色球衣的中国足球小将伸手庆祝进球',
-    caption: '杨皓焜和队友庆祝进球',
-    credit: '新华社记者 李博 · 红网', photoUrl: 'https://sports.rednet.cn/content/646741/62/12905212.html',
-    source: '直播吧 · 第三届决赛', sourceUrl: 'https://m.zhibo8.com/news/web/zuqiu/2023-07-23/64bd20c08e091native.htm',
-    body: [
-      '第三届决赛搬进了苏州奥体中心主体育场。面对长沙天马德馨园小学队，中国足球小将先丢了一球。',
-      '唐华健把比分追成 1 比 1，杨皓焜又打进制胜球。终场比分 2 比 1，时隔两年，小将们再次捧起冠军奖杯。'
-    ]
-  },
-  2024: {
-    date: '07.20', heading: '一万多人，来看孩子们踢球',
-    alt: '苏州奥体中心看台上的球迷起身挥手助威',
-    caption: '第四届决赛，欢呼声从看台传来',
-    credit: '苏州工业园区发布 · 澎湃新闻', photoUrl: 'https://www.thepaper.cn/newsDetail_forward_28144472',
-    source: '苏州工业园区管委会', sourceUrl: 'https://www.sipac.gov.cn/szgyyq/mtjj/202407/fc91aaf5449c456e951694fa4978e2dc.shtml',
-    body: [
-      '这一年，2034 杯总决赛永久落户苏州工业园区。中国足球小将拿到季军，广州铭途和陕西师大附小闯进决赛。',
-      '7 月 20 日晚上，超过一万人走进苏州奥体中心。看台上，两队的球迷挥着旗子，轮流为场上的孩子们加油。'
-    ]
-  },
-  2025: {
-    date: '07.26', heading: '两个年龄段，一起捧杯',
-    alt: '红衣小将们站在第五届冠军拱门下，一起高举奖杯',
-    caption: '混编 A 队在冠军拱门下举杯',
-    credit: '苏州新时代文体会展集团', photoUrl: 'https://www.necse.cn/status/2025-07-30/129.html',
-    source: '苏州工业园区管委会', sourceUrl: 'https://www.sipac.gov.cn/szgyyq/mtjj/202507/2d4c92541c9845309a2165580e79e9eb.shtml',
-    body: [
-      '这支小将 A 队里，既有 2012 年出生的孩子，也有 2013 年出生的孩子。他们一起闯进决赛，对手是北京梦之队。',
-      '5 比 0，小将们一球没丢。终场哨响，现场的 12,786 名观众见证了中国足球小将第三次夺得 2034 杯冠军。'
+    date:'04.30', heading:'64 支球队齐聚苏州',
+    img:'./stickers/cup2034/opening-2021.jpg',
+    frame:{ratio:2.17,align:'bottom'},
+    alt:'傍晚的苏州奥体训练场，孩子们按队列坐在草坪上，中圈铺着彩色会徽。',
+    caption:'首届开幕式，孩子们在中圈周围列队',
+    credit:'董路频道开幕式录像 · FTV 足球频道',
+    body:[
+      '4 月 30 日，首届“2034 杯”在苏州开幕。来自全国 31 个省区市的 64 支球队，在奥体中心的室外训练场上列队。',
+      '决赛当天，800 张门票卖光了，围栏外也站满了人。中国足球小将红队以 4 比 1 战胜深圳西班牙竞技，夺得首届冠军。'
     ]
   },
   2026: {
-    date: '08.01', heading: '三万人的看台，给少年喝彩',
-    alt: '第六届开幕式上，各队小球员沿着苏州奥体中心球场列队入场',
-    caption: '第六届开幕式，小球员们列队入场',
-    credit: '苏州工业园区发布 · 上观新闻', photoUrl: 'https://www.shobserver.cn/wx/detail.do?id=1150629',
-    source: '苏州工业园区管委会', sourceUrl: 'https://www.sipac.gov.cn/szgyyq/dthg202608/202608/27777503700149ac8fee1d70d83faea3.shtml',
-    body: [
-      '从第一届的 64 支球队，到这一届的 128 支球队，来苏州参加总决赛的队伍翻了一倍。中国足球小将红队拿到了季军。',
-      '8 月 1 日，三万多名观众来到苏州奥体中心，看亚洲明星联队和杭州足管争夺冠军。当年训练场边的加油声，如今响遍了整座体育场。'
+    date:'08.01', photoDate:'2026 年 · 苏州', heading:'31,289 人到场，刷新观赛纪录',
+    img:'./stickers/cup2034/stands-2026.jpg',
+    frame:{ratio:16/9,align:'top'},
+    alt:'身穿红色球衣的球迷挤满看台，举起双手为孩子们加油。',
+    caption:'第六届“2034 杯”看台上的球迷',
+    credit:'“2034 杯”赛事官方供图 · 潮新闻',
+    body:[
+      '7 月 25 日，第六届“新建元 2034 杯”在苏州奥体中心主体育场开幕。当天，14,558 名观众到场。',
+      '8 月 1 日，亚洲明星联队与杭州足管争夺冠军。五年前，首届决赛只有 800 张门票。这一晚，31,289 人坐上了看台。'
     ]
   }
 };
 
 export const cup2034Story = {
-  title: '2034 杯全国小学生足球大会\n中国足球小将的六届征程',
-  date: '2021', endYear: '2026', accent: '六届征程',
-  subtitle: '从训练场边的加油声，到三万人现场助威。',
-  place: '苏州', yearTabs: true, primaryAction: 'play',
-  cueAbove: true, minCueRadius: 22, cues: {play: programme[0].cue},
-  pages: programme.map(({year,edition}) => ({
-    ...byYear[year], kind:'photo', tab:String(year),
-    chapter: year + '.' + byYear[year].date + ' · ' + edition,
-    img: './stickers/cup2034/' + year + (year===2021 ? '.png' : '.jpg')
+  title:'2034 杯全国小学生足球大会\n从训练场到三万人看台',
+  date:'2021',endYear:'2026',accent:'三万人看台',
+  subtitle:'首届，64 支球队在苏州集合。五年后，三万多人来看决赛。',
+  place:'苏州',yearTabs:true,primaryAction:'play',cueAbove:true,
+  minCueRadius:23,cues:{play:programme[0].cue},
+  pages:programme.map(({year,edition})=>({
+    ...byYear[year],kind:'photo',tab:String(year),
+    chapter:year+'.'+byYear[year].date+' · '+edition
   }))
 };
+
+export class CupStory extends ExhibitStory {
+  constructor(data){
+    super(data);
+    this.photo=new CupPhoto();
+    this.viewer=this.photo.dialog;
+    const figure=this.dialog.querySelector('figure');
+    // This exhibit uses the year tabs and arrow buttons for every page turn.
+    figure.onpointerdown=figure.onpointerup=figure.onpointercancel=null;
+    const zoom=document.createElement('button');
+    zoom.type='button';zoom.className='cup-zoom';zoom.textContent='看大图';
+    figure.append(zoom);
+    figure.onclick=()=>this.photo.open(this.data.pages[this.index]);
+    this.dialog.addEventListener('close',()=>this.viewer.close());
+  }
+  get isOpen(){return super.isOpen||!!this.viewer?.open;}
+  reset(){this.viewer?.close();super.reset();}
+  keepsake(){
+    if(!this.isOpen)this.photo.open(this.data.pages[0],true);
+  }
+  show(index){
+    super.show(index);
+    const page=this.data.pages[this.index];
+    framePhoto(this.dialog.querySelector('figure img'),page);
+    this.footer.hidden=false;
+    this.footer.textContent='图片来源　'+page.credit;
+    if(this.viewer.open)this.photo.show(page);
+  }
+}

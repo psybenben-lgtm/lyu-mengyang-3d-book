@@ -15,7 +15,7 @@
 .exhibit-letter.year-album .event-heading[data-layout] time.year-range span { font-size:1em; }
 .exhibit-letter.year-album[data-layout] .letter-layout .letter-album nav {gap:8px}
 .exhibit-letter.year-album[data-layout] article .letter-layout .letter-thumbs {
-  display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;flex:1;
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;flex:1;
 }
 .exhibit-letter.year-album[data-layout] article .letter-thumbs button {
   padding:0; height:37px; min-width:0; width:100%; background:#f2e7ce; color:#5e4b38;
@@ -61,7 +61,7 @@
 }
 @media(max-width:990px){
   .exhibit-letter.year-album[data-layout] article .letter-layout .letter-thumbs {
-    grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;
+    grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;
   }
   .exhibit-letter.year-album[data-layout] article .letter-thumbs button {height:31px}
   .exhibit-letter.year-album[data-layout] article .letter-thumbs button span {font-size:14px}
@@ -86,3 +86,136 @@
   .event-pin[data-stage=cup2034][data-phase=open] .exhibit-ticket[data-layout=paws] p {font-size:10.5px;}
 }
 .exhibit-letter.year-album[data-layout] article .letter-thumbs button {display:grid;place-items:center;line-height:1}
+.exhibit-letter.year-album figure {position:relative;cursor:zoom-in}
+.exhibit-letter.year-album[data-layout] article .letter-layout .letter-album figure img {
+  height:auto;width:100%;object-fit:cover;background:#f7eed8;
+}
+.exhibit-letter.year-album[data-layout] .letter-album figure button.cup-zoom {width:auto;height:auto;white-space:nowrap;box-shadow:none;transform:none;position:absolute;right:9px;top:10px;color:white;background:#223642d9;border:1px solid #fff5dc;
+  font:bold 13px/1 var(--display);padding:7px 10px;border-radius:18px;cursor:zoom-in}
+.exhibit-letter.year-album[data-layout] article .letter-album figure::before {width:60px;height:60px;left:-12px;bottom:-7px;pointer-events:none}
+.exhibit-letter.year-album[data-layout] article .letter-album figure figcaption {padding:8px 2px 8px 46px;line-height:1.46;white-space:normal;}
+@media(max-width:760px){
+ .exhibit-letter.year-album[data-layout] article .letter-album figure::before{width:38px;height:38px;left:-4px;bottom:-3px}
+ .exhibit-letter.year-album[data-layout] article .letter-album figure figcaption{padding-left:31px;}
+}
+.exhibit-labels[data-wave-done] :is(.exhibit-hotspot,.exhibit-cue) {display:none!important}
+.exhibit-letter.year-album[data-layout] article .letter-layout footer {
+  color:#74533c;font:500 clamp(12px,1.1vw,15px)/1.55 "Microsoft YaHei",sans-serif;
+  white-space:normal;overflow-wrap:anywhere;margin-top:10px;
+}
+.exhibit-letter.year-album[data-layout] article .letter-layout .letter-copy {text-align:left}
+.exhibit-letter.year-album[data-layout] article .letter-layout h3 {text-wrap:balance}
+.cup-photo {
+  background:none;border:none;padding:0;width:100vw;height:100dvh;max-width:100vw;max-height:100dvh;
+  margin:0;overflow:hidden;color:#fff7df;box-sizing:border-box;
+}
+.cup-photo::backdrop {background:#0c2029f5}
+.cup-photo[open] {
+  display:grid;grid-template-rows:minmax(0,1fr) auto auto;justify-items:center;
+  padding:clamp(8px,2.3vh,24px) 0 max(14px,env(safe-area-inset-bottom));
+}
+.cup-photo-area {
+  width:100%;position:relative;display:grid;place-items:center;overflow:hidden;
+  container-type:size;cursor:zoom-out;
+}
+.cup-frame {
+  position:relative;width:min(94cqw,92cqh * var(--ratio),1280px);
+  aspect-ratio:var(--ratio);border:clamp(4px,.75vmin,9px) solid #fff9eb;
+  box-shadow:0 9px 30px #020d1599;border-radius:6px;overflow:hidden;
+}
+.cup-frame img {display:block;width:100%;height:auto;object-fit:cover;cursor:zoom-in;touch-action:manipulation}
+.cup-photo.enlarged .cup-frame {
+  width:min(100cqw,98cqh * var(--ratio));aspect-ratio:auto;height:min(98cqh,190cqw / var(--ratio));
+  border:0;border-radius:0;
+}
+.cup-photo.enlarged img {
+  position:absolute;left:var(--centre);width:200%;max-width:none;top:50%;
+  transform:translate(calc(-1 * var(--centre)),-56%);cursor:zoom-out;
+}
+@media(orientation:portrait) {
+  .cup-photo[open] {
+    align-content:center;grid-template-rows:min(64dvh,calc(110vw / var(--ratio))) auto auto;
+  }
+  .cup-photo.enlarged[open] {grid-template-rows:min(67dvh,calc(202vw / var(--ratio))) auto auto}
+  .cup-photo.enlarged img {transform:translate(calc(-1 * var(--centre)),-50%)}
+}
+.cup-film-info {text-align:center;padding:6px 12px 14px;font:500 clamp(13px,1.3vw,18px)/1.45 "Microsoft YaHei",sans-serif}
+.cup-film-info strong {font-size:1.12em;text-wrap:balance}
+.cup-film-info p {color:#e3d8b9;margin:4px 0 0;font-size:.91em;text-wrap:balance}
+.cup-photo nav {display:flex;align-items:center;gap:10px;justify-content:center}
+.cup-photo button,.cup-save {
+  color:#1d3b46;background:#fff8e5;font:700 clamp(14px,1.37vw,19px)/1 var(--display);min-height:42px;
+  padding:0 1.1em;border-radius:24px;border:1px solid #684c37;box-shadow:0 2px #ae7947;
+  cursor:pointer;touch-action:manipulation;white-space:nowrap;
+}
+.cup-save {display:none;align-items:center;text-decoration:none;background:#ffd068}
+.keepsake .cup-save {display:flex}
+.cup-photo button:is(.cup-west,.cup-east) {
+  position:absolute;top:50%;transform:translateY(-50%);display:none;
+  width:44px;padding:0;font:700 32px/1 Arial;opacity:.92;
+}
+.cup-photo .cup-west {left:8px}
+.cup-photo .cup-east {right:8px}
+.cup-photo.enlarged button:is(.cup-west,.cup-east):enabled {display:block}
+.cup-photo button:hover,.cup-save:hover {background:#ffdf92}
+@media(max-height:500px){
+  .cup-photo[open] {padding:4px 0 7px}
+  .cup-film-info {padding:3px 10px 6px;line-height:1.2}
+  .cup-film-info p {margin-top:2px}
+  .cup-photo nav button,.cup-save {min-height:36px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .cup-photo.keepsake[open]::backdrop {animation:cup-shutter .46s both}
+  .cup-photo.keepsake[open] .cup-frame {animation:cup-print .45s both}
+}
+@keyframes cup-shutter {from{background:#fff6dded}to{background:#0c2029f5}}
+@keyframes cup-print {0%{transform:translateY(10%) rotate(-2deg);opacity:0}100%{transform:none;opacity:1}}
+
+/* In compact readers the chapter already identifies the event. Keep the
+   photo, credit, two year buttons and the entire story on the same spread. */
+@media (orientation:portrait) and (max-height:790px),
+       (orientation:landscape) and (max-height:610px) {
+  .exhibit-letter.year-album[data-layout] article .event-heading p,
+  .exhibit-letter.year-album[data-layout] article .event-heading .event-trim {display:none}
+  .exhibit-letter.year-album[data-layout] article .letter-layout .letter-copy {
+    font-size:15px;line-height:1.53;background:none;
+  }
+  .exhibit-letter.year-album[data-layout] article .letter-copy p {text-indent:0}
+  .exhibit-letter.year-album[data-layout] article .letter-layout .letter-copy p+p {margin-top:4px}
+  .exhibit-letter.year-album[data-layout] article .letter-layout footer {padding-top:5px;margin-top:6px}
+  .exhibit-letter.year-album[data-layout] article .letter-layout h3 {font-size:19px;margin:0 0 4px}
+  .exhibit-letter.year-album[data-layout] article .letter-layout .letter-index {padding-bottom:4px;font-size:13px}
+}
+@media (orientation:portrait) and (max-height:790px) {
+  .exhibit-letter.year-album[data-layout] article .letter-layout {gap:10px}
+  .exhibit-letter.year-album[data-layout] article .event-heading {padding-bottom:9px}
+  .exhibit-letter.year-album[data-layout] article .event-heading time {height:4.62em}
+  .exhibit-letter.year-album[data-layout] article .letter-layout .letter-album {width:min(100%,45dvh)}
+  .exhibit-letter.year-album[data-layout] article .letter-layout nav {margin-top:9px}
+}
+@media (orientation:landscape) and (max-height:610px) {
+  .exhibit-letter.year-album[data-layout] {width:min(94vw,1010px);max-height:calc(100dvh - 42px)}
+  .exhibit-letter.year-album[data-layout] article {
+    display:grid;grid-template-columns:46% 54%;grid-template-rows:auto 1fr;
+    background:linear-gradient(90deg,#fffaf0 42%,#efe6d3 45.6%,#ad9270 46%,#fff9ed 49%);padding:0;
+  }
+  .exhibit-letter.year-album[data-layout] article .letter-layout {display:contents}
+  .exhibit-letter.year-album[data-layout] article .letter-layout .letter-album {
+    grid-area:1 / 1 / 3 / 2;align-self:center;justify-self:center;
+    width:min(100%,94dvh);padding:14px 22px 12px 18px;box-sizing:border-box;
+  }
+  .exhibit-letter.year-album[data-layout] article .letter-album figure {margin:0 0 12px;padding:7px 7px 0}
+  .exhibit-letter.year-album[data-layout] article .letter-layout .letter-album figure::before {width:37px;height:37px;left:-4px;bottom:-4px}
+  .exhibit-letter.year-album[data-layout] article .letter-layout figure figcaption {padding:5px 0 5px 29px;font-size:13px}
+  .exhibit-letter.year-album[data-layout] article .letter-layout nav {margin-top:6px}
+  .exhibit-letter.year-album[data-layout] article .letter-layout > section {grid-area:2 / 2;padding:9px 17px 10px 21px}
+  .exhibit-letter.year-album[data-layout] article .event-heading {grid-area:1 / 2;margin:0 10px;padding:9px 39px 9px 27px}
+  .exhibit-letter.year-album[data-layout] article .event-heading h2 {padding:0;font-size:17px}
+  .exhibit-letter.year-album[data-layout] article .event-heading h2 time {top:0;left:-10px;transform:translateX(-50%);font-size:13px;height:4.1em}
+  .exhibit-letter.year-album[data-layout] article .event-heading .letter-close {right:0;top:9px;width:36px;height:36px}
+}
+@media (orientation:landscape) and (max-height:374px) {
+  .exhibit-letter.year-album[data-layout] article .letter-layout .letter-copy {font-size:14px;line-height:1.42}
+  .exhibit-letter.year-album[data-layout] article .letter-layout .letter-album {width:min(100%,89dvh)}
+  .exhibit-letter.year-album[data-layout] article .letter-layout h3 {font-size:17px}
+}

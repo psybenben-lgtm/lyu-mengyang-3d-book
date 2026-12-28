@@ -59,31 +59,20 @@ export const LIGHTING_PRESETS = {
   },
 };
 
-const DOCK_DISTRICTS = [
-  { id: 'entrance', num: '01', name: '入园站', color: '#D65B4A' },
-  { id: 'gacha', num: '02', name: '星光抽卡', color: '#E59A3C' },
-  { id: 'stadium_2034', num: '03', name: '2034杯', color: '#3554A8' },
-  { id: 'expedition', num: '04', name: '远征列车', color: '#C26652' },
-  { id: 'brand_reserved', num: '05', name: '品牌VI', color: '#7FB7A8' },
-  { id: 'dream_space', num: '06', name: '军工营', color: '#6D865A' },
-  { id: 'sea_bay', num: '07', name: '出海码头', color: '#3B7BA8' },
-  { id: 'trophy_gallery', num: '08', name: '奖杯同行', color: '#E0B24C' },
-];
+import {districts,icon,guideMarkup,bindGuide} from '../parkUI/guide.js';
 
 export function createTopToolsAndLightingUI({
   renderer,
   lights,
   skyAtmosphere,
-  onToggleOverview,
+  onToggleOverview, onTourStart, onTourFrame, onTourEnd, expedition,
   onToggleExpandAll,
   onSelectCameraMode,
   onReplayBootIntro,
-  onQuickJump,
+  onQuickJump, hasPier, onIntro, onPrepare,
   onToggleMiniMap,
-  onOpenNotebook,
   onOpenStarterPicker,
   onToggleZoneInfo,
-  onOpenQuestCenter,
   onOpenShare,
   onOpenMailbox,
 }) {
@@ -278,15 +267,6 @@ export function createTopToolsAndLightingUI({
     @media (max-width: 680px) {
       .hud-top-right { gap: 6px; padding-right: 46px; }
       .hud-circle-btn { width: 38px; height: 38px; }
-      .hud-social-group {
-        position: fixed;
-        top: calc(max(14px, env(safe-area-inset-top, 14px)) + 48px);
-        right: 12px;
-        flex-direction: column;
-        align-items: flex-end;
-        gap: 7px;
-        z-index: 33;
-      }
       .hud-labeled-btn { height: 36px; padding: 0 11px 0 9px; font-size: 12px; gap: 4px; }
       .hud-labeled-btn svg { width: 17px; height: 17px; }
     }
@@ -312,13 +292,6 @@ export function createTopToolsAndLightingUI({
       gap: 5px;
       white-space: nowrap;
     }
-    .hud-zone-info-float {
-      position: fixed;
-      top: 222px;
-      left: max(16px, env(safe-area-inset-left, 16px));
-      z-index: 31;
-      pointer-events: auto;
-    }
 
     .l1-hint-pill {
       position: fixed;
@@ -339,46 +312,15 @@ export function createTopToolsAndLightingUI({
     }
     .l1-hint-pill.visible { opacity: 1; }
 
-    .hud-bottom {
-      position: fixed;
-      bottom: max(14px, env(safe-area-inset-bottom, 14px));
-      left: 16px;
-      right: 16px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      pointer-events: none;
-    }
-    .district-dock {
-      pointer-events: auto;
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      padding: 5px;
-      border-radius: 999px;
-      background: var(--cream-glass);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border: 1.5px solid var(--gold-line);
-      box-shadow: var(--shadow-soft);
-      max-width: calc(100vw - 490px);
-      overflow-x: auto;
-      scrollbar-width: none;
-    }
-    @media (max-width: 1180px) {
-      .district-dock { max-width: calc(100vw - 380px); }
-    }
-    .district-dock::-webkit-scrollbar { display: none; }
     .dock-btn {
       border: none;
       background: transparent;
       color: var(--ink-dark);
       border-radius: 999px;
-      padding: 5px 9px;
+      padding: 5px 7.5px;
       display: inline-flex;
       align-items: center;
-      gap: 5px;
+      gap: 4px;
       font-family: ${FONT};
       font-size: 11.5px;
       font-weight: 700;
@@ -472,7 +414,6 @@ export function createTopToolsAndLightingUI({
       .district-dock { max-width: calc(100vw - 180px); }
     }
     @media (max-width: 680px) {
-      .hud-zone-info-float { top: 176px; }
       .district-dock { max-width: calc(100vw - 160px); }
       .action-orb { padding: 7px 11px; font-size: 11.5px; }
     }
@@ -481,10 +422,16 @@ export function createTopToolsAndLightingUI({
 
   const hud = document.createElement('div');
   hud.className = 'expo-hud';
+  const list=districts.filter(d=>hasPier||d.id!=="sea_bay");
   hud.innerHTML = `
     <header class="hud-top">
-      <div class="hud-top-left">
-        <button type="button" class="pill-btn hud-zone-info-float" id="btn-hud-zone-info" style="display:none">📖 展区说明</button>
+      <div class="pk-left-stack">
+        <div class="hud-top-left">
+          <button id="pk-guide-btn" type="button" aria-expanded="false"><img src="${icon('guide')}" alt="">导览</button>
+          <button type="button" id="btn-hud-zone-info">
+            <img src="${icon('gate')}" alt=""><span><strong>入园欢迎站</strong><small>展区说明</small></span>
+          </button>
+        </div>
       </div>
       <div class="hud-top-right">
         <div class="hud-social-group">
@@ -498,7 +445,7 @@ export function createTopToolsAndLightingUI({
           </button>
           <button type="button" class="hud-labeled-btn" id="btn-mailbox" title="打开乐园建议信箱（每天可提 3 次建议）" aria-label="建议信箱">
             <svg viewBox="0 0 24 24" fill="none" stroke="#3A322C" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="5" width="18" height="14" rx="2.5" fill="#FDE9B6"/>
+              <rect x="3" y="5" width="18" height="14" rx="2.5"/>
               <path d="M3.5 7 12 13l8.5-6"/>
             </svg>
             <span>信箱</span>
@@ -513,40 +460,36 @@ export function createTopToolsAndLightingUI({
         </button>
         <button type="button" class="hud-circle-btn" id="btn-lighting-panel" title="画面光影与模式" aria-label="画面光影与模式">
           <svg viewBox="0 0 28 28" fill="none" stroke="#3A322C" stroke-width="2.2" stroke-linecap="round">
-            <circle cx="14" cy="14" r="5.2" fill="#F3BE3A"/>
+            <circle cx="14" cy="14" r="5.2"/>
             <path d="M14 3.4v2.6M14 22v2.6M3.4 14h2.6M22 14h2.6M6.5 6.5l1.9 1.9M19.6 19.6l1.9 1.9M21.5 6.5l-1.9 1.9M8.4 19.6l-1.9 1.9"/>
           </svg>
         </button>
       </div>
     </header>
 
-    <div class="l1-hint-pill" id="l1-hint-pill">点击任意主题台地或编号徽章进入区域探索 · 左键旋转 · 右键平移 · 滚轮缩放</div>
-
-    <footer class="hud-bottom">
-      <div class="district-dock" id="district-dock">
-        <button type="button" class="dock-btn is-active" data-dist="__overview">🗺️ 全景沙盘</button>
-        ${DOCK_DISTRICTS.map((d) => `
-          <button type="button" class="dock-btn" data-dist="${d.id}">
-            <span class="dock-dot" style="background:${d.color}"></span>
-            <span>${d.num} ${d.name}</span>
-          </button>
-        `).join('')}
-      </div>
-    </footer>
+    ${guideMarkup(list)}
   `;
   hud.addEventListener('pointerdown', (e) => {
     if (e.target.closest('button, .brand-chip, .light-switcher, .district-dock')) {
       e.stopPropagation();
     }
   });
+  // 奖励区域跟随工具栏自然换行，保留原有的年份按钮及事件监听。
+  const rewards = document.querySelector('.ex-reward-hud');
+  if (rewards) hud.querySelector('.pk-left-stack').appendChild(rewards);
   document.body.appendChild(hud);
 
   const overviewBtn = hud.querySelector('#btn-overview-mode');
   const zoneInfoBtn = hud.querySelector('#btn-hud-zone-info');
   const lightBtn = hud.querySelector('#btn-lighting-panel');
   const expandEyeBtn = hud.querySelector('#btn-expand-details');
-  const l1HintPill = hud.querySelector('#l1-hint-pill');
-  const dockEl = hud.querySelector('#district-dock');
+  const dockEl = hud.querySelector('.pk-grid');
+  const guide = bindGuide(hud, list, {
+    jump: onQuickJump, map: onToggleMiniMap, pick: onOpenStarterPicker, intro: onIntro,
+    overview: onTourStart ?? (() => onToggleOverview(true)), frame: onTourFrame, endTour: onTourEnd, expedition,
+    prepare() { setPanelOpen(false); onPrepare(); },
+  });
+  overviewBtn.insertAdjacentHTML('beforeend','<span>全景</span>');
 
   const popover = document.createElement('div');
   popover.className = 'light-popover';
@@ -663,6 +606,7 @@ export function createTopToolsAndLightingUI({
 
   let panelOpen = false;
   function setPanelOpen(flag) {
+    if(guide.open()) guide.close();
     panelOpen = !!flag;
     popover.classList.toggle('open', panelOpen);
     lightBtn.classList.toggle('active', panelOpen);
@@ -697,21 +641,6 @@ export function createTopToolsAndLightingUI({
     onToggleExpandAll?.(expandedAll);
   });
 
-  hud.querySelector('#btn-hud-minimap')?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    sfx.pop?.(1);
-    onToggleMiniMap?.();
-  });
-  hud.querySelector('#btn-hud-ticket')?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    sfx.pop?.(1);
-    onOpenNotebook?.();
-  });
-  hud.querySelector('#btn-hud-swap')?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    sfx.pop?.(1);
-    onOpenStarterPicker?.();
-  });
   hud.querySelector('#btn-share-poster')?.addEventListener('click', (e) => {
     e.stopPropagation();
     setPanelOpen(false);
@@ -726,6 +655,7 @@ export function createTopToolsAndLightingUI({
   });
   zoneInfoBtn?.addEventListener('click', (e) => {
     e.stopPropagation();
+    setPanelOpen(false);
     sfx.pop?.(1);
     onToggleZoneInfo?.();
   });
@@ -736,13 +666,8 @@ export function createTopToolsAndLightingUI({
       const dist = btn.dataset.dist;
       dockEl.querySelectorAll('.dock-btn').forEach((b) => b.classList.toggle('is-active', b === btn));
       sfx.pop?.(1);
-      if (dist === '__overview') {
-        onToggleOverview?.(true);
-      } else if (dist === 'expedition') {
-        onQuickJump?.('star_cup');
-      } else {
-        onQuickJump?.(dist);
-      }
+      guide.close();
+      onQuickJump?.(dist);
     });
   });
 
@@ -771,7 +696,7 @@ export function createTopToolsAndLightingUI({
   return {
     setVisible(v) {
       hud.classList.toggle('visible', !!v);
-      if (!v) setPanelOpen(false);
+      if (!v && (panelOpen || guide.open())) setPanelOpen(false);
     },
     setCameraModeActive() {},
     setExpandAllActive(active) {
@@ -779,10 +704,14 @@ export function createTopToolsAndLightingUI({
       expandEyeBtn?.classList.toggle('active', expandedAll);
     },
     setOverviewActive(active) {
+      if (!active && guide.open()) guide.close();
       currentOverview = !!active;
+      document.body.classList.toggle('pk-overview',currentOverview);
+      const caption=currentOverview?'漫游':'全景';
+      overviewBtn.querySelector('span').textContent=caption;
+      overviewBtn.setAttribute('aria-label',caption);
       overviewBtn.classList.toggle('is-active', currentOverview);
       if (zoneInfoBtn) zoneInfoBtn.style.display = currentOverview ? 'none' : 'inline-flex';
-      l1HintPill.classList.toggle('visible', currentOverview);
       if (currentOverview) {
         dockEl.querySelectorAll('.dock-btn').forEach((b) => b.classList.toggle('is-active', b.dataset.dist === '__overview'));
       }
@@ -791,8 +720,14 @@ export function createTopToolsAndLightingUI({
         expandEyeBtn?.classList.remove('active');
       }
     },
+    setZoneInfo(id) {
+      const area = list.find(d => d.id === (id === 'cup2034' ? 'stadium_2034' : id));
+      const name = area?.name || (id === 'locker' ? '球队更衣室' : '当前展区');
+      zoneInfoBtn.querySelector('img').src = icon(area?.art || 'football');
+      zoneInfoBtn.querySelector('strong').textContent = name;
+    },
     setActiveDistrict(distId) {
-      const key = distId || '__overview';
+      const key = distId === 'expedition' ? 'recruit' : distId;
       dockEl.querySelectorAll('.dock-btn').forEach((b) => b.classList.toggle('is-active', b.dataset.dist === key));
     },
     updateStats({ serial, collected = 0, total = 16, tickets = 0 } = {}) {
@@ -804,8 +739,14 @@ export function createTopToolsAndLightingUI({
       if (tEl) tEl.textContent = String(tickets);
     },
     setPanelOpen,
-    isPanelOpen: () => panelOpen,
-    setQuestBadge() {},
+    isPanelOpen: () => panelOpen || guide.open(),
+    showTour: () => guide.visit(0),
+    tickTour: guide.tick,
+    isTourPaused: guide.paused,
+    setQuestBadge(count) {
+      const el=document.querySelector('#dock-gacha-btn');
+      if(el) el.classList.toggle('pk-claim',count>0);
+    },
     setMailboxQuota(rem) {
       const b = hud.querySelector('#hud-mailbox-badge');
       if (!b) return;

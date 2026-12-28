@@ -114,13 +114,20 @@ function drawSleepBubble(ctx, dots = 1) {
   crayonGrain(ctx, 256, 180, 0.16, 33);
 }
 
-// 绘制底部 Click □ 叫醒吕孟洋去球场？
+// 绘制底部 Click □ 点击进入
 function drawCheckRow(ctx, checkProgress = 0, hover = false) {
   const W = 820, H = 180;
+  const label = '点击进入';
+  const bs = 54, gap = 22;
   ctx.clearRect(0, 0, W, H);
+  ctx.font = `400 48px ${FONT}`;
+  const textW = ctx.measureText(label).width;
+  const bx = (W - (bs + gap + textW)) / 2;
+  const by = 68;
+
   // 左上角轻微倾斜的浅灰铅笔小字 Click
   ctx.save();
-  ctx.translate(148, 44);
+  ctx.translate(bx - 4, 44);
   ctx.rotate(-0.28);
   ctx.font = `400 30px ${FONT}`;
   ctx.fillStyle = hover ? '#D95A48' : '#A9A39B';
@@ -129,21 +136,20 @@ function drawCheckRow(ctx, checkProgress = 0, hover = false) {
   ctx.restore();
 
   // 手绘方框 □ 与红色蜡笔勾 ☑
-  const bx = 152, by = 68, bs = 54;
   if (hover && checkProgress === 0) {
     ctx.fillStyle = 'rgba(238, 75, 54, 0.09)';
     ctx.fillRect(bx + 3, by + 3, bs - 6, bs - 6);
   }
   drawCheckbox(ctx, bx, by, bs, checkProgress);
 
-  // 右侧手写文案
+  // 右侧手写文案（整组自动水平居中）
   ctx.font = `400 48px ${FONT}`;
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
   for (let p = 0; p < 3; p++) {
     ctx.globalAlpha = 0.55 + p * 0.15;
     ctx.fillStyle = '#2A2623';
-    ctx.fillText('进入十周年探索乐园', bx + bs + 22 + (p - 1) * 0.9, by + bs * 0.52 + (p % 2 - 0.5) * 0.9);
+    ctx.fillText(label, bx + bs + gap + (p - 1) * 0.9, by + bs * 0.52 + (p % 2 - 0.5) * 0.9);
   }
   ctx.globalAlpha = 1;
   crayonGrain(ctx, W, H, 0.22, 41);
@@ -216,20 +222,20 @@ export class Cover {
     this.bubbleTex = canvasTexture(this.bubbleCanvas);
     this.bubble = mkPlane(this.bubbleTex, 1.05, 1.05 * (180 / 256), -0.45, -0.78, 12, 0.005);
 
-    // 6. 底部可点击勾选框 Click □ 叫醒吕孟洋去球场？
+    // 6. 底部可点击勾选框 Click □ 点击进入
     this.checkCanvas = document.createElement('canvas');
     this.checkCanvas.width = 820; this.checkCanvas.height = 180;
     this.checkCtx = this.checkCanvas.getContext('2d');
     drawCheckRow(this.checkCtx, 0, false);
     this.checkTex = canvasTexture(this.checkCanvas);
-    this.checkRow = mkPlane(this.checkTex, 4.35, 4.35 * (180 / 820), 0.05, 2.55, 12, 0.005);
+    this.checkRow = mkPlane(this.checkTex, 4.35, 4.35 * (180 / 820), 0, 2.55, 12, 0.005);
     // 扩大一点隐形点击热区，手机端和桌面端都极好点中
     this.hitMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(4.8, 1.35),
       new THREE.MeshBasicMaterial({ visible: false })
     );
     this.hitMesh.rotation.x = -Math.PI / 2;
-    this.hitMesh.position.set(0.05, 0.02, 2.55);
+    this.hitMesh.position.set(0, 0.02, 2.55);
     this.group.add(this.hitMesh);
   }
 

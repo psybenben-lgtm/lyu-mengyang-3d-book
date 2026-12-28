@@ -3,20 +3,16 @@ import { box, piece, tube } from './exhibitProps.js';
 import { batchFittings } from './italyAwards.js';
 import { group } from './cup2034Art.js';
 import { banks, start, at, createCrowd } from './cup2034Crowd.js';
-import { canvasTexture } from '../textures.js';
+import { canvasTexture, FONT } from '../textures.js';
 import { makeTurf } from './cup2034Markings.js';
 import { enableClayShadows } from './chibiFigures.js';
 
 const clay=(color)=>new THREE.MeshStandardMaterial({color,side:THREE.DoubleSide,roughness:.88,metalness:0});
 const porcelain=clay(0xf4ecdc), edge=clay(0xc6d3de), sea=clay(0x536c94), spruce=clay(0x455c7f);
-const gold=clay(0xe4b868), red=clay(0xc95e4e), green=clay(0x87aa74), darkLeaf=clay(0x628c63);
-const walnut=clay(0xa87654), aqua=clay(0x699ab0), lilac=clay(0x85749b);
-const steel=[spruce,sea,red,sea,aqua,lilac];
+const gold=clay(0xe4b868), red=clay(0xc95e4e);
+const aqua=clay(0x699ab0);
+const steel=[spruce,sea,red,sea,aqua,clay(0x4d6282)];
 const starLight=new THREE.MeshBasicMaterial({color:0xffefbc});
-const ball=new THREE.SphereGeometry(1,10,7);
-function bead(group,m,x,y,z,w,h=w,d=w){
-  const o=piece(group,ball,m,x,y,z);o.scale.set(w,h,d);return o;
-}
 function surface(g,color,a,b,fn,steps=34){
   const pos=[],uv=[],tri=[];
   for(let j=0;j<=steps;j++){
@@ -111,6 +107,7 @@ function entrance(parent,index){
       baked.push({pos,base,points,side});
     }
   }
+  enableClayShadows(shell,{cast:true,receive:false});
   let previous=-1;
   return (lift,open)=>{
     shell.visible=lift>0&&open<1;
@@ -132,7 +129,7 @@ function entrance(parent,index){
 }
 
 function venueName(parent){
-  const holder=group(parent,-2.76,.36,3.29);
+  const holder=group(parent,-3.07,.36,3.24);
   holder.rotation.x=-.45;
   const c=document.createElement('canvas');c.width=840;c.height=136;
   const ctx=c.getContext('2d');
@@ -140,7 +137,7 @@ function venueName(parent){
   const paint=()=>{
     ctx.fillStyle='#415677';ctx.fillRect(0,0,840,136);
     ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.font='bold 98px "ZCOOL KuaiLe", "Microsoft YaHei", sans-serif';
+    ctx.font='bold 98px '+FONT;
     ctx.fillStyle='#faf1dc';
     Array.from('苏州奥体中心').forEach((ch,j)=>ctx.fillText(ch,135+j*114,71));
     for(const x of [43,797]){
@@ -149,87 +146,23 @@ function venueName(parent){
     map.needsUpdate=true;
   };
   paint();document.fonts.ready.then(paint);
-  box(holder,porcelain,0,0,0,3.12,.56,.14,.065);
-  box(holder,spruce,0,0,.036,3.03,.5,.11,.053);
-  piece(holder,new THREE.PlaneGeometry(2.94,.469),new THREE.MeshBasicMaterial({map,toneMapped:false}),0,0,.096);
+  box(holder,porcelain,0,0,0,2.63,.48,.14,.065);
+  box(holder,spruce,0,0,.036,2.54,.436,.11,.053);
+  piece(holder,new THREE.PlaneGeometry(2.46,.394),new THREE.MeshBasicMaterial({map,toneMapped:false}),0,0,.096);
   return holder;
 }
 
-function pennants(g,x1,x2,z,y,color){
-  const height=u=>y-.21*Math.sin(Math.PI*u);
-  for(let j=0;j<8;j++){
-    const u=j/8,v=(j+1)/8, a=x1+(x2-x1)*u,b=x1+(x2-x1)*v;
-    tube(g,gold,[a,height(u),z],[b,height(v),z],.018);
-    surface(g,[color,porcelain,gold][j%3],.11,.88,(k,r)=>[
-      a+(b-a)*(r?.54:k),height(u)*(1-k)+height(v)*k-.205*r,z+.037*r],1);
-  }
-  for(const x of [x1,x2]){
-    tube(g,walnut,[x,.40,z],[x,y,z],.035);bead(g,gold,x,y,z,.071);
-  }
-}
-function tree(g,x,z,h){
-  tube(g,walnut,[x,.38,z],[x,h,z],.085);
-  bead(g,darkLeaf,x,h,z,.54,.58,.5);
-  bead(g,green,x-.18,h+.16,z+.09,.42,.49,.41);
-  bead(g,green,x+.29,h-.03,z+.11,.36,.40,.34);
-}
-function lamp(g,x,z){
-  tube(g,sea,[x,.38,z],[x,2.23,z],.044);
-  box(g,sea,x,2.23,z,.92,.49,.14,.069);
-  for(let k=0;k<8;k++)bead(g,starLight,x+(k%4-1.5)*.20,2.23+(k<4?-.11:.11),z+.08,.084,.082,.047);
-}
-function sideline(g,side,i){
-  const x=side*4.38, z=1.67;
-  if(i===0){
-    tree(g,side*4.95,-.16,1.61);tree(g,side*5.13,.53,1.13);
-    pennants(g,side*1.57,side*3.76,-2.94,1.94,red);
-    if(side<0){
-      for(const s of [-1,1])tube(g,spruce,[x+s*.59,.37,z],[x+s*.59,1.42,z],.042);
-      box(g,spruce,x,.65,z,1.42,.17,.53);
-      for(let j=-3;j<=3;j++){
-        box(g,j%2?red:porcelain,x+.213*j,1.45,z,.213,.115,.78,.025).rotation.x=.28;
-        box(g,j%2?red:porcelain,x+.213*j,1.26,z+.35,.213,.24,.055,.025);
-      }
-    }
-  }
-  if(i===1){
-    lamp(g,side*3.93,-1.99);
-    for(let k=0;k<10;k++){
-      const a=k*Math.PI/5;
-      surface(g,k%2?porcelain:aqua,a,a+Math.PI/5,(u,v)=>[x+.56*v*Math.sin(u),1.65-.32*v,z+.56*v*Math.cos(u)],3);
-    }
-    tube(g,porcelain,[x,.4,z],[x,1.65,z],.034);
-    box(g,sea,x,.62,z,1.05,.28,.47);
-  }
-  if(i===2){
-    lamp(g,side*4.75,-.16);
-    pennants(g,side*1.58,side*3.67,-3.1,2.17,red);
-    for(let k=0;k<3;k++){
-      const xx=side*(4.34+.14*k),zz=z-.45+.41*k,yy=1.87-.26*k;
-      tube(g,porcelain,[xx,.38,zz],[xx,yy,zz],.031);
-      surface(g,k%2?gold:red,0,1,(u,v)=>[xx+side*.54*u,yy-.37*v+.052*Math.sin(6*u),zz+.05*Math.sin(4*u)],9);
-    }
-  }
-  if(i===0&&side>0||i===2){
-    for(let k=0;k<3;k++){
-      const xx=side*(3.95+.22*k),zz=2.40-k*.29;
-      piece(g,new THREE.ConeGeometry(.125,.32,12),red,xx,.55,zz);
-      piece(g,new THREE.CylinderGeometry(.043,.07,.065,12),porcelain,xx,.59,zz);
-    }
-  }
-}
 function pageScenery(parent,index){
-  const wings=[-1,1].map(side=>{
+  const wings=index===0?[]:[-1,1].map(side=>{
     const g=group(parent);
     terrace(g,index,side);
-    if(index<3)sideline(g,side,index);
     batchFittings(g);
     return g;
   });
   const roof=group(parent);
   if(index>=3){canopy(roof,index);batchFittings(roof);}
   wings.forEach(w=>enableClayShadows(w,{cast:true,receive:true}));
-  // 薄双面曲面顶棚只投射阴影不接收阴影，杜绝 PCF 斜向条纹阴影伪影
+  // Thin double-sided membrane roof casts shadow without receiving to prevent PCF acne.
   enableClayShadows(roof,{cast:true,receive:false});
   return {wings,roof,entrance:index>=3?entrance(parent,index):null};
 }
@@ -246,7 +179,7 @@ export function buildCupVenue(parent){
     index=i;active=scenery[i];
     turf.select(i);fans.select(i);
   }
-  function update(t,reveal,direction,wave,beat,sweep=1,opening=1){
+  function update(t,reveal,direction,house,sweep=1,opening=1){
     turf.sweep(sweep,direction);
     const lift=ease(reveal,0,.42);
     const bounce=Math.sin(lift*Math.PI);
@@ -256,7 +189,7 @@ export function buildCupVenue(parent){
       g.rotation.z=(k===0?-1:1)*.018*bounce;
     }
     bowl.visible=lift>0;bowl.scale.y=lift+.07*bounce;bowl.position.y=.4*(1-lift);
-    fans.update(t,reveal,direction,wave,beat);
+    fans.update(t,reveal,direction,house);
     const canopy=lift;
     active.roof.visible=index>=3&&canopy>0;
     active.roof.scale.y=canopy+.08*bounce+.07*Math.sin(Math.PI*ease(reveal,.23,.65));
@@ -269,8 +202,5 @@ export function buildCupVenue(parent){
       plaque.scale.setScalar(.86+.14*show);
     }
   }
-  return {
-    select,update,fans,turf,plaque,
-    getActive(){return {index,wings:active?.wings||[],roof:active?.roof||null};},
-  };
+  return {select,update,fans,surface:turf.surface,turf,plaque};
 }

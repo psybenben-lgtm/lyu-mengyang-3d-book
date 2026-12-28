@@ -1,7 +1,7 @@
 .event-label-layer {
   position:fixed; inset:0; z-index:13; pointer-events:none; overflow:hidden;
   --ink:#233958; --paper:#fff7e2;
-  --display:"ZCOOL KuaiLe","YouYuan","Microsoft YaHei UI",sans-serif;
+  --display:var(--font-display);
   font:16px/1.5 "Microsoft YaHei UI","PingFang SC",sans-serif; text-align:center;
 }
 .event-pin, .event-pin * { box-sizing:border-box; }

@@ -18,6 +18,7 @@ import { buildSpecialTextureMap } from './doodleArt.js';
 import { crayonGrain, roughLine, subdivide, canvasTexture } from './textures.js';
 import { initAudio, setSound, soundOn, sfx } from './audio.js';
 import { loadManifest } from './config/bookManifest.js';
+import { ACTIVE_FONT_PRESET } from './config/fontTheme.js';
 import { playerStore } from './services/playerStore.js';
 import { presenceService } from './services/presenceService.js';
 import { mountDevStudioIfEnabled } from './studio/studioToggle.js';
@@ -27,7 +28,10 @@ import { createCurtainTransition } from './ui/curtainTransition.js';
 import { createBagAndShowcaseUI } from './ui/bagAndShowcase.js';
 import { createGachaSystemUI } from './ui/gachaOverlay.js';
 import { createMiniMapUI } from './ui/miniMap.js';
+import { createTourLens, previewBounds } from './parkUI/tourLens.js';
+import { createTourPreview } from './parkUI/tourPreview.js';
 import { createWorldLabelsUI } from './ui/worldLabels.js';
+import { MERCH_CATALOG } from './config/merchCatalog.js';
 import { getStoryDialogueUI } from './ui/dialogueBox.js';
 import { createTopToolsAndLightingUI } from './ui/lightingControl.js';
 import { createZoneInfoCardUI } from './ui/zoneInfoCard.js';
@@ -279,13 +283,15 @@ async function boot() {
   const playableRoster = [lyu, lionChar, rabbitChar, mouseChar, redPlayer];
 
   const glyphSample = '中国足球小将十周年探索乐园大事记游园绿茵启航初露锋芒远征巴士星夜坚守首夺金杯留洋远航主场山呼荣耀战旗球星抽卡孵化台叫醒足球小将出发搭档选择就决定是你了进入欢迎回到地图全景俯瞰20172026Click?？·！，';
-  const fontTask = Promise.race([
-    Promise.all([
-      document.fonts.load('400 94px "ZCOOL KuaiLe"', glyphSample),
-      document.fonts.load('400 36px "ZCOOL KuaiLe"', glyphSample),
-    ]).then(() => document.fonts.ready),
-    new Promise(r => setTimeout(r, 1500)),
-  ]).catch(() => {});
+  const fontTask = ACTIVE_FONT_PRESET === 'zcool'
+    ? Promise.race([
+        Promise.all([
+          document.fonts.load('400 94px "ZCOOL KuaiLe"', glyphSample),
+          document.fonts.load('400 36px "ZCOOL KuaiLe"', glyphSample),
+        ]).then(() => document.fonts.ready),
+        new Promise(r => setTimeout(r, 1500)),
+      ]).catch(() => {})
+    : Promise.resolve();
 
   const lyuTask = lyu.load('./models/lyu.glb');
   const lionTask = lionChar.load('./models/brava-lion.glb');
@@ -543,7 +549,7 @@ async function boot() {
   const ZONE04_THUMB_LABELS = {
     recruit: '04-1【远景缩略】2017 一纸招募',
     star_cup: '04-2【远景缩略】2018 星空杯',
-    italy_flip: '04-3【远景缩略】2026 意大利夺冠',
+    italy_flip: '04-3【远景缩略】2026 意大利Sigismondi Cup杯',
     lamasia_2026: '04-4【远景缩略】2026 拉玛西亚',
     pitch: '04-5【远景缩略】2026 Brava 点球',
     espanyol_2026: '04-6【远景缩略】2026 西班牙人',
@@ -634,7 +640,7 @@ async function boot() {
     'z-index:88', 'padding:7px 16px', 'border-radius:999px', 'border:2px solid #3A322C',
     'background:rgba(255,250,238,0.96)', 'color:#3A322C', 'font-size:13px', 'font-weight:800',
     'box-shadow:0 4px 0 #3A322C', 'pointer-events:none', 'opacity:0', 'transition:opacity 0.28s ease',
-    'font-family:"ZCOOL KuaiLe","PingFang SC","Microsoft YaHei",sans-serif',
+    'font-family:var(--font-display)',
   ].join(';');
   document.body.appendChild(homeToastEl);
   let homeToastTimer = 0;
@@ -661,7 +667,7 @@ async function boot() {
     'background:rgba(255,248,226,0.96)', 'color:#3A322C', 'font-size:13px', 'font-weight:800',
     'box-shadow:0 4px 0 #3A322C', 'display:none', 'align-items:center', 'gap:8px',
     'pointer-events:auto', 'cursor:pointer',
-    'font-family:"ZCOOL KuaiLe","PingFang SC","Microsoft YaHei",sans-serif',
+    'font-family:var(--font-display)',
   ].join(';');
   homePortalPromptEl.addEventListener('click', () => {
     if (homeIslandScene.isActive()) exitHomeIsland();
@@ -802,11 +808,13 @@ async function boot() {
   function getBirdsEyePose() {
     const aspect = window.innerWidth / Math.max(1, window.innerHeight);
     const baseZoom = Math.max(0.19, 0.256 * Math.min(1, aspect / 1.45));
+    // 矮横屏的底部导航会盖住南侧营地，给前排车辆留出空间。
+    const shortLandscape = aspect > 1.45 && window.innerHeight <= 500;
     return {
       pitchDeg: 37,
       yawDeg: -7,
-      zoom: baseZoom,
-      target: new THREE.Vector3(2.8, 0.5, 0.4),
+      zoom: baseZoom * (shortLandscape ? 0.94 : 1),
+      target: new THREE.Vector3(2.8, 0.5, shortLandscape ? 3.55 : 0.4),
     };
   }
   function applyWorldDetailLevel(level = 1) {
@@ -913,7 +921,10 @@ async function boot() {
     if (seaBayScene?.root) seaBayScene.root.visible = hubWorldRevealed;
     if (northRailway?.railGroup) northRailway.railGroup.visible = hubWorldRevealed;
     if (plazaPerimeterProps?.root) plazaPerimeterProps.root.visible = false;
-    if (districtGroundsRoot) districtGroundsRoot.visible = hubWorldRevealed;
+    if (districtGroundsRoot) {
+      districtGroundsRoot.visible = hubWorldRevealed;
+      if (isolatingCup || cup2034Scene?.root?.visible) districtGroundsRoot.setDetailLevel?.(1);
+    }
     if (parkSceneryRoot) parkSceneryRoot.visible = hubWorldRevealed;
     if (homePortalGroup) homePortalGroup.visible = false;
     paper.visible = !hubWorldRevealed;
@@ -1000,6 +1011,7 @@ async function boot() {
   let gachaDragMoved = 0;
 
   // 鸟瞰全景预览状态 & 平滑推进过场动画
+  const tourLens = createTourLens();
   let overviewZoom = 0.198;
   const overviewTarget = new THREE.Vector3(2.8, 0, 1.8);
   let overviewDragging = false;
@@ -1045,11 +1057,15 @@ async function boot() {
     );
   }
 
+  // 右侧共享展区讲解卡开关：暂关闭进入展区时自动弹出，完整保留 zoneInfoCard 组件供后续开场导览使用
+  const AUTO_SHOW_ZONE_INFO_CARD = false;
+
   function handleEnterBoat(camMode = 'fp') {
     if (!seaBayScene || seaBayScene.isSailing?.()) return;
     initAudio();
     if (overviewMode) setOverviewMode(false);
     if (inspectingGacha) exitGachaCloseup();
+    zoneInfoCard?.hide?.();
     getStoryDialogueUI().hideDialogue();
     hasMoveTarget = false;
     pendingLockerOpen = false;
@@ -1193,7 +1209,7 @@ async function boot() {
       }
       if (appState === 'roam' && !inspectingGacha) {
         bagUI.setVisible(true);
-        miniMap.setVisible(true);
+        miniMap.setVisible(miniMapPopupOpen);
       }
     }
   }
@@ -1225,8 +1241,17 @@ async function boot() {
     dollyTransition.detailTo = 1;
   }
 
+  let gachaFromMap=false;
+  function leaveGacha() {
+    exitGachaCloseup();
+    if (gachaFromMap) setOverviewMode(true);
+  }
   function enterGachaCloseup() {
-    if (appState !== 'roam') return;
+    if (appState !== 'roam' || inspectingGacha) return;
+    gachaFromMap=overviewMode;
+    activeZoneId='gacha';
+    topTools.setActiveDistrict('gacha');
+
     initAudio();
     if (overviewMode) setOverviewMode(false);
     standUpFromCustomSeat({ nudgeForward: false });
@@ -1263,7 +1288,7 @@ async function boot() {
       topTools.setVisible(true);
       if (!overviewMode) {
         bagUI.setVisible(true);
-        miniMap.setVisible(true);
+        miniMap.setVisible(miniMapPopupOpen);
       }
     }
   }
@@ -1368,7 +1393,7 @@ async function boot() {
       camRig.goalTarget.copy(savedMainParkState.target);
     }
     bagUI.setVisible(true);
-    miniMap.setVisible(true);
+    miniMap.setVisible(miniMapPopupOpen);
     topTools.setVisible(true);
     sfx.pop?.(1);
   }
@@ -1420,7 +1445,32 @@ async function boot() {
   }
 
   let activeZoneId = 'entrance';
-  function handleQuickJump(dest) {
+  let infoZoneId = 'entrance';
+  let enterTentAfterZoom = false;
+  function visitTent() {
+    if (!canRoam() || !dreamSpaceScene?.openTent()) return;
+    hasMoveTarget = false;
+    grantExplorationReward('exp_dream_space', dreamSpaceScene.focusTarget);
+  }
+  if (dreamSpaceScene) dreamSpaceScene.onTentEnter = visitTent;
+  function visitTentFromOverview() {
+    if (!overviewMode || !dreamSpaceScene?.bounceTargets.get('tent')?.visible) return;
+    handleQuickJump('dream_space');
+    zoneInfoCard?.hide?.();
+    enterTentAfterZoom = !overviewMode;
+  }
+  function navigateDistrict(id) {
+    topTools.setPanelOpen(false);
+    if (overviewMode && id==='dream_space' && dreamSpaceScene?.bounceTargets.get('tent')?.visible) {
+      visitTentFromOverview();
+      return;
+    }
+    handleQuickJump(id);
+  }
+  function handleQuickJump(dest, {plaza=false}={}) {
+    topTools.setPanelOpen(false);
+    zoneInfoCard.hide();
+    enterTentAfterZoom = false;
     if (appState !== 'roam' || claimingJersey) return;
     if (dest === 'home_island') {
       zoneInfoCard?.hide?.();
@@ -1449,18 +1499,22 @@ async function boot() {
     }
     if (focusedExhibitId !== prevFocusForVeil) pulseSceneCrossfade();
 
+    if (dest === 'gacha' && !plaza) { enterGachaCloseup(); return; }
     if (dest === 'gacha') {
       setHubWorldVisible(true);
       gachaScene.forceBuilt();
+      playerStore.markStageVisited('gacha');
       topTools.setActiveDistrict?.('gacha');
       activeChar.setPosition(gachaScene.cx - 3.2, gachaScene.cz + 3.0);
       activeChar.faceTowards(1, -1);
       const tgt = computeStageJumpTarget(activeChar.position, gachaScene.focusTarget, gachaCfg?.cam);
       if (fromOverview) setOverviewMode(false, { target: tgt, camPose: gachaCfg?.cam });
       else glideCameraTo({ target: tgt, camPose: gachaCfg?.cam });
-      zoneInfoCard?.show?.('gacha');
+      if (AUTO_SHOW_ZONE_INFO_CARD) zoneInfoCard?.show?.('gacha');
       return;
     }
+
+
 
     if (dest === 'stadium_2034' || dest === 'cup2034') {
       setHubWorldVisible(true);
@@ -1492,7 +1546,7 @@ async function boot() {
       const tgt = new THREE.Vector3(sp.x + 2.4, 0.45, sp.z + 1.4);
       if (fromOverview) setOverviewMode(false, { target: tgt });
       else glideCameraTo({ target: tgt });
-      zoneInfoCard?.show?.('sea_bay');
+      if (AUTO_SHOW_ZONE_INFO_CARD) zoneInfoCard?.show?.('sea_bay');
       return;
     }
 
@@ -1511,8 +1565,8 @@ async function boot() {
       const tgt = computeStageJumpTarget(activeChar.position, focusVec, entry.cfg?.cam);
       if (fromOverview) setOverviewMode(false, { target: tgt, camPose: entry.cfg?.cam });
       else glideCameraTo({ target: tgt, camPose: entry.cfg?.cam });
-      // 窄屏的右侧区域卡会遮住营地展柜的点击面。
-      if (EXHIBIT_IDS.includes(dest) || (dest === 'dream_space' && window.innerWidth < 1380)) zoneInfoCard?.hide?.();
+      // 窄屏给帐篷入口和水池留出完整视野。
+      if (!AUTO_SHOW_ZONE_INFO_CARD || EXHIBIT_IDS.includes(dest) || (dest === 'dream_space' && window.innerWidth < 1380)) zoneInfoCard?.hide?.();
       else zoneInfoCard?.show?.(dest);
     }
   }
@@ -1570,7 +1624,7 @@ async function boot() {
     playerStore,
     onToggleDribble: handleToggleDribble,
     onSwapCharacter: handleSwapCharacter,
-    onOpenGachaCloseup: () => questCenterUI.open('all'),
+    onOpenTasks: () => questCenterUI.open('all'),
     onQuickJump: handleQuickJump,
   });
   bagUI.setDribbleState(dribbleEnabled);
@@ -1578,6 +1632,7 @@ async function boot() {
   const onboardingGuide = createOnboardingGuide({
     playerStore,
     onComplete(res) {
+      if (overviewMode && !gachaUI.isOverlayOpen()) topTools.showTour();
       if (res.granted) {
         bagUI.playTicketGain({
           count: res.count,
@@ -1600,20 +1655,19 @@ async function boot() {
     onJumpStage(stageId) {
       if (gachaUI?.isOverlayOpen?.()) gachaUI.closePackOverlay();
       if (inspectingGacha) exitGachaCloseup();
-      handleQuickJump(stageId);
+      handleQuickJump(stageId,{plaza:stageId==='gacha'});
     },
     onOpenOnboarding() {
       onboardingGuide.open(0);
     },
     onGoGacha() {
-      questCenterUI.close();
-      enterGachaCloseup();
+      if(!gachaUI.isOverlayOpen()) enterGachaCloseup();
     },
     onOpenShare() {
-      shareModal?.open?.();
+      shareModal?.open?.(() => questCenterUI.open());
     },
     onOpenMailbox() {
-      mailboxModal?.open?.();
+      mailboxModal?.open?.(() => questCenterUI.open());
     },
   });
 
@@ -1628,7 +1682,8 @@ async function boot() {
   gachaUI = createGachaSystemUI({
     gachaScene,
     playerStore,
-    onExitCloseup: exitGachaCloseup,
+    onExitCloseup: leaveGacha,
+    onGoPlaza: () => handleQuickJump('gacha',{plaza:true}),
     onCollectionChanged: () => bagUI.refreshBagIcon(),
     onOpenQuestCenter: () => questCenterUI.open('all'),
     onCollectCardShowcase: ({ card, startScreenX, startScreenY, holdForever, onComplete }) => {
@@ -1656,7 +1711,7 @@ async function boot() {
         }
       });
       bagUI.setVisible(true);
-      miniMap.setVisible(true);
+      miniMap.setVisible(miniMapPopupOpen);
       topTools.setVisible(true);
       const defCam = manifest.defaultCamera || { pitchDeg: 52, yawDeg: -32, zoom: 1.06 };
       camRig.goalPitch = defCam.pitchDeg;
@@ -1666,6 +1721,9 @@ async function boot() {
     },
   });
   openStarterPickerRef = (opts = {}) => {
+    focusedExhibitId=null;
+    activeZoneId='entrance';
+    topTools.setActiveDistrict('entrance');
     if (overviewMode) setOverviewMode(false);
     if (inspectingGacha) exitGachaCloseup();
     if (parkFlyover.isActive()) parkFlyover.skip();
@@ -1785,7 +1843,7 @@ async function boot() {
           openStarterPickerRef?.();
         } else {
           bagUI.setVisible(true);
-          miniMap.setVisible(true);
+          miniMap.setVisible(miniMapPopupOpen);
         }
       }
     }
@@ -1880,15 +1938,77 @@ async function boot() {
 
   // 右侧手账贴纸风展区讲解卡片
   const zoneInfoCard = createZoneInfoCardUI({
-    onNextZone: (id) => handleQuickJump(id),
+    hasPier: !!seaBayScene, onNextZone: handleQuickJump,
   });
 
   // 奶油玻璃手账风全园 HUD 工具组
+  // 导览只展开当前场景的陈列，不把玩家传送到展项触发区。
+  const tourPreview = createTourPreview(stages, districtGroundsRoot, starterPicker);
+  const expedition = ZONE04_ORDER.filter(({id}) => {
+  const root = stages[id]?.thumbProxy?.root;
+  return root && !root.userData?.studioHidden;
+}).map(({id, short}) => ({
+    id, title:cfgs[id]?.title?.split('】').pop() || short,
+  }));
+  // The sun and scenery stay in place as the camera pans. Rebuild the 2048px
+// shadow map only when a district opens or closes, then resume normal updates.
+let previousShadowMode, resetTourClock = false;
+function showTourFrame(id, panel, shot, eventId) {
+    if (tourPreview.visit(id)) renderer.shadowMap.needsUpdate = true;
+    tourLens.focus(previewBounds(id, cfgs, seaBayCfg, stages, shot, eventId), panel);
+  }
+  function updateParkTour(dt) {
+    if (!tourLens.active) return;
+    // Pause on the advertised subject, never halfway across an empty path.
+  const stopped = resetTourClock || document.hidden || (topTools.isTourPaused() && tourLens.settled);
+  resetTourClock = false;
+  // Keep reading time independent of physics substeps. Limit jumps on slow GPUs
+  // and don't charge the arrival frame to the time spent viewing the scene.
+  const reading = tourLens.settled;
+  const step = stopped ? 0 : Math.min(dt, reading ? 1 : .32);
+  tourLens.update(perspCam, step, window.innerWidth, window.innerHeight);
+  if (tourPreview.update(step, tourLens.travel)) renderer.shadowMap.needsUpdate = true;
+  topTools.tickTour(step, reading && tourLens.settled);
+}
+function finishParkTour() {
+    tourPreview.end();
+  renderer.shadowMap.autoUpdate = previousShadowMode;
+  renderer.shadowMap.needsUpdate = true;
+    tourLens.end();
+  }
+
+  function startParkTour() {
+    const { curYaw, curPitch, curZoom } = camRig;
+    const previousTarget = camRig.curTarget.clone();
+    if (!overviewMode || dollyTransition.active || curZoom > .3) {
+      setOverviewMode(true, { instant:true, force:true });
+    } else {
+      overviewTarget.copy(previousTarget);
+      overviewZoom = curZoom;
+      overviewShowAllDetails = false;
+      topTools.setExpandAllActive(false);
+      applyWorldDetailLevel(0);
+    }
+    overviewDragging = freeOrbiting = false;
+    freeYaw = camRig.curYaw = camRig.goalYaw = curYaw;
+    freePitch = camRig.curPitch = camRig.goalPitch = curPitch;
+    syncCameraProjection('roam');
+    applyCameraTransform();
+    previousShadowMode = renderer.shadowMap.autoUpdate;
+  renderer.shadowMap.autoUpdate = false;
+  resetTourClock = true;
+  tourLens.start(perspCam, previousTarget, overviewZoom / curZoom);
+  }
+
   let miniMapPopupOpen = false;
   topTools = createTopToolsAndLightingUI({
     renderer,
     lights: { hemi, keyLight, fillLight, rimLight },
     skyAtmosphere,
+    onTourStart: startParkTour,
+    onTourFrame: showTourFrame,
+    onTourEnd: finishParkTour,
+    expedition,
     onToggleOverview: (force) => {
       setOverviewMode(force);
     },
@@ -1913,16 +2033,17 @@ async function boot() {
       setOverviewMode(true, { instant: true });
       portalBootIntro.play();
     },
-    onQuickJump: (dest) => handleQuickJump(dest),
-    onToggleMiniMap: () => { miniMapPopupOpen = !miniMapPopupOpen; },
-    onOpenNotebook: () => bagUI.openNotebook?.(),
+    onQuickJump: navigateDistrict, hasPier: !!seaBayScene,
+    onPrepare: () => zoneInfoCard.hide(),
+    onIntro: () => onboardingGuide.open(0),
+    onToggleMiniMap: value => { miniMapPopupOpen = value ?? !miniMapPopupOpen; },
+
     onOpenStarterPicker: () => openStarterPickerRef?.(),
     onToggleZoneInfo: () => {
       if (overviewMode) return;
       if (zoneInfoCard.isOpen()) zoneInfoCard.hide();
-      else zoneInfoCard.show(activeZoneId);
+      else zoneInfoCard.show(infoZoneId);
     },
-    onOpenQuestCenter: () => questCenterUI.open('all'),
     onOpenShare: () => shareModal?.open?.(),
     onOpenMailbox: () => mailboxModal?.open?.(),
   });
@@ -1931,12 +2052,12 @@ async function boot() {
     gacha: '星光抽卡广场',
     stadium_2034: '2034杯 · 成长看台',
     cup2034: '2034杯 · 成长看台',
-    brand_reserved: '品牌VI展区',
+    brand_reserved: '小将品牌馆',
     dream_space: '军工造梦营',
     sea_bay: '出海码头',
-    trophy_gallery: '奖杯同行展区',
+    trophy_gallery: '荣耀纪念台',
     star_cup: '2018 星空杯',
-    italy_flip: '意大利夺冠',
+    italy_flip: '意大利Sigismondi Cup杯',
     surf_cup: '西班牙冲浪杯',
     recruit: '一纸招募',
     lamasia_2026: '拉玛西亚',
@@ -2036,7 +2157,7 @@ async function boot() {
           detectRadius: 8.2,
         },
         {
-          label: '奖杯同行展示',
+          label: '荣耀纪念台',
           jumpId: 'trophy_gallery',
           x: trophyCfg?.x ?? 9.8,
           z: trophyCfg?.z ?? -5.8,
@@ -2048,7 +2169,7 @@ async function boot() {
           detectRadius: 7.2,
         },
         {
-          label: '品牌VI投票区',
+          label: '小将品牌馆',
           jumpId: 'brand_reserved',
           x: brandCfg.x,
           z: brandCfg.z,
@@ -2109,15 +2230,15 @@ async function boot() {
     },
     onSelectZone(target) {
       const jumpId = typeof target === 'string' ? target : (target?.jumpId || target?.id);
-      if (jumpId) handleQuickJump(jumpId);
+      if(jumpId) navigateDistrict(jumpId);
     },
   });
 
-  // 3D 锚点跟随 01–07 编号徽章气泡标签：大角度俯瞰清晰标出 7 大主题分区（拉近至中景后让位给 EventLabels）
+  // 全景地标跟随 3D 锚点，放大后让位给展项标牌。
   const worldLabels = createWorldLabelsUI({
     camera,
     getCamera: getActiveCamera,
-    isVisible: () => (appState === 'roam' || overviewMode) && (!overviewMode || camRig.curZoom <= 0.36) && !homeIslandScene.isActive() && !inspectingGacha && !gachaUI.isOverlayOpen() && !getStoryDialogueUI().isOpen() && !portalBootIntro.isActive() && !starterPicker.isActive(),
+    isVisible: () => !tourLens.active && (appState === 'roam' || overviewMode) && (!overviewMode || camRig.curZoom <= Math.max(0.36,overviewZoom+0.02)) && !homeIslandScene.isActive() && !inspectingGacha && !gachaUI.isOverlayOpen() && !getStoryDialogueUI().isOpen() && !portalBootIntro.isActive() && !starterPicker.isActive(),
     isOverview: () => overviewMode,
     isTrainRide: () => false,
     getTrainRefPos: () => activeChar.position,
@@ -2128,14 +2249,13 @@ async function boot() {
       { id: 'gacha', num: '02', label: '星光抽卡', x: gachaCfg.x - 2.4, y: 4.6, z: gachaCfg.z, color: '#E59A3C', core: true },
       { id: 'stadium_2034', num: '03', label: '2034杯·成长看台', x: stadium2034Cfg.x, y: 5.0, z: stadium2034Cfg.z - 1.8, color: '#3554A8', core: true },
       { id: 'recruit', num: '04', label: '远征列车', x: 0.0, y: 4.4, z: -18.0, color: '#C26652', core: true },
-      { id: 'brand_reserved', num: '05', label: '品牌VI投票区', x: brandCfg.x, y: 4.3, z: brandCfg.z - 0.5, color: '#7FB7A8', core: true },
-      { id: 'dream_space', num: '06', label: '军工造梦营', x: dreamCfg.x, y: 4.0, z: dreamCfg.z, color: '#6D865A', core: true },
+      { id: 'brand_reserved', num: '05', label: '小将品牌馆', x: brandCfg.x, y: 4.3, z: brandCfg.z - 0.5, color: '#7FB7A8', core: true },
+      { id: 'dream_space', num: '06', label: `军工造梦营 · ${MERCH_CATALOG.length}件联名展`, x: dreamCfg.x, y: 5.05, z: dreamCfg.z, color: '#6D865A', core: true },
       ...(seaBayScene ? [{ id: 'sea_bay', num: '07', label: '出海码头', x: 22.6, y: 4.6, z: -0.6, color: '#3B7BA8', core: true }] : []),
-      { id: 'trophy_gallery', num: '08', label: '奖杯同行展示', x: trophyCfg?.x ?? 9.8, y: 3.1, z: (trophyCfg?.z ?? -5.8) + 0.5, color: '#E0B24C', core: true },
+      { id: 'trophy_gallery', num: '08', label: '荣耀纪念台', x: trophyCfg?.x ?? 9.8, y: 3.1, z: (trophyCfg?.z ?? -5.8) + 0.5, color: '#E0B24C', core: true },
     ],
-    onSelectZone: (z) => {
-      handleQuickJump(z.id);
-    },
+    onSelectZone: z => navigateDistrict(z.id),
+
   });
 
   // 04 远征列车 6 事件 & 2034 赛历多层级地标标牌（中景智能高亮最近点、近景顶部展示完整里程碑碑牌）
@@ -2153,8 +2273,7 @@ async function boot() {
   const exhibitNav = createExhibitNavUI({
     onSelectStation: (id) => handleQuickJump(id),
     onExitFocus: () => {
-      focusedExhibitId = null;
-      hasMoveTarget = false;
+      setOverviewMode(true);
     },
   });
 
@@ -2401,7 +2520,7 @@ async function boot() {
       return;
     }
     bagUI.setVisible(true);
-    miniMap.setVisible(true);
+    miniMap.setVisible(miniMapPopupOpen);
   }
   tutorialOk.addEventListener('click', (e) => { e.stopPropagation(); closeTutorial(); });
   tutorialEl.addEventListener('click', () => closeTutorial());
@@ -2601,6 +2720,8 @@ async function boot() {
       const hits = interactives.length ? raycaster.intersectObjects(interactives, false) : [];
       const hitObj = hits.length > 0 ? hits[0].object : null;
       brandPlazaScene?.setHoverObject?.(hitObj);
+      dreamSpaceScene?.setHoverObject(hitObj);
+      trophyGalleryScene?.setHoverObject?.(hitObj);
       renderer.domElement.style.cursor = hitObj ? 'pointer' : 'default';
     }
   });
@@ -2942,6 +3063,12 @@ async function boot() {
       if (overviewMode && overviewDragMoved < 8) {
         setPointerNDC(e.clientX, e.clientY);
         raycaster.setFromCamera(pointerNDC, getActiveCamera());
+        // 总览点中帐篷时先落到营地，再在营地视角打开展摊。
+        if (dreamSpaceScene?.root.visible && dreamSpaceScene.bounceTargets.get('tent')?.visible
+          && raycaster.intersectObjects(dreamSpaceScene.clickables, false)[0]?.object.userData.dreamAction === 'tent') {
+          visitTentFromOverview();
+          return;
+        }
         const thumbMeshes = ZONE04_IDS
           .map((id) => stages[id]?.thumbProxy?.hitMesh)
           .filter((h) => h && h.visible);
@@ -3013,6 +3140,7 @@ async function boot() {
   }
   window.addEventListener('blur', cancelWindowInput);
   document.addEventListener('visibilitychange', () => {
+  resetTourClock = true;
     if (document.hidden) cancelWindowInput();
   });
 
@@ -3020,6 +3148,7 @@ async function boot() {
   renderer.domElement.addEventListener('wheel', (e) => {
     if (overviewMode) {
       e.preventDefault();
+      if (tourLens.active) return;
       overviewZoom = THREE.MathUtils.clamp(overviewZoom * (e.deltaY > 0 ? 0.90 : 1.11), 0.12, 1.65);
       return;
     }
@@ -3037,42 +3166,50 @@ async function boot() {
     'padding:8px 18px', 'border-radius:999px', 'border:2.2px solid #3A322C',
     'background:rgba(255,250,238,0.95)', 'color:#3A322C', 'font-size:13.5px', 'font-weight:800',
     'box-shadow:0 4px 0 #3A322C, 0 10px 22px rgba(0,0,0,0.18)', 'pointer-events:none',
-    'font-family:"ZCOOL KuaiLe","PingFang SC","Microsoft YaHei",sans-serif',
+    'font-family:var(--font-display)',
   ].join(';');
   document.body.appendChild(trainFPrompt);
 
-  // 自由漫游进入区域时的顶部轻提示条（告知当前正在浏览的板块与看点）
-  const roamZoneToast = document.createElement('div');
-  roamZoneToast.id = 'roam-zone-toast';
-  roamZoneToast.style.cssText = [
-    'position:fixed', 'left:50%', 'top:max(66px,env(safe-area-inset-top,66px))',
-    'transform:translateX(-50%) translateY(-6px)', 'z-index:46', 'pointer-events:none',
-    'padding:6px 16px', 'border-radius:999px', 'border:2px solid #3A322C',
-    'background:rgba(255,250,238,0.94)', 'color:#3A322C', 'font-size:13px', 'font-weight:800',
-    'box-shadow:0 3px 0 #3A322C, 0 8px 18px rgba(0,0,0,0.14)', 'opacity:0',
-    'transition:opacity 0.28s ease, transform 0.28s ease', 'white-space:nowrap',
-    'font-family:"ZCOOL KuaiLe","PingFang SC","Microsoft YaHei",sans-serif',
-  ].join(';');
-  document.body.appendChild(roamZoneToast);
+  // 漫游时更新左上角展区卡，门头和场景中央留给 3D 标牌。
   const ROAM_ZONE_HINTS = [
-    { id: 'entrance', x: entranceCfg.x, z: entranceCfg.z, r: 8.5, text: '📍 正在浏览：入园欢迎站' },
-    { id: 'gacha', x: gachaCfg.x, z: gachaCfg.z, r: 8.5, text: '📍 正在浏览：星光抽卡广场' },
-    { id: 'stadium_2034', x: stadium2034Cfg.x, z: stadium2034Cfg.z, r: 10.5, text: '📍 正在浏览：2034杯成长看台' },
-    { id: 'locker', x: lockerCfg.x, z: lockerCfg.z, r: 5.5, text: '📍 正在浏览：球队温馨更衣室' },
-    { id: 'trophy_gallery', x: trophyCfg?.x ?? 9.8, z: trophyCfg?.z ?? -5.8, r: 8.6, text: '📍 正在浏览：奖杯同行展示区' },
-    { id: 'brand_reserved', x: brandCfg.x, z: brandCfg.z, r: 8.6, text: '📍 正在浏览：品牌VI投票区' },
-    { id: 'dream_space', x: dreamCfg.x, z: dreamCfg.z, r: 8.6, text: '📍 正在浏览：军工造梦大营地' },
-    ...(seaBayScene ? [{ id: 'sea_bay', x: seaBayScene.dockPosW.x, z: seaBayScene.dockPosW.z, r: 8.5, text: '⚓ 军工外海码头' }] : []),
+    { id: 'entrance', x: entranceCfg.x, z: entranceCfg.z, r: 8.5 },
+    { id: 'gacha', x: gachaCfg.x, z: gachaCfg.z, r: 8.5 },
+    { id: 'stadium_2034', x: stadium2034Cfg.x, z: stadium2034Cfg.z, r: 10.5 },
+    { id: 'locker', x: lockerCfg.x, z: lockerCfg.z, r: 5.5 },
+    { id: 'trophy_gallery', x: trophyCfg?.x ?? 9.8, z: trophyCfg?.z ?? -5.8, r: 8.6 },
+    { id: 'brand_reserved', x: brandCfg.x, z: brandCfg.z, r: 8.6 },
+    { id: 'dream_space', x: dreamCfg.x, z: dreamCfg.z, r: 8.6 },
+    ...(seaBayScene ? [{ id: 'sea_bay', x: seaBayScene.dockPosW.x, z: seaBayScene.dockPosW.z, r: 8.5 }] : []),
   ];
   let lastRoamZoneId = '';
-  let roamZoneToastTimer = 0;
 
   window.addEventListener('keydown', (e) => {
     const tag = document.activeElement?.tagName;
-    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+    if (e.code!=='Escape' && ['INPUT','SELECT','TEXTAREA'].includes(tag)) return;
 
+    const dialog=[mailboxModal,shareModal,onboardingGuide,questCenterUI].find(x=>x?.isOpen());
+    if(dialog){
+      if(e.code==='Escape') dialog.close();
+      return;
+    }
+    if (bagUI.isBusy()) {
+      if(e.code==='Escape') bagUI.closeNotebook();
+      return;
+    }
+    if(starterPicker.isActive()) return;
+    if(gachaUI.isOverlayOpen()){
+      if(e.code==='Escape') gachaUI.back();
+      return;
+    }
+    if(inspectingGacha && e.code!=='Escape')return;
     keys.add(e.code);
     if (e.code === 'Escape') {
+      if(zoneInfoCard.isOpen()){zoneInfoCard.hide();return;}
+      if(inspectingGacha){
+        leaveGacha();
+        return;
+      }
+
       if (seatedCustomSeat) { standUpFromCustomSeat(); return; }
       if (customPropFocus) { releaseCustomPropFocus(); return; }
       if (homeIslandScene.isActive()) { exitHomeIsland(); return; }
@@ -3081,11 +3218,7 @@ async function boot() {
       if (topTools.isPanelOpen()) { topTools.setPanelOpen(false); return; }
       if (focusedExhibitId) { focusedExhibitId = null; return; }
       if (overviewMode) { setOverviewMode(false); return; }
-      if (inspectingGacha) {
-        if (gachaUI.isOverlayOpen()) gachaUI.closePackOverlay();
-        else exitGachaCloseup();
-        return;
-      }
+
     }
     if (!e.repeat && appState === 'roam' && !overviewMode && focusedExhibitId && ZONE04_IDS.includes(focusedExhibitId) && !isSceneModalBusy()) {
       if (e.code === 'ArrowLeft') { e.preventDefault(); exhibitNav.step(-1); return; }
@@ -3238,6 +3371,9 @@ async function boot() {
       miniMap.update(1.42);
       syncCameraProjection('roam');
       applyCameraTransform();
+      // QA 暂停的是场景动画，导览操作仍应能改变取景。
+      updateParkTour(Math.max(0, now - lastNow) / 1000);
+      lastNow = now;
       worldLabels.update(activeChar.position);
       f3Debug.update();
       renderer.render(scene, cameraForRender());
@@ -3321,7 +3457,7 @@ async function boot() {
         setOverviewMode(true, { instant: true, force: true });
         if (!qaModeParam && !playerStore.hasGranted('onboarding_guide')) {
           setTimeout(() => {
-            if (!onboardingGuide.isOpen() && !questCenterUI.isOpen()) {
+            if (overviewMode && !topTools.isPanelOpen() && ![onboardingGuide,questCenterUI,shareModal,mailboxModal].some(x=>x?.isOpen()) && !bagUI.isBusy()) {
               onboardingGuide.open(0);
             }
           }, 550);
@@ -3592,10 +3728,17 @@ async function boot() {
     if (boatSailingNow) {
       let throttle = 0;
       let steer = 0;
+      const touch = seaBayScene.getTouchInput?.();
       if (keys.has('KeyW') || keys.has('ArrowUp')) throttle += 1;
       if (keys.has('KeyS') || keys.has('ArrowDown')) throttle -= 1;
       if (keys.has('KeyA') || keys.has('ArrowLeft')) steer += 1;
       if (keys.has('KeyD') || keys.has('ArrowRight')) steer -= 1;
+      if (touch) {
+        throttle += touch.throttle || 0;
+        steer += touch.steer || 0;
+      }
+      throttle = THREE.MathUtils.clamp(throttle, -1, 1);
+      steer = THREE.MathUtils.clamp(steer, -1, 1);
       seaBayScene.setBoatInput({ throttle, steer });
       hasMoveTarget = false;
       moving = false;
@@ -3667,7 +3810,7 @@ async function boot() {
       trainFPrompt.style.display = 'none';
     }
 
-    // 自由漫游区域提示条更新（若当前展区正展示顶部 EventLabels 里程碑碑牌，则让位隐藏以免重叠）
+    // 活跃展项优先，其余区域按漫游半径识别。
     const nearAnyExhibit = exhibitStageEntries.some(({ cfg, inst }) => (
       inst.state !== 'dormant' &&
       Math.hypot(activeChar.position.x - inst.cx, activeChar.position.z - inst.cz) < (cfg.id === 'cup2034' ? 10.5 : (cfg.focusRadius || 5.8))
@@ -3682,34 +3825,24 @@ async function boot() {
       }
       if (curZ && curZ.id !== lastRoamZoneId) {
         lastRoamZoneId = curZ.id;
-        const compactCamp = curZ.id === 'dream_space' && window.innerHeight < 570;
-        roamZoneToast.style.left = compactCamp ? 'calc(50% - 19px)' : '50%';
-        roamZoneToast.textContent = compactCamp ? '点展柜看大图' : curZ.text;
-        roamZoneToast.style.opacity = '1';
-        roamZoneToast.style.transform = 'translateX(-50%) translateY(0)';
-        roamZoneToastTimer = 3.6;
+        if(!focusedExhibitId && activeZoneId!==curZ.id){
+          zoneInfoCard.hide();
+          activeZoneId=curZ.id;
+          topTools.setActiveDistrict(activeZoneId);
+        }
       } else if (!curZ) {
         lastRoamZoneId = '';
       }
-      if (roamZoneToastTimer > 0) {
-        roamZoneToastTimer -= dt;
-        if (roamZoneToastTimer <= 0) {
-          roamZoneToast.style.opacity = '0';
-          roamZoneToast.style.transform = 'translateX(-50%) translateY(-6px)';
-        }
-      }
-    } else {
-      roamZoneToast.style.opacity = '0';
     }
     if (appState === 'roam') {
-      activeChar.root.visible = (cameraMode !== 'first_person' && !isBoatFPCam()) || overviewMode || inspectingGacha;
+      activeChar.root.visible = !tourPreview.active && ((cameraMode !== 'first_person' && !isBoatFPCam()) || overviewMode || inspectingGacha);
     }
-    gachaScene.update(dt, activeChar);
+    gachaScene.update(dt, tourPreview.active ? null : activeChar);
     const nearLocker = Math.hypot(activeChar.position.x - lockerScene.cx, activeChar.position.z - lockerScene.cz) < (lockerCfg.focusRadius || 5.2);
     lockerScene.update(dt, nearLocker);
     let seaBayCam = null;
     for (const inst of modularInteractives) {
-      const resCam = inst.update(dt, appState === 'roam' ? activeChar : null);
+      const resCam = inst.update(dt, appState === 'roam' && !tourPreview.active ? activeChar : null);
       if (inst === seaBayScene && resCam) seaBayCam = resCam;
     }
     northRailway?.update(dt);
@@ -3717,7 +3850,7 @@ async function boot() {
     // 同步奶油玻璃全园 HUD 与按需展开的导览图
     const pickingNow = starterPicker.isActive();
     const inHome = homeIslandScene.isActive();
-    const showTopTools = appState === 'roam' && !inHome && !pickingNow && !inspectingGacha && !gachaUI.isOverlayOpen() && !portalBootIntro.isActive() && !parkFlyover.isActive();
+    const showTopTools = !boatSailingNow && appState === 'roam' && !inHome && !pickingNow && !inspectingGacha && !gachaUI.isOverlayOpen() && !portalBootIntro.isActive() && !parkFlyover.isActive();
     topTools.setVisible(showTopTools);
     if (showTopTools) {
       const visitedCount = (playerStore.profile?.visitedStages || []).length;
@@ -3725,9 +3858,9 @@ async function boot() {
       const serial = playerStore.profile?.serialNo || 'NO.002026';
       topTools.updateStats?.({ serial, collected: visitedCount, total: 16, tickets });
     }
-    const showBagUI = appState === 'roam' && !inHome && !pickingNow && !inspectingGacha && !gachaUI.isOverlayOpen() && !portalBootIntro.isActive() && !parkFlyover.isActive();
+    const showBagUI = showTopTools;
     bagUI.setVisible(showBagUI);
-    const showMiniMap = appState === 'roam' && !inHome && !pickingNow && !inspectingGacha && !gachaUI.isOverlayOpen() && !portalBootIntro.isActive() && !parkFlyover.isActive();
+    const showMiniMap = miniMapPopupOpen && showTopTools;
     miniMap.setVisible(showMiniMap);
     if (showMiniMap) miniMap.update(now * 0.001);
 
@@ -3758,7 +3891,7 @@ async function boot() {
     // 6. 相机目标与专属场景视角微调（支持开屏导览 / 南门选人 / 射门追拍 / 意大利空翻剧情 / 十年大事记低视角扫镜 / 抽卡机放大特写 / 自由探索 Q/E 旋转 / 常规 52° 漫游）
     const flyCam = parkFlyover.update(dt);
     const pickerCam = starterPicker.update(dt);
-    if (overviewMode) {
+    if (overviewMode && !tourLens.active) {
       if (keys.has('KeyQ')) freeYaw += 58 * dt;
       if (keys.has('KeyE')) freeYaw -= 58 * dt;
     }
@@ -3936,7 +4069,7 @@ async function boot() {
       applyCameraTransform();
 
       if (overviewMode && !dollyTransition.active) {
-        const targetDetail = overviewShowAllDetails ? 1 : THREE.MathUtils.smoothstep(camRig.curZoom, 0.30, 0.54);
+        const targetDetail = tourLens.active ? 0 : overviewShowAllDetails ? 1 : THREE.MathUtils.smoothstep(camRig.curZoom, 0.30, 0.54);
         if (Math.abs(targetDetail - worldDetailLevel) > 0.015) {
           applyWorldDetailLevel(targetDetail);
         }
@@ -3972,6 +4105,7 @@ async function boot() {
           );
         }
       }
+      updateParkTour(elapsed);
       worldLabels.update(activeChar.position);
 
       // 04 远征列车 & 2034杯「缩略切换 + 聚焦隔离模式」逐帧同步
@@ -4065,11 +4199,12 @@ async function boot() {
           if (cup2034Scene?.root) cup2034Scene.root.visible = false;
           parkSceneryRoot?.setIsolationFocus?.(null);
         } else {
+          const showCup = tourPreview.cupVisible || worldDetailLevel > 0.25;
           if (stadium2034Scene?.root) {
-            stadium2034Scene.root.visible = !stadium2034Scene.root.userData?.studioHidden && worldDetailLevel <= 0.25;
+            stadium2034Scene.root.visible = !stadium2034Scene.root.userData?.studioHidden && !showCup;
           }
           if (cup2034Scene?.root) {
-            cup2034Scene.root.visible = !cup2034Scene.root.userData?.studioHidden && worldDetailLevel > 0.25;
+            cup2034Scene.root.visible = !cup2034Scene.root.userData?.studioHidden && showCup;
           }
           parkSceneryRoot?.setIsolationFocus?.(null);
         }
@@ -4104,7 +4239,7 @@ async function boot() {
         }
       }
       if (overviewMode) {
-        const showMidPins = uiClear && camRig.curZoom > 0.35;
+        const showMidPins = uiClear && !tourLens.active && camRig.curZoom > 0.35;
         eventLabels.draw(activeCam, null, true, showMidPins, dt, {
           x: camRig.curTarget.x,
           z: camRig.curTarget.z,
@@ -4140,6 +4275,20 @@ async function boot() {
             hudStageId = cfg.id;
           }
         }
+      }
+      const nearTent = uiClear && !overviewMode && canRoam() && dreamSpaceScene?.root.visible
+        && Math.hypot(activeChar.position.x - dreamSpaceScene.cx, activeChar.position.z - dreamSpaceScene.cz) < 8.6;
+      if (enterTentAfterZoom && !dollyTransition.active) {
+        enterTentAfterZoom = false;
+        if (nearTent) visitTent();
+      }
+      dreamSpaceScene?.tentShop?.project(activeCam, nearTent && !dreamSpaceScene.isAlbumOpen);
+      // 站名、说明入口和互动奖励跟随同一展项。只在换站时更新文字。
+      const currentInfo = hudStageId || activeZoneId;
+      if (currentInfo !== infoZoneId) {
+        if (zoneInfoCard.isOpen()) zoneInfoCard.hide();
+        infoZoneId = currentInfo;
+        topTools.setZoneInfo(ZONE04_IDS.includes(infoZoneId) ? 'recruit' : infoZoneId);
       }
       exhibitRewardHUD.sync({
         stageId: hudStageId,

@@ -5,6 +5,7 @@
 
 import { roughLine, subdivide, crayonGrain, rng, FONT } from '../textures.js';
 import { sfx } from '../audio.js';
+import { icon } from '../parkUI/guide.js';
 import { surfMedalArt } from '../scenes/surfCupStory.js';
 
 // 绘制手绘水彩铅笔/蜡笔风「9号蓝白条纹球衣」贴纸画布
@@ -491,76 +492,10 @@ export function makeHandDrawnCardCanvas(cardImg, card = {}, size = 360) {
   return c;
 }
 
-// 绘制右下角极简手绘贴纸风「双肩小背包」图标画布
-function makeBagStickerCanvas(hasItems = false) {
-  const c = document.createElement('canvas');
-  c.width = c.height = 160;
-  const ctx = c.getContext('2d');
-
-  // 白色贴纸衬边
-  ctx.fillStyle = '#FFFDF8';
-  ctx.beginPath();
-  ctx.arc(80, 86, 56, 0, Math.PI * 2);
-  ctx.fill();
-
-  // 顶部提手环
-  roughLine(ctx, subdivide([[63, 44], [68, 26], [92, 26], [97, 44]], 6), {
-    color: '#6E5544', width: 6, passes: 3, jitter: 1.0, seed: 11,
-  });
-
-  // 包身（暖奶油杏黄色蜡笔涂抹）
-  ctx.fillStyle = '#F5C96B';
-  ctx.beginPath();
-  ctx.roundRect(38, 42, 84, 86, 26);
-  ctx.fill();
-
-  // 包盖（柔和天蓝色，呼应小将球衣）
-  ctx.fillStyle = '#82B2E3';
-  ctx.beginPath();
-  ctx.roundRect(38, 42, 84, 40, [24, 24, 14, 14]);
-  ctx.fill();
-
-  // 前小口袋
-  ctx.fillStyle = '#FCE6A6';
-  ctx.beginPath();
-  ctx.roundRect(50, 88, 60, 32, 12);
-  ctx.fill();
-
-  // 皮扣带
-  ctx.fillStyle = '#D97A54';
-  ctx.beginPath();
-  ctx.roundRect(73, 68, 14, 22, 5);
-  ctx.fill();
-
-  // 彩铅手抖轮廓描边
-  const bodyPts = [];
-  for (let i = 0; i <= 24; i++) {
-    const a = (i / 24) * Math.PI * 2;
-    bodyPts.push([80 + Math.cos(a) * 43, 85 + Math.sin(a) * 44]);
-  }
-  roughLine(ctx, bodyPts, { color: '#3B3530', width: 4.8, passes: 3, jitter: 1.2, seed: 19 });
-  roughLine(ctx, subdivide([[39, 78], [62, 83], [98, 83], [121, 78]], 8), {
-    color: '#3B3530', width: 4.2, passes: 2, jitter: 1.0, seed: 20,
-  });
-
-  // 若背包已有收集物，在前袋画一颗可爱的小红星贴纸标记（不放生硬数字红点！）
-  if (hasItems) {
-    ctx.fillStyle = '#EA5B47';
-    ctx.beginPath();
-    for (let i = 0; i < 10; i++) {
-      const a = -Math.PI / 2 + (i * Math.PI) / 5;
-      const rad = i % 2 ? 4.5 : 10.5;
-      const px = 80 + Math.cos(a) * rad, py = 104 + Math.sin(a) * rad;
-      i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
-    }
-    ctx.closePath();
-    ctx.fill();
-  }
-
-  crayonGrain(ctx, 160, 160, 0.16, 29);
-  return c;
+function dockIcon(art, label) {
+  return `<span class="pk-medal"><img alt="" draggable="false" src="${icon(art)}"></span>
+          <span class="pk-ribbon">${label}</span>`;
 }
-
 // 绘制手绘贴纸风「带球跑切换」小足球图标（按键 Space / B）
 function makeDribbleStickerCanvas(active = false) {
   const c = document.createElement('canvas');
@@ -771,7 +706,7 @@ function drawHandDrawnRays(ctx, W, H, frameSeed, pulse = 1.0) {
   });
 }
 
-export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCharacter, onOpenGachaCloseup, onQuickJump }) {
+export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCharacter, onOpenTasks, onQuickJump }) {
   // 注入专属极简手账风样式
   const style = document.createElement('style');
   style.textContent = `
@@ -816,7 +751,7 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
       animation: bagSquash 0.52s cubic-bezier(0.34, 1.56, 0.64, 1);
     }
 
-    /* 左下角珊瑚橙「抽卡」贴纸按钮 + 柔和纸片快捷导览（严格对齐参考图1左下角样式） */
+    /* 左下角抽卡与任务 */
     .left-dock-bar {
       position: fixed;
       left: max(18px, env(safe-area-inset-left, 18px));
@@ -913,20 +848,6 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
       filter: drop-shadow(0 5px 10px rgba(72, 56, 32, 0.22));
       transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.24s ease;
     }
-    .gacha-coral-btn .gc-aura {
-      position: absolute;
-      inset: -12px;
-      border-radius: 26px;
-      background: radial-gradient(circle, rgba(252, 214, 114, 0.56) 0%, rgba(252, 214, 114, 0.16) 52%, rgba(252, 214, 114, 0) 76%);
-      opacity: 0.28;
-      transform: scale(0.92);
-      transition: opacity 0.25s ease, transform 0.28s ease;
-      pointer-events: none;
-    }
-    .gacha-coral-btn.has-tickets .gc-aura {
-      opacity: 0.68;
-      animation: gachaAuraBreath 2.4s ease-in-out infinite;
-    }
     .gacha-coral-btn:hover,
     .gacha-coral-btn:focus-visible {
       transform: translateY(-4px) scale(1.06);
@@ -935,62 +856,6 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
     }
     .gacha-coral-btn:active {
       transform: translateY(-1px) scale(0.97);
-    }
-    .gacha-coral-btn:hover .gc-aura,
-    .gacha-coral-btn:focus-visible .gc-aura {
-      opacity: 1;
-      transform: scale(1.1);
-    }
-    .gacha-coral-btn .gc-edge-fx {
-      position: absolute;
-      inset: -16px;
-      width: calc(100% + 32px);
-      height: calc(100% + 32px);
-      pointer-events: none;
-      opacity: 0.22;
-      transform: scale(0.92);
-      transition: opacity 0.24s ease, transform 0.26s cubic-bezier(0.34, 1.56, 0.64, 1);
-    }
-    .gacha-coral-btn.has-tickets .gc-edge-fx {
-      opacity: 0.72;
-      animation: gachaRaysTwinkle 2.2s ease-in-out infinite;
-    }
-    .gacha-coral-btn:hover .gc-edge-fx,
-    .gacha-coral-btn:focus-visible .gc-edge-fx {
-      opacity: 1;
-      transform: scale(1.06);
-    }
-    .gacha-coral-btn .gc-cards-img {
-      position: absolute;
-      left: 50%;
-      top: 0;
-      width: 96%;
-      height: auto;
-      transform: translateX(-50%) translateY(2px);
-      transition: transform 0.26s cubic-bezier(0.34, 1.56, 0.64, 1);
-      pointer-events: none;
-      z-index: 1;
-    }
-    .gacha-coral-btn:hover .gc-cards-img,
-    .gacha-coral-btn:focus-visible .gc-cards-img {
-      transform: translateX(-50%) translateY(-6px) rotate(-3deg) scale(1.05);
-    }
-    .gacha-coral-btn .gc-pocket-img {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      pointer-events: none;
-      z-index: 2;
-    }
-    @keyframes gachaAuraBreath {
-      0%, 100% { opacity: 0.45; transform: scale(0.95); }
-      50% { opacity: 0.85; transform: scale(1.08); }
-    }
-    @keyframes gachaRaysTwinkle {
-      0%, 100% { opacity: 0.48; transform: scale(0.96); }
-      50% { opacity: 0.92; transform: scale(1.04); }
     }
     .gacha-coral-btn .gc-ticket-dot {
       position: absolute;
@@ -1110,7 +975,7 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
       62%  { transform: scale(0.90, 1.18) rotate(4deg); }
       100% { transform: scale(1) rotate(0deg); }
     }
-    .bag-sticker-btn canvas, .mini-sticker-btn canvas {
+    .mini-sticker-btn canvas {
       width: 100%;
       height: 100%;
       display: block;
@@ -1412,12 +1277,13 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
     if (modal.classList.contains('open')) renderBagSlots();
   });
 
-  // 1. 右下角手绘小背包贴纸按钮 + 带球跑贴纸 + 伙伴切换贴纸
+  // 同一套徽章底座，背包和抽卡使用手册对应的小物件。
   const bagBtn = document.createElement('button');
   bagBtn.className = 'bag-sticker-btn';
   bagBtn.type = 'button';
   bagBtn.title = '打开手账小背包';
   bagBtn.setAttribute('aria-label', '打开收集小背包');
+  bagBtn.innerHTML = dockIcon('bag', '背包');
   document.body.appendChild(bagBtn);
 
   const dribbleBtn = document.createElement('button');
@@ -1434,120 +1300,32 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
   swapBtn.setAttribute('aria-label', '切换操控角色');
   document.body.appendChild(swapBtn);
 
-  // 左下角手绘感「抽卡」卡袋按钮 + 星章集换任务气泡 + 5大核心板块快捷导览胶囊
+  // 券数与可领取任务分别显示，按钮沿用原有的跳转和飞券目标。
   const leftDock = document.createElement('div');
   leftDock.className = 'left-dock-bar';
   leftDock.innerHTML = `
-    <button type="button" class="gacha-coral-btn" id="dock-gacha-btn" title="进入3D球星抽卡孵化台" aria-label="抽卡">
-      <span class="gc-aura"></span>
-      <svg class="gc-edge-fx" viewBox="0 0 110 118" fill="none" aria-hidden="true">
-        <path d="M84 12 L88 21" stroke="#C8A252" stroke-width="4.2" stroke-linecap="round"/>
-        <path d="M95 19 L89 27" stroke="#C8A252" stroke-width="4.2" stroke-linecap="round"/>
-        <path d="M101 30 L92 33" stroke="#C8A252" stroke-width="4.2" stroke-linecap="round"/>
-        <circle cx="15" cy="19" r="3.4" fill="#D4AC56"/>
-        <path d="M90 88 L93 95 L100 98 L93 101 L90 108 L87 101 L80 98 L87 95 Z" fill="#FBE187"/>
-      </svg>
-      <img class="gc-cards-img" src="./ui/gacha_cards.png" alt="" draggable="false" />
-      <img class="gc-pocket-img" src="./ui/gacha_pocket.png" alt="抽卡" draggable="false" />
+    <button type="button" class="gacha-coral-btn" id="dock-gacha-btn" title="抽卡与任务" aria-label="抽卡与任务">
+      ${dockIcon("packs", "抽卡与任务")}
       <span class="gc-ticket-dot" id="dock-ticket-dot">1</span>
     </button>
-    <div class="left-dock-stack">
-      <button type="button" class="star-quest-pill" id="dock-star-quest-pill" title="打开公园七大板块导览"><span id="dock-star-count" style="display:none">0</span>🗺 板块导览 · 8 大去处</button>
-      <div class="quick-nav-pills" id="quick-nav-pills">
-        <button type="button" class="qnav-pill" data-jump="entrance">🚪 入园口</button>
-        <button type="button" class="qnav-pill" data-jump="gacha">🎰 星光抽卡台</button>
-        <button type="button" class="qnav-pill" data-jump="stadium_2034">🏟 2034赛场</button>
-        <button type="button" class="qnav-pill" data-jump="locker">👕 更衣室</button>
-        <button type="button" class="qnav-pill" data-jump="brand_reserved">🤝 同行者大道</button>
-        <button type="button" class="qnav-pill" data-jump="dream_space">✨ 造梦空间</button>
-        <button type="button" class="qnav-pill" data-jump="sea_bay">⚓ 出海码头</button>
-      </div>
-    </div>
   `;
   leftDock.addEventListener('pointerdown', (e) => e.stopPropagation());
   document.body.appendChild(leftDock);
-
-  const starQuestPop = document.createElement('div');
-  starQuestPop.className = 'star-quest-popover';
-  starQuestPop.id = 'star-quest-popover';
-  starQuestPop.innerHTML = `
-    <div class="sq-head"><span>🗺 公园七大板块导览</span><button type="button" id="sq-close" style="border:none;background:none;font-size:16px;cursor:pointer;color:#3A322C;">✕</button></div>
-    <div class="sq-sub">点击任一板块立即前往漫游探索，体验全部微缩机关与彩蛋！</div>
-    <div class="sq-list" id="sq-list"></div>
-  `;
-  starQuestPop.addEventListener('pointerdown', (e) => e.stopPropagation());
-  document.body.appendChild(starQuestPop);
-
-  const STAR_MILESTONES = [
-    { year: 'GATE',    title: '入园欢迎拱门',   dest: 'entrance' },
-    { year: 'HUB',     title: '星光射门扭蛋塔', dest: 'gacha' },
-    { year: '2034',    title: '苏州 2034 成长看台', dest: 'stadium_2034' },
-    { year: 'ROOM',    title: '球队温馨更衣室', dest: 'locker' },
-    { year: 'HONOR',   title: '同行者奖杯大道', dest: 'brand_reserved' },
-    { year: 'DREAM',   title: '军工造梦大营地', dest: 'dream_space' },
-    { year: 'SEA',     title: '军工外海出海码头', dest: 'sea_bay' },
-    { year: 'HOME',    title: '我的小将家园岛', dest: 'home_island' },
-  ];
-
-  function renderStarQuestList() {
-    const inv = playerStore.profile?.inventory || [];
-    const listEl = starQuestPop.querySelector('#sq-list');
-    listEl.innerHTML = '';
-    STAR_MILESTONES.forEach((m) => {
-      const done = inv.some((x) => x.id === `chronicle_${m.year}`);
-      const row = document.createElement('button');
-      row.type = 'button';
-      row.className = 'sq-row' + (done ? ' done' : '');
-      row.innerHTML = `<span><b>${m.year}</b> · ${m.title}</span><span>${done ? '✓ 已得星' : '前往 →'}</span>`;
-      row.onclick = (e) => {
-        e.stopPropagation();
-        sfx.pop?.(1);
-        starQuestPop.classList.remove('open');
-        onQuickJump?.(m.dest);
-      };
-      listEl.appendChild(row);
-    });
-  }
-
-  starQuestPop.querySelector('#sq-close').onclick = () => starQuestPop.classList.remove('open');
-  leftDock.querySelector('#dock-star-quest-pill').addEventListener('click', (e) => {
-    e.stopPropagation();
-    sfx.pop?.(1);
-    renderStarQuestList();
-    starQuestPop.classList.toggle('open');
-  });
-  leftDock.querySelectorAll('.qnav-pill[data-jump]').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      sfx.pop?.(1);
-      starQuestPop.classList.remove('open');
-      onQuickJump?.(btn.dataset.jump);
-    });
-  });
 
   const gachaBtnEl = leftDock.querySelector('#dock-gacha-btn');
   gachaBtnEl.addEventListener('click', (e) => {
     e.stopPropagation();
     sfx.boing?.(1);
-    starQuestPop.classList.remove('open');
-    onOpenGachaCloseup?.();
+    onOpenTasks?.();
   });
 
   function refreshBagIcon() {
-    const hasItems = (playerStore.profile?.inventory?.length || 0) > 0;
-    bagBtn.innerHTML = '';
-    bagBtn.appendChild(makeBagStickerCanvas(hasItems));
     const tickets = playerStore.getGachaTickets?.() ?? 0;
     const dotEl = leftDock.querySelector('#dock-ticket-dot');
     if (dotEl) {
       dotEl.textContent = String(tickets);
       dotEl.style.display = tickets > 0 ? 'flex' : 'none';
     }
-    const starCount = playerStore.getChronicleStampsCount?.() ?? 0;
-    const scEl = leftDock.querySelector('#dock-star-count');
-    if (scEl) scEl.textContent = String(starCount);
-    if (starQuestPop.classList.contains('open')) renderStarQuestList();
-    gachaBtnEl.classList.toggle('has-tickets', tickets > 0);
   }
   playerStore.onChange?.(() => refreshBagIcon());
   function setDribbleState(isOn) {
@@ -1616,10 +1394,10 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
         ? `<div class="bag-slot collected"><img src="${surfMedalDataURL}" alt="西班牙冲浪杯冠军奖章"/><span class="slot-name">冲浪杯奖章</span></div>`
         : `<div class="bag-slot"><span class="slot-empty">🌊</span><span class="slot-name" style="color:#ACA499">冲浪杯待领</span></div>`,
       hasScarf
-        ? `<div class="bag-slot collected"><img class="wide-sticker" src="${scarfDataURL}" alt="2014级意大利夺冠围巾"/><span class="slot-name">冠军围巾</span></div>`
+        ? `<div class="bag-slot collected"><img class="wide-sticker" src="${scarfDataURL}" alt="2014级意大利Sigismondi Cup围巾"/><span class="slot-name">冠军围巾</span></div>`
         : `<div class="bag-slot"><span class="slot-empty">🧣</span><span class="slot-name" style="color:#ACA499">冠军围巾待领</span></div>`,
       hasTrophy
-        ? `<div class="bag-slot collected"><img src="${trophyDataURL}" alt="2014级意大利冠军奖杯"/><span class="slot-name">冠军奖杯</span></div>`
+        ? `<div class="bag-slot collected"><img src="${trophyDataURL}" alt="2014级意大利Sigismondi Cup奖杯"/><span class="slot-name">冠军奖杯</span></div>`
         : `<div class="bag-slot"><span class="slot-empty">🏆</span><span class="slot-name" style="color:#ACA499">冠军奖杯待领</span></div>`,
       hasJersey
         ? `<div class="bag-slot collected"><img src="${jerseyDataURL}" alt="蓝白条纹球衣"/><span class="slot-name">小将蓝白球衣</span></div>`
@@ -1950,7 +1728,7 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
     const scarfCanvas = makeHandDrawnScarfCanvas(360, img);
     playItemShowcase({
       canvas: scarfCanvas,
-      title: '获得「2014级意大利夺冠围巾」！',
+      title: '获得「2014级意大利Sigismondi Cup围巾」！',
       subtitle: grantedTicket ? '已收藏到小背包 · 获赠抽卡券 +1' : '已收藏到小背包',
       startScreenX,
       startScreenY,
@@ -2115,6 +1893,7 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
     playSurfShowcase,
     playCardShowcase,
     playTicketGain,
+    closeNotebook() { if(modal.classList.contains('open'))modal.querySelector('.bag-close-btn').click(); },
     isBusy() { return busy || modal.classList.contains('open'); },
   };
 }

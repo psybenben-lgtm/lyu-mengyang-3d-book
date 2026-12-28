@@ -37,10 +37,10 @@ class LocalPlayerAdapter {
     return null;
   }
 
-  async saveProfile(profile) {
+  async saveProfile(profile, strict = false) {
     try {
       localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
-    } catch (_) {}
+    } catch (err) { if (strict) throw err; }
     return profile;
   }
 
@@ -59,12 +59,13 @@ class CloudPlayerAdapter {
     const r = await fetch(`${this.endpoint}/profile?uid=${encodeURIComponent(uid)}`);
     return r.ok ? r.json() : null;
   }
-  async saveProfile(profile) {
+  async saveProfile(profile, strict = false) {
     const r = await fetch(`${this.endpoint}/profile`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(profile),
     });
+    if(strict && !r.ok) throw new Error('Profile write failed');
     return r.ok ? r.json() : profile;
   }
   async claimSerialNumber(uid) {
@@ -425,10 +426,44 @@ export class PlayerStore {
     };
   }
 
+  // 一次抽卡只提交一次存档。体验拆包不计入抽数或收藏。
+  async drawPack(card, finish) {
+    if (!this.profile) await this.init();
+    if (this.drawing) throw new Error('Draw in progress');
+    if (this.getGachaTickets() < 1) return 'preview';
+    this.drawing=true;
+    try {
+      const p=this.profile;
+      const stats={...p.stats,gachaTickets:p.stats.gachaTickets-1,gachaDraws:(p.stats.gachaDraws||0)+1};
+      const inventory=p.inventory.slice();
+      const id='card_'+card.id;
+      const idx=inventory.findIndex(x=>x.category==='gacha_card'&&(x.id===id||x.meta?.cardId===card.id));
+      const foil={finish:finish.key,finishRank:finish.rank};
+      if(idx<0){
+        inventory.push({id,name:card.name,category:'gacha_card',acquiredAt:new Date().toISOString(),
+          meta:{cardId:card.id,image:card.cardImg,grade:card.grade,packId:card.packId||'animal_series',...foil}});
+      }else{
+        const prev=inventory[idx];
+        if(!prev.meta?.finish||finish.rank>(prev.meta.finishRank??0))
+          inventory[idx]={...prev,meta:{...prev.meta,...foil}};
+        stats.stardust=(stats.stardust||0)+1;
+        if(stats.stardust>=STARDUST_PER_TICKET){
+          stats.stardust-=STARDUST_PER_TICKET;
+          stats.gachaTickets++;
+        }
+      }
+      await this.adapter.saveProfile({...p,stats,inventory},true);
+      Object.assign(p,{stats,inventory});
+      this.emit();
+      return idx<0?'new':'repeat';
+    }finally{ this.drawing=false; }
+  }
+
   // 消耗 1 张抽卡券（若券已用完则返回 false，前端仍可降级为体验抽卡不卡流程）
   async consumeGachaTicket() {
     if (!this.profile) await this.init();
     const cur = this.profile.stats.gachaTickets || 0;
+    if (cur <= 0) return false;
     this.profile.stats.gachaDraws = (this.profile.stats.gachaDraws || 0) + 1;
     if (cur > 0) {
       this.profile.stats.gachaTickets = cur - 1;

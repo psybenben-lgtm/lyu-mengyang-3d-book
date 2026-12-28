@@ -25,6 +25,10 @@
 .event-pin:not([data-phase=open]) .exhibit-ticket[data-layout=paws] h2 time.year-only b {font-size:.94em;padding-block:.34em}
 .event-pin:not([data-phase=open]) .exhibit-ticket[data-layout=paws] h2 time:not(.year-only) span::before {content:none}
 .event-pin:not([data-phase=open]) .exhibit-ticket[data-layout=paws] .event-subject {font-size:max(.8em,11px);letter-spacing:.01em}
+@media (min-width:720px) {
+  .event-pin[data-phase=open][data-stage=italy_flip] .exhibit-ticket[data-layout=paws] {max-width:min(92vw,38em)}
+  .event-pin[data-phase=open][data-stage=italy_flip] .exhibit-ticket[data-layout=paws] .exhibit-event {white-space:nowrap;max-width:none}
+}
 .event-pin[data-phase=open] .exhibit-ticket[data-layout=paws] h2 time {gap:0;letter-spacing:0}
 @media (max-height:500px) and (orientation:landscape) {
   .event-pin[data-phase=open] .exhibit-ticket[data-layout=paws] h2 time {

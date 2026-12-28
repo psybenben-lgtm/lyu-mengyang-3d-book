@@ -13,21 +13,18 @@ const UI_FONT = '"PingFang SC", "Microsoft YaHei UI", "Hiragino Sans GB", "Noto 
 const STEPS = [
   {
     tag: '入园欢迎',
-    title: '欢迎来到足球小将十周年乐园',
-    desc: '点击园区里的任意展区，就能走进故事现场互动打卡，重温十年绿茵历程。',
-    gift: '',
+    title: '欢迎来到小将十周年探索乐园！',
+    desc: '点地图上的路牌进入展区，也可以从左上角「导览」找到每一站。',
   },
   {
     tag: '逛展集券',
-    title: '逛展区，集抽卡券',
-    desc: '每次完成展区互动都能点亮记录并获赠抽卡券；在每个展区里都能直接看到收集进度。',
-    gift: '',
+    title: '探索展区，收集回忆！',
+    desc: '每完成一次展区互动，就能点亮一段专属记录，还能获得抽卡券奖励！',
   },
   {
     tag: '入园见面礼',
-    title: '入园见面礼已备好',
-    desc: '收下这 5 张抽卡券，随时点击左下角入口即可前往星光抽卡台抽取纪念球星卡。',
-    gift: `完成指引可领 +${ONBOARDING_TASK.reward} 张抽卡券`,
+    title: '您的入园见面礼已送达！',
+    desc: '领取后，点左下角「抽卡与任务」前往抽卡台。',
   },
 ];
 
@@ -109,6 +106,7 @@ export function createOnboardingGuide({ playerStore, onComplete } = {}) {
       line-height: 1.7;
       color: #574B41;
       margin: 0 6px 18px;
+      white-space: pre-line;
     }
     .ob-gift-pill {
       display: inline-block;
@@ -203,18 +201,14 @@ export function createOnboardingGuide({ playerStore, onComplete } = {}) {
 
   function render() {
     const s = STEPS[stepIdx];
+    root.dataset.step=stepIdx;
     const alreadyDone = playerStore?.hasGranted?.(ONBOARDING_TASK.id);
     root.querySelector('#ob-badge').textContent = s.tag;
-    root.querySelector('#ob-title').textContent = s.title;
-    root.querySelector('#ob-desc').textContent = s.desc;
+    root.querySelector('#ob-title').textContent = stepIdx===2 && alreadyDone?'欢迎再来逛逛！':s.title;
+    root.querySelector('#ob-desc').textContent = stepIdx===2 && alreadyDone?'见面礼已领取。点「导览」随时查看各站介绍。':s.desc;
 
     const giftEl = root.querySelector('#ob-gift-pill');
-    if (s.gift || alreadyDone) {
-      giftEl.style.display = 'inline-block';
-      giftEl.textContent = alreadyDone ? '已领取入园见面礼（5 张抽卡券）' : s.gift;
-    } else {
-      giftEl.style.display = 'none';
-    }
+    giftEl.style.display = 'none';
 
     const prevBtn = root.querySelector('#ob-prev-btn');
     const nextBtn = root.querySelector('#ob-next-btn');
@@ -265,6 +259,10 @@ export function createOnboardingGuide({ playerStore, onComplete } = {}) {
       return;
     }
     const nextBtn = root.querySelector('#ob-next-btn');
+    if(nextBtn.disabled)return;
+    if(playerStore.hasGranted(ONBOARDING_TASK.id)){close();onComplete?.({granted:false});return;}
+    nextBtn.disabled=true;
+    try {
     const rect = nextBtn.getBoundingClientRect();
     const res = await playerStore.grantExplorationTask(ONBOARDING_TASK.id, ONBOARDING_TASK.reward);
     if (res.granted) {
@@ -278,6 +276,9 @@ export function createOnboardingGuide({ playerStore, onComplete } = {}) {
       startScreenX: rect.left + rect.width * 0.5,
       startScreenY: rect.top + rect.height * 0.5,
     });
+    } catch(err) {
+      root.querySelector('#ob-desc').textContent='领取失败，请稍后重试。';
+    } finally { nextBtn.disabled=false; }
   });
 
   return {

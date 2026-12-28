@@ -1,6 +1,6 @@
 // ============================================================================
 // 足球小将十周年 · 3 大卡组统一配置注册表（唯一数据源：cardPacks.js）
-// - 收录 3 个完整卡组共 37 张实体球星卡（小动物系列 9 张 + 14系列 14 张 + 09-10系列 14 张）
+// - 收录 3 个完整卡组共 37 张实体球星卡（小动物全明星典藏卡 9 张 + 2014级夺冠纪念典藏卡 14 张 + 09-10级小将纪念典藏卡 14 张）
 // - 同组卡面共享组内统一卡背；跨系列重名自动格式化为「系列-人物名」便于区分
 // - 内置 4 档卡面闪卡特效（经典 / 金光 / 炫彩光 / 镭射光），无概率公示文案
 // ============================================================================
@@ -35,8 +35,8 @@ const RAW_PACKS = [
   {
     id: 'animal_series',
     shortTag: '小动物',
-    name: '小动物系列',
-    subtitle: '萌趣动物小将典藏卡 · 共 9 张',
+    name: '小动物全明星典藏卡',
+    subtitle: '共 9 张',
     badge: '共 9 张',
     status: 'ready',
     packFrontImg: './assets/gacha/packs/animals/pack_front.webp',
@@ -59,8 +59,8 @@ const RAW_PACKS = [
   {
     id: 'series_14',
     shortTag: '14系列',
-    name: '14系列',
-    subtitle: '2014 夺冠荣耀系列 · 共 14 张',
+    name: '2014级夺冠纪念典藏卡',
+    subtitle: '共 14 张',
     badge: '共 14 张',
     status: 'ready',
     packFrontImg: './assets/gacha/packs/series14/pack_front.webp',
@@ -88,8 +88,8 @@ const RAW_PACKS = [
   {
     id: 'series_0910',
     shortTag: '09-10',
-    name: '09-10系列',
-    subtitle: '2009-2010 黄金创始一代 · 共 14 张',
+    name: '09-10级小将纪念典藏卡',
+    subtitle: '共 14 张',
     badge: '共 14 张',
     status: 'ready',
     packFrontImg: './assets/gacha/packs/series0910/pack_front.webp',

@@ -1,4 +1,5 @@
 import { MERCH_CATALOG as items } from '../config/merchCatalog.js';
+import { buildMerchStall } from './merchStall.js';
 import './merchGallery.css';
 
 const icon = path => '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5">' + path + '</svg>';
@@ -12,8 +13,9 @@ export function createMerchGallery({onClose}={}) {
   dialog.className='merch-gallery';
   dialog.setAttribute('aria-label','小将 × 军工联名图册');
   dialog.innerHTML=`
-    <div class="merch-layout">
-      <div class="merch-stage">
+    <div class="merch-layout" hidden>
+      <button type="button" class="merch-back">${icon('<path d="M15 5l-7 7 7 7"/>')}返回展摊</button>
+      <div class="merch-stage"><span class="merch-counter"></span>
         <div class="merch-picture">
           <img class="merch-hd" draggable="false" alt="">
           <span class="merch-status" role="status"></span>
@@ -22,24 +24,48 @@ export function createMerchGallery({onClose}={}) {
         <button type="button" class="merch-nav merch-next" aria-label="下一件">${icon('<path d="M9 5l7 7-7 7"/>')}</button>
       </div>
       <section class="merch-info">
-        <div class="merch-kicker"><span aria-hidden="true">★</span> 小将 × 军工</div>
         <div class="merch-copy" aria-live="polite" aria-atomic="true">
-          <div class="merch-meta"><span class="merch-type"></span><span class="merch-counter"></span></div>
           <h2></h2>
-          <p class="merch-desc"></p>
+          <div class="merch-pair" role="group" aria-label="切换同款商品" hidden></div>
           <div class="merch-views" role="group" aria-label="切换商品视角"></div>
         </div>
         <button class="merch-zoom" type="button"></button>
       </section>
       <nav class="merch-strip" aria-label="选择联名产品"></nav>
-      <button type="button" class="merch-close" aria-label="关闭图册" autofocus>${icon('<path d="m6 6 12 12M6 18 18 6"/>')}</button>
-    </div>`;
+    </div>
+    <button type="button" class="merch-close" aria-label="关闭展馆" autofocus>${icon('<path d="m6 6 12 12M6 18 18 6"/>')}</button>`;
   document.body.append(dialog);
   const el=selector=>dialog.querySelector(selector);
   const picture=el('.merch-picture'), status=el('.merch-status'),strip=el('.merch-strip');
-  const zoomButton=el('.merch-zoom'),closeButton=el('.merch-close'),viewsBox=el('.merch-views');
+  const zoomButton=el('.merch-zoom'),closeButton=el('.merch-close'),viewsBox=el('.merch-views'),pairBox=el('.merch-pair');
   let index=0,renderId=0,zoomed=false,dx=0,dy=0,gesture,returnFocus;
   let img=el('.merch-hd');
+  const layout=el('.merch-layout'), back=el('.merch-back');
+  const stall=buildMerchStall(items, enterDetail);
+  dialog.prepend(stall);
+  const aisle=el('.merch-aisle');
+  let scrollTop=0, origin=null;
+  function enterDetail(i,button){
+    scrollTop=aisle.scrollTop;
+    origin=button;
+    stall.hidden=true;
+    layout.hidden=false;
+    dialog.setAttribute('aria-label','联名单品详情');
+    show(i);
+    back.focus({preventScroll:true});
+  }
+  function showStall(){
+    ++renderId;
+    gesture=null;
+    zoom(false);
+    delete dialog.dataset.product;
+    dialog.setAttribute('aria-label','小将 × 军工 · 文创先行展摊——合作产品展示');
+    layout.hidden=true;
+    stall.hidden=false;
+    aisle.scrollTop=scrollTop;
+    origin?.focus({preventScroll:true});
+  }
+  back.onclick=showStall;
   const thumbs=items.map((p,i)=>{
     const b=document.createElement('button');
     b.type='button';
@@ -71,7 +97,7 @@ export function createMerchGallery({onClose}={}) {
   function zoom(on){
     zoomed=on;dx=dy=0;
     dialog.classList.toggle('is-zoomed',on);
-    zoomButton.innerHTML=on?reduceIcon+'返回图册':zoomIcon+'放大看细节';
+    zoomButton.innerHTML=on?reduceIcon+'还原大小':zoomIcon+'放大看细节';
     zoomButton.setAttribute('aria-pressed',String(on));
     place();
   }
@@ -116,19 +142,55 @@ export function createMerchGallery({onClose}={}) {
     });
   }
 
+  // 哥哥款/弟弟款毛绒玩具与毛绒挂件共用同一组展示，详情内可直接切换另一件。
+  function renderPair(item){
+    pairBox.innerHTML='';
+    const ids=item.pair?.ids;
+    pairBox.hidden=!ids||ids.length<2;
+    if(pairBox.hidden)return;
+    const tabs=document.createElement('div');
+    tabs.className='merch-pair-tabs';
+    ids.forEach(id=>{
+      const targetIndex=items.findIndex(x=>x.id===id);
+      if(targetIndex<0)return;
+      const target=items[targetIndex];
+      const b=document.createElement('button');
+      b.type='button';
+      b.className='merch-pair-tab';
+      b.title=target.name;
+      b.setAttribute('aria-current',String(target.id===item.id));
+      const t=new Image();
+      t.src=target.preview;t.alt='';t.draggable=false;
+      const txt=document.createElement('span');
+      txt.textContent=target.pair?.role||target.shortTitle;
+      b.append(t,txt);
+      b.onclick=()=>{if(target.id!==item.id)show(targetIndex);};
+      tabs.append(b);
+    });
+    pairBox.append(tabs);
+  }
+
   function show(i){
     index=wrap(i);
     const item=items[index], ticket=++renderId;
     gesture=null;
     zoom(false);
     dialog.dataset.product=item.id;
-    el('.merch-type').textContent=item.category;
     el('.merch-counter').textContent=fmt(index+1)+' / '+items.length;
-    el('h2').textContent=item.name;
-    el('.merch-desc').textContent=item.desc;
+    const h2=el('.merch-info h2');
+    h2.innerHTML='';
+    const seriesSpan=document.createElement('span');
+    seriesSpan.className='merch-h2-series';
+    seriesSpan.textContent=item.series;
+    const titleSpan=document.createElement('span');
+    titleSpan.className='merch-h2-main';
+    titleSpan.textContent=item.shortTitle;
+    h2.append(seriesSpan,titleSpan);
+    el('.merch-info').scrollTop=0;
     thumbs.forEach((b,k)=>b.setAttribute('aria-current',String(k===index)));
     const thumb=thumbs[index];
     strip.scrollLeft=thumb.offsetLeft+thumb.offsetWidth/2-strip.clientWidth/2;
+    renderPair(item);
     renderViews(item,ticket);
     loadPhoto(item.views[0].src,ticket,item.name);
   }
@@ -139,6 +201,7 @@ export function createMerchGallery({onClose}={}) {
   closeButton.onclick=()=>dialog.close();
   dialog.addEventListener('cancel',e=>{
     if(zoomed){e.preventDefault();zoom(false);}
+    else if(!layout.hidden){e.preventDefault();showStall();}
   });
   dialog.addEventListener('close',()=>{
     renderId++;
@@ -153,6 +216,7 @@ export function createMerchGallery({onClose}={}) {
     if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();
   });
   dialog.addEventListener('keydown',e=>{
+    if(layout.hidden)return;
     if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
       e.preventDefault();
       show(index+(e.key==='ArrowRight'?1:-1));
@@ -185,12 +249,15 @@ export function createMerchGallery({onClose}={}) {
   });
   picture.addEventListener('lostpointercapture',()=>{gesture=null;});
   return {
-    open(i=0){
+    open(i){
       if(!dialog.open){
         returnFocus=document.activeElement;
+        origin=null;scrollTop=0;
+        showStall();
         dialog.showModal();
+        aisle.scrollTop=0;
       }
-      show(i);
+      if(Number.isInteger(i))enterDetail(i,null);
     },
     isOpen:()=>dialog.open,
     dispose(){renderId++;resize.disconnect();dialog.remove();}

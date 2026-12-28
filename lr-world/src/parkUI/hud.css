@@ -1,0 +1,219 @@
+/* 游戏视野。尺寸按可用视口和安全区计算，不随 3D 镜头缩放。 */
+:root {
+  --pk-top:max(17px,env(safe-area-inset-top));
+  --pk-edge:max(20px,env(safe-area-inset-left));
+  --pk-right:max(20px,env(safe-area-inset-right));
+  --pk-bottom:max(23px,env(safe-area-inset-bottom));
+  --pk-tool:clamp(46px,5.9vh,56px);
+  --pk-gap:clamp(10px,.86vw,16px);
+  --pk-object:clamp(98px,12.6vh,122px);
+  --pk-mini:clamp(52px,6.4vh,62px);
+  --pk-map-height:clamp(42px,5.2vh,52px);
+  --pk-type:clamp(15px,1.85vh,18px);
+  --pk-jade:#175e53;
+  --pk-seam:#fff6db;
+  --pk-enamel:linear-gradient(#258b77,#177361);
+  --pk-cap:linear-gradient(#fffdf4,#fff6df);
+  --pk-ring:0 3px 8px #113d383d;
+}
+
+/* 左右两侧独立排版。奖励紧接站名，交互热区仅落在按钮上。 */
+body .expo-hud .hud-top {
+  top:var(--pk-top); left:var(--pk-edge); right:var(--pk-right);
+  align-items:flex-start;
+}
+.pk-left-stack { display:flex; flex-direction:column; gap:13px; align-items:flex-start }
+body .expo-hud :is(.hud-top-right,.hud-top-left,.hud-social-group) {
+  display:flex; gap:var(--pk-gap); flex-wrap:nowrap; pointer-events:none;
+}
+body .expo-hud .hud-top-right {
+  position:absolute; top:0; right:0; padding-right:calc(var(--pk-tool) + var(--pk-gap));
+}
+body .expo-hud :is(.hud-top-left,.hud-top-right) button,body #sound-btn,
+body button.mini-sticker-btn {
+  box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center;
+  border:2px solid #276e60; border-radius:99px; background:var(--pk-cap);
+  box-shadow:var(--pk-ring);
+  color:#174e45; cursor:pointer; filter:none; padding:0;
+  transition:transform .17s ease,filter .15s ease,opacity .23s ease;
+}
+body .expo-hud :is(.hud-top-left,.hud-top-right) button,body #sound-btn {
+  position:relative; width:var(--pk-tool); height:var(--pk-tool);
+  gap:6px; font:800 var(--pk-type)/1 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;
+  white-space:nowrap; pointer-events:auto;
+}
+body #sound-btn { position:fixed; right:var(--pk-right); top:var(--pk-top); z-index:35 }
+body .expo-hud .hud-top svg,body #sound-btn svg { width:61%; height:61% }
+body .expo-hud .hud-top svg[stroke] { stroke:currentColor }
+body .expo-hud .hud-labeled-btn span:not(.hud-btn-badge) { display:none }
+body #sound-btn path:not(.mute-slash) { stroke:currentColor }
+body #sound-btn path[fill] { fill:currentColor }
+body .expo-hud .hud-top :is(#pk-guide-btn,#btn-overview-mode,#btn-hud-zone-info) {
+  width:auto; padding:0 16px 0 10px;
+}
+body .expo-hud .hud-top :is(#pk-guide-btn,#btn-overview-mode),
+body .expo-hud #btn-lighting-panel.active,body button.dribble-btn[aria-pressed=true] {
+  color:#fffdf1; background:var(--pk-enamel);
+  border-color:var(--pk-jade); box-shadow:var(--pk-ring);
+}
+body .expo-hud .hud-top #pk-guide-btn {
+  padding-left:6px; padding-right:19px; gap:7px; font-size:calc(var(--pk-type) + 2px);
+}
+.pk-medal::before {
+  content:""; position:absolute; inset:3px; border:1px dashed #efffd49c; border-radius:inherit; pointer-events:none;
+}
+body .expo-hud #pk-guide-btn img {
+  width:calc(var(--pk-tool) + 2px); height:calc(var(--pk-tool) - 1px);
+  transform:translateY(-3px) rotate(-5deg); filter:drop-shadow(0 2px 2px #16332680); z-index:1;
+}
+body .expo-hud #btn-overview-mode svg { width:calc(var(--pk-tool) * .56) }
+body .expo-hud #pk-guide-btn[aria-expanded=true] { filter:brightness(.87); transform:translateY(2px) }
+body .expo-hud .hud-top #btn-hud-zone-info { padding-left:6px; padding-right:13px; gap:6px }
+#btn-hud-zone-info img { width:calc(var(--pk-tool) - 10px); height:calc(var(--pk-tool) - 10px); object-fit:contain }
+#btn-hud-zone-info span { display:grid; text-align:left; gap:3px }
+#btn-hud-zone-info strong { font-size:calc(var(--pk-type) - 1px); color:#473220; font-weight:800 }
+#btn-hud-zone-info small { font-size:.75em; font-weight:700; color:#276754; letter-spacing:.075em }
+#btn-hud-zone-info small::after {
+  content:""; display:inline-block; width:.4em; height:.4em; margin-left:5px;
+  border:solid currentColor; border-width:2px 2px 0 0; transform:translateY(-.08em) rotate(45deg);
+}
+body .pk-left-stack .ex-reward-hud { position:static; max-width:min(268px,80vw); z-index:auto }
+body .pk-left-stack .ex-reward-pill {
+  background:#fffae9; border-color:#bd8645; color:#55371f; box-shadow:0 2px 0 #9f692f,0 4px 8px #68431e33;
+}
+body .pk-left-stack .single-pill {
+  pointer-events:none; padding:4px 11px 4px 6px; gap:5px; white-space:normal;
+}
+body .pk-left-stack .ex-single-star:not(.lit) {
+  width:24px; height:21px; font-size:0; background:transparent url(./ticket.webp) center/contain no-repeat;
+}
+body:has(.pk-guide:not([hidden]),.minimap-wrap.visible) .pk-left-stack .ex-reward-hud,
+body .expo-hud:not(.visible) .pk-left-stack .ex-reward-hud { display:none }
+body .expo-hud #btn-mailbox .hud-btn-badge,body #dock-gacha-btn .gc-ticket-dot {
+  position:absolute; left:auto; right:-6px; top:-6px; height:21px; min-width:21px;
+  padding:0 4px; box-sizing:border-box; border-radius:99px; border:1px solid #fff8db; background:#c8412b;
+  color:#fff; box-shadow:0 2px 4px #5d221c38; font:850 12px/17px system-ui; text-align:center;
+}
+
+/* 两枚主入口使用深色织带和浅色包边，保留卡券数、可领提示、飞入动画。 */
+body .left-dock-bar { left:var(--pk-edge); bottom:var(--pk-bottom) }
+body .left-dock-bar #dock-gacha-btn,body button.bag-sticker-btn {
+  width:var(--pk-object); height:var(--pk-object); padding:0; overflow:visible;
+  background:transparent; border:0; box-shadow:none; filter:none; border-radius:48%;
+}
+body button.bag-sticker-btn { right:var(--pk-right); bottom:var(--pk-bottom) }
+.pk-medal {
+  position:absolute; inset:5% 6% 7%; border-radius:50%; pointer-events:none;
+  border:3px solid var(--pk-seam); box-shadow:inset 0 4px 0 #92dac7,0 3px 0 1px #174e47,0 6px 12px #203c354a;
+  background:var(--pk-grain),radial-gradient(ellipse at 43% 28%,#338784,#185b60 73%);
+  background-blend-mode:soft-light;
+}
+#dock-gacha-btn .pk-medal {
+  background:var(--pk-grain),radial-gradient(ellipse at 45% 37%,#ffde76,#efa240 76%);
+  box-shadow:inset 0 4px 0 #ffefa1,0 3px 0 1px #a35631,0 6px 12px #73321a50;
+}
+.pk-medal::before { inset:5px; border-color:#fffdcfc9; border-width:1.5px }
+.pk-medal img {
+  position:absolute; left:50%; top:-14%; width:102%; height:102%; object-fit:contain;
+  transform:translateX(-50%); filter:drop-shadow(0 2px 1px #56341488) saturate(1.17) contrast(1.05);
+}
+#dock-gacha-btn .pk-medal img { transform:translateX(-50%) rotate(-8deg); width:99%; height:99%; top:-12% }
+.pk-ribbon {
+  position:absolute; left:50%; transform:translateX(-50%); bottom:0; min-width:78%;
+  box-sizing:border-box; padding:.29em .84em .34em; border:2px solid var(--pk-seam); border-radius:18px;
+  background:var(--pk-grain),var(--pk-enamel); background-blend-mode:soft-light;
+  color:#fffefa; box-shadow:inset 0 2px 1px #fff8d33b,0 3px 0 #174e47,0 5px 7px #17322645;
+  text-shadow:0 1.5px 1px #093b34; white-space:nowrap; letter-spacing:.08em;
+  font:900 var(--pk-type)/1.13 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif; pointer-events:none;
+}
+#dock-gacha-btn .pk-ribbon {
+  background:var(--pk-grain),linear-gradient(#de5938,#b2321e); text-shadow:0 1.5px 1px #7c1f14;
+  letter-spacing:.02em; padding-inline:.73em; box-shadow:inset 0 2px 1px #ffc67a66,0 3px 0 #90371d,0 5px 7px #84352140;
+}
+body #dock-gacha-btn .gc-ticket-dot {
+  right:1%; top:1%; min-width:1.75em; height:1.75em; font-size:calc(var(--pk-type) - 1px); line-height:1;
+}
+body #dock-gacha-btn.pk-claim::before {
+  content:""; position:absolute; z-index:3; width:10px; height:10px; left:0; bottom:23%;
+  border-radius:50%; border:2px solid #fff5d6; background:#ef4826; box-shadow:0 2px 2px #872b203d;
+}
+body button.mini-sticker-btn {
+  width:var(--pk-mini); height:var(--pk-mini); bottom:var(--pk-bottom);
+}
+body button.mini-sticker-btn.dribble-btn { right:calc(var(--pk-right) + var(--pk-object) + var(--pk-gap)) }
+body button.mini-sticker-btn.swap-btn { right:calc(var(--pk-right) + var(--pk-object) + var(--pk-gap)*2 + var(--pk-mini)) }
+body button.mini-sticker-btn canvas { pointer-events:none; width:132%; height:132%; flex:none; transform:translateY(-3%) }
+body.pk-overview .mini-sticker-btn { display:none }
+body .mini-sticker-btn[aria-pressed=true]::after {
+  content:""; width:19%; height:19%; position:absolute; right:-2%; bottom:0; border-radius:50%;
+  border:2px solid #fffbe9; background:#ffb832; box-shadow:0 1px 2px #58351f88;
+}
+body :is(.bag-sticker-btn,.mini-sticker-btn,#dock-gacha-btn):active { transform:translateY(2px) scale(.96) }
+
+/* 全景地标。高度固定，实际宽度交给投影避让逻辑读取。 */
+.world-labels-layer {
+  position:fixed; inset:0; pointer-events:none; z-index:12; overflow:hidden; transition:opacity .25s ease;
+}
+.world-label-pill {
+  position:absolute; left:0; top:0; display:inline-flex; align-items:center; cursor:pointer;
+  pointer-events:auto; user-select:none; font-family:var(--font-display); letter-spacing:.2px;
+}
+.world-label-pill::before,.world-label-pill::after {
+  content:""; position:absolute; left:calc(50% + var(--pin-shift,0px)); transform:translateX(-50%); pointer-events:none;
+}
+body .world-labels-layer button.world-label-pill {
+  height:var(--pk-map-height); box-sizing:border-box; gap:6px; padding:0 .88em 0 2px;
+  background:var(--pk-cap);
+  border:2px solid #39796b; border-radius:40px; color:#413121; font-weight:850;
+  font-size:calc(var(--pk-type) + 1px); white-space:nowrap;
+  box-shadow:var(--pk-ring);
+  transition:opacity .22s,filter .14s;
+}
+body .world-label-pill img {
+  width:calc(var(--pk-map-height) - 2px); height:calc(var(--pk-map-height) - 2px);
+  object-fit:contain; margin-top:-5px; pointer-events:none; filter:drop-shadow(0 2px 1px #6f3f1a40) saturate(1.17);
+}
+body .world-label-pill::before { bottom:-10px; border:8px solid transparent; border-bottom:0; border-top:9px solid #39796b }
+body .world-label-pill::after { bottom:-6px; border:6px solid transparent; border-bottom:0; border-top:7px solid #fff6df }
+body .world-labels-layer button.world-label-pill:is(:hover,:focus-visible) {
+  background:var(--pk-enamel); color:#fffdf2; z-index:4;
+}
+body .world-label-pill:is(:hover,:focus-visible)::after { border-top-color:#177361 }
+body .world-labels-layer button.pk-compact { width:var(--pk-map-height); padding:0; justify-content:center }
+body .world-label-pill.pk-compact span { display:none }
+
+@media(max-height:520px),(max-width:820px) {
+  :root {
+    --pk-top:max(10px,env(safe-area-inset-top)); --pk-bottom:max(14px,env(safe-area-inset-bottom));
+    --pk-edge:max(13px,env(safe-area-inset-left)); --pk-right:max(13px,env(safe-area-inset-right));
+    --pk-type:13px; --pk-gap:8px; --pk-tool:39px; --pk-object:72px; --pk-mini:42px; --pk-map-height:34px;
+  }
+  body .expo-hud .hud-top :is(#pk-guide-btn,#btn-overview-mode,#btn-hud-zone-info) { padding-inline:5px 10px; gap:3px }
+  body .expo-hud .hud-top #pk-guide-btn { padding-inline:4px 12px; gap:4px }
+  #btn-hud-zone-info small { font-size:10px }
+  body .pk-left-stack .single-pill { font-size:11px; padding-block:2px }
+  body .world-labels-layer button.world-label-pill { gap:3px; padding-right:.6em; font-size:13px }
+  body .world-labels-layer button.pk-compact { padding:0 }
+  body .expo-hud #btn-mailbox .hud-btn-badge { min-width:18px; height:18px; line-height:14px; font-size:10px; padding-inline:3px }
+  .pk-ribbon { padding-block:.26em; font-size:12px }
+  #dock-gacha-btn .pk-ribbon { padding-inline:.5em }
+  body #dock-gacha-btn.pk-claim::before { width:8px; height:8px; left:-4px }
+}
+@media(max-width:600px) {
+  body .expo-hud .hud-top-left { flex-direction:column; align-items:flex-start; gap:12px }
+  body .expo-hud .hud-top #btn-hud-zone-info { padding-right:10px }
+  body .pk-left-stack { gap:10px }
+  body:has(.pk-guide:not([hidden]),.minimap-wrap.visible,.light-popover.open,.zone-info-card.open)
+    :is(#btn-hud-zone-info,.pk-left-stack .ex-reward-hud) { visibility:hidden }
+}
+@media(max-width:580px) {
+  body .expo-hud #btn-overview-mode svg { display:none }
+  body .expo-hud .hud-top #btn-overview-mode { padding-inline:10px }
+}
+@media(max-width:380px) {
+  :root { --pk-tool:35px; --pk-gap:6px; --pk-edge:max(9px,env(safe-area-inset-left)); --pk-right:max(9px,env(safe-area-inset-right)) }
+}
+@media(max-width:340px) {
+  body .expo-hud .hud-top #pk-guide-btn { padding-inline:2px 8px; gap:2px; font-size:13px }
+  body .expo-hud .hud-top #btn-overview-mode { padding-inline:7px }
+}

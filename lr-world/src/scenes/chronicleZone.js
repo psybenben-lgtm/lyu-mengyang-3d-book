@@ -491,7 +491,7 @@ export class ChronicleZone {
       year: '2024', title: '荣耀战旗', sub: '',
       dx: 17.2, dz: -11.6, padW: 5.1, padD: 4.2, shape: 'drop', rotDeg: -22, rgbA: '246, 184, 134', rgbB: null,
       speaker: '荣誉掌旗手', speakerColor: '#C8483C',
-      storyHtml: '红金战旗猎猎飘扬！前面东北高地就是 <b class="hl">2026 意大利夺冠空翻主秀场</b> 啦，快去找孟新艺看后空翻并领围巾吧~',
+      storyHtml: '红金战旗猎猎飘扬！前面东北高地就是 <b class="hl">2026 意大利Sigismondi Cup杯主秀场</b> 啦，快去找孟新艺看后空翻并领围巾吧~',
     },
   ];
 
@@ -1473,7 +1473,7 @@ export class ChronicleZone {
         }
 
         const caption = activeIdx === 8
-          ? '★ 2026 · 意大利夺冠空翻主秀场'
+          ? '★ 2026 · 意大利Sigismondi Cup杯主秀场'
           : `★ ${ChronicleZone.NODE_DEFS[activeIdx].year} · ${ChronicleZone.NODE_DEFS[activeIdx].title}`;
         this.tourBarEl.querySelector('#ch-year-pill').textContent = caption;
 

@@ -40,14 +40,20 @@ export function buildAlbum(parent, pages) {
     frame.rotation.z = -.095 * side;
     box(frame,cream,0,0,0,.72,.615,.021,.012);
     const leftPrint = pages[1]?.img ?? pages[0].standArt;
+    const windowSpec = side < 0 ? pages[1]?.frame : pages[0].frame;
     const photo = loader.load(side < 0 && leftPrint ? leftPrint : pages[0].img, fitPrint);
     photo.colorSpace = THREE.SRGBColorSpace;
-    // Fit the whole documentary photo inside the same printed area, including corner credits.
+    // A yearbook can specify a panoramic frame. Other prints use the whole photo.
     const print = new THREE.PlaneGeometry(.656,.46);
     const picture = piece(frame,print,new THREE.MeshBasicMaterial({map:photo,toneMapped:false,alphaTest:.1}),0,.027,.014);
     if (photo.image) fitPrint(photo);
     function fitPrint(tex) {
-      const aspect = tex.image.width / tex.image.height;
+      let aspect = tex.image.width / tex.image.height;
+      if (windowSpec?.ratio > aspect) {
+        tex.repeat.y = aspect / windowSpec.ratio;
+        tex.offset.y = windowSpec.align === 'top' ? 1 - tex.repeat.y : 0;
+        aspect = windowSpec.ratio;
+      }
       picture.scale.set(Math.min(1, aspect * .46 / .656), Math.min(1, .656 / .46 / aspect), 1);
     }
     box(frame,gold,0,.279,.023,.26,.075,.017,.009).rotation.z = .14 * side;

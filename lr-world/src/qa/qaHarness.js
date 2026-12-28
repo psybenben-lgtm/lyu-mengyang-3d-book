@@ -378,6 +378,7 @@ export async function runQAHarness(qaMode, ctx) {
   } else if (qaMode === 'entrance') {
     focusStageQA('entrance', false);
   } else if (qaMode === 'stadium_2034') {
+    applyWorldDetailLevel(1);
     cup2034Scene.forceBuilt();
     cup2034Scene.mountChapter?.(6);
     cup2034Scene.book?.show?.(6);
@@ -385,6 +386,7 @@ export async function runQAHarness(qaMode, ctx) {
     stadium2034Scene.forceBuilt(2026);
     focusStageQA('stadium_2034', false);
     stadium2034Scene.forceBuilt(2026);
+    applyWorldDetailLevel(1);
   } else if (qaMode === 'brand_reserved') {
     focusStageQA('brand_reserved', true);
   } else if (qaMode === 'dream_space') {

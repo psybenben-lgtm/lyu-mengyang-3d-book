@@ -1,0 +1,285 @@
+@import './hud.css';
+
+:root{
+ --pk-ink:#543b29;--pk-green:#37725f;--pk-grain:url(./grain.webp);
+ --pk-warm:linear-gradient(#fffbeb,#f5e3be);
+ --pk-accent:linear-gradient(#90d8b8,#5db393);
+ --pk-paper:linear-gradient(165deg,#fffbee 12%,#fbefd6 90%);
+ --pk-depth:inset 0 2px 2px #ffffff9c,inset 0 -2px 3px #b9803926,0 3px 0 #c6a576,0 5px 10px #57371238;
+ --pk-raised:inset 0 2px 3px #ffffff70,inset 0 -3px 4px #18634621,0 4px 0 #398568,0 7px 10px #71451830;
+}
+body .gacha-root :is(.gc-pill,.gc-glass-pill,.gc-act-btn,.gc-arrow-btn,.gc-pack-dot),
+body :is(.ob-card,.qc-sheet,.mb-card,.sh-card,.zone-info-card,.bag-notebook-sheet,.brand-preview-info,.light-popover,.pedestal-sheet) :is(.ob-btn-sec,.sh-btn,.zic-btn-voice,.lp-preset-btn,.qc-act-btn.secondary,.mb-ghost-btn,.mb-exp-btn,.ped-series-tab),
+body .exhibit-nav-layer button,body .sp-roster-pills .sp-pill,body .merch-layout .merch-nav{
+ box-sizing:border-box;color:var(--pk-ink)!important;border:1px solid #d8bb89!important;background:var(--pk-grain),var(--pk-warm)!important;
+ background-blend-mode:soft-light!important;box-shadow:var(--pk-depth)!important;border-radius:24px!important;
+ font-weight:750;cursor:pointer;letter-spacing:.02em;text-shadow:none!important;font-family:inherit;
+}
+body .sp-roster-pills .sp-pill.active,body .gacha-root .gc-pack-dot.active{
+ background:var(--pk-grain),var(--pk-accent)!important;background-blend-mode:soft-light!important;border-color:#589d7a!important;color:#173e32!important;box-shadow:var(--pk-raised)!important}
+.pk-guide,.pk-tour{pointer-events:auto;position:fixed;top:calc(var(--pk-top) + var(--pk-tool) + 13px);padding:16px;color:var(--pk-ink);box-sizing:border-box;max-height:calc(100dvh - var(--pk-top) - var(--pk-tool) - 35px);overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+.pk-guide{left:var(--pk-edge);width:min(416px,92vw)}
+.pk-tour{right:var(--pk-right);width:min(310px,90vw)}
+/* 地图工具窗只用一道绿边和柔和投影，不继承手账弹窗的缝线和厚底。 */
+body .pk-guide,body #lighting-popover {
+  background:#fffaf0; color:#443728; border:2px solid #418674; border-radius:20px;
+  box-shadow:0 6px 18px #214d4029;
+}
+body :is(.pk-guide,.pk-tour) button {
+  border:1px solid #d6dccd; border-radius:20px; background:#fffef8; color:#294e44;
+  font-family:inherit; font-weight:750; cursor:pointer;
+}
+body :is(.pk-guide,.pk-tour) button:hover { background:#edf5ea }
+body .pk-grid .dock-btn.is-active,body .pk-guide [data-guide=tour],body .pk-tour [data-guide=go] {
+  color:white; border-color:transparent; background:#197761;
+}
+body .pk-guide [data-guide=tour]:hover,body .pk-tour [data-guide=go]:hover { background:#136552 }
+body :is(.pk-guide,.pk-tour) .pk-heading [data-guide=close] {
+  border:none; background:#e9f0e6; color:#2a6253;
+}
+/* 单道薄荷边和暖纸面，主操作与进度使用同一种绿色。 */
+body .expo-hud .pk-tour {
+  --tour-ink:#224e42; --tour-green:#197761;
+  background:linear-gradient(156deg,#fffef6,#fff5df);
+  border:2px solid #478e78; border-radius:24px 24px 28px 24px;
+  box-shadow:0 4px 0 #367962,0 9px 18px #263f322e;
+  padding:13px 15px 15px;
+}
+.pk-tour .pk-heading { min-height:46px; gap:7px }
+.pk-tour .pk-heading strong { line-height:1.25; color:var(--tour-ink) }
+.pk-tour .pk-heading small { color:#48695f; font-variant-numeric:tabular-nums; white-space:nowrap; font-weight:700 }
+body .pk-tour .pk-heading img {
+  width:45px; height:45px; padding:2px; box-sizing:border-box; transform:rotate(-6deg);
+  background:radial-gradient(ellipse at 50% 55%,#ffdf8c 15%,#ffedb8 61%,transparent 64%);
+}
+body .pk-tour .pk-actions button {
+  padding:9px 2px; min-height:36px; box-shadow:0 2px 0 #d7c9a7;
+  color:#4f4533; background:#fffef8; border:1px solid #e2d7bd; white-space:nowrap;
+}
+body .pk-tour .pk-actions [data-guide=go] {
+  flex:1.14; color:#fff; background:linear-gradient(#30967b,var(--tour-green)); border:none;
+  box-shadow:0 2px 0 #105b4a;
+}
+body .pk-tour .pk-actions button:active { box-shadow:none }
+.pk-tour .pk-playback { display:flex; align-items:center; gap:9px; margin:0 0 9px }
+body .pk-tour [data-guide=pause] {
+  background:transparent; border:0; display:flex; align-items:center; justify-content:center; gap:5px;
+  color:var(--tour-green); padding:4px 3px; min-height:32px; font-size:12px;
+}
+.pk-playback button::before {
+  content:""; height:11px; width:4px; border-inline:3px solid currentColor; border-radius:1px; box-sizing:content-box;
+}
+.pk-playback button[aria-pressed=true]::before {
+  border:6px solid transparent; border-left:10px solid currentColor; border-right:none; width:0; height:0;
+}
+.pk-track { position:relative; flex:1; margin:0 8px; border-radius:6px; height:5px; background:#e2e8d7; contain:layout }
+.pk-track i { display:block; position:relative; height:100%; background:#45a586; border-radius:inherit }
+.pk-track i::after {
+  content:""; position:absolute; right:0; top:50%; transform:translate(50%,-50%);
+  width:18px; height:18px; background:url('./football.webp') center / contain no-repeat;
+}
+body[data-tour] :is(.left-dock-bar,.bag-sticker-btn,.mini-sticker-btn) {visibility:hidden}
+
+.pk-heading,.pk-actions{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.pk-heading strong{font-size:17px;flex:1}
+.pk-heading img{width:42px;height:42px;object-fit:contain}
+.pk-heading button{width:32px;height:32px;font-size:20px}
+.pk-tour p{min-height:3.2em;font-size:14px;line-height:1.6;margin:8px 0 2px}
+.pk-actions button{font-size:13px;padding:8px 5px;flex:1}
+.pk-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0 18px}
+body .pk-guide .dock-btn{display:flex;padding:5px 8px;gap:6px;font-size:14px;align-items:center;justify-content:flex-start;transform:none}
+.pk-grid img{width:32px;height:32px;object-fit:contain}
+body .minimap-wrap{top:calc(var(--pk-top) + var(--pk-tool) + 14px);left:var(--pk-edge)}
+body .light-popover{top:calc(var(--pk-top) + var(--pk-tool) + 14px);max-height:calc(100dvh - var(--pk-top) - var(--pk-tool) - 34px);overflow:auto;overscroll-behavior:contain;right:var(--pk-right);touch-action:pan-y}
+body .ob-backdrop .ob-card,body .qc-backdrop .qc-sheet,body .mb-backdrop .mb-card,body .sh-backdrop .sh-card,body .zone-info-card.zone-info-card,body .sp-bottom-card.sp-bottom-card,body .brand-logo-preview .brand-preview-layout,body .gacha-root .ped-main-grid{
+ background:var(--pk-grain),var(--pk-paper)!important;background-blend-mode:soft-light!important;color:var(--pk-ink);border-radius:26px!important;
+ border:6px solid #82c4a8!important;outline:1.5px dashed #fffae0;outline-offset:-4px;
+ box-shadow:0 3px 0 1px #4d9179,0 10px 30px #3d2a1638,inset 0 1px 5px #9b733d44!important
+}
+body :is(.ob-backdrop,.qc-backdrop,.sh-backdrop,.mb-backdrop,.bag-notebook-modal){background:rgba(44,50,35,.39)!important;backdrop-filter:blur(4px)!important}
+body :is(.ob-card,.qc-sheet,.sh-card,.mb-card){box-sizing:border-box;max-height:calc(100dvh - 36px)!important;max-width:calc(100vw - 38px)!important;overscroll-behavior:contain}
+body .ob-backdrop .ob-card{padding:24px 30px 16px;overflow:auto;width:min(435px,94vw)}
+body .ob-badge:before,body :is(.qc-title,.mb-title,.sh-title):before{content:'';background:var(--pk-illustration) center/contain no-repeat;display:inline-block;vertical-align:middle;width:36px;height:36px;margin:-5px 7px -3px 0}
+.ob-backdrop{--pk-illustration:url(./gate.webp)}
+.ob-backdrop[data-step="1"]{--pk-illustration:url(./guide.webp)}
+.ob-backdrop[data-step="2"],.qc-sheet{--pk-illustration:url(./ticket.webp)}
+.mb-card{--pk-illustration:url(./envelope.webp)}.sh-card{--pk-illustration:url(./camera.webp)}
+body .ob-card .ob-badge,body .qc-sheet .qc-wallet-pill,body .mb-card .mb-pill,body .zone-info-card .zic-badge,body .qc-sheet .qc-reward-tag{background:#ffedc3;color:#795021;border-color:#ead09d;box-shadow:none}
+body .ob-card .ob-title,body .qc-sheet .qc-title,body .mb-card .mb-title,body .sh-card .sh-title,body .zone-info-card .zic-title,body .sp-bottom-card .sp-name{color:var(--pk-ink);font-weight:850;letter-spacing:.02em}
+body .ob-card .ob-desc{color:#755943;line-height:1.7}
+body .qc-sheet .qc-go-gacha-btn,body .ob-card .ob-btn-cta,body .qc-sheet .qc-act-btn:not(.secondary,.gray-tag,.done-tag),body .mb-card .mb-submit-btn:not(:disabled),body .sh-card .sh-btn-primary,body .zone-info-card .zic-btn-next,body .sp-bottom-card .sp-confirm-btn,body .brand-logo-preview .brand-preview-vote:not(:disabled),body .gacha-root :is(.gc-draw-cta,.gc-act-btn.primary,.gc-pack-confirm-btn),body .merch-layout .merch-hd{
+ background:var(--pk-grain),linear-gradient(#77cbae,#49a484)!important;background-blend-mode:soft-light!important;
+ border:1px solid #428d72!important;border-radius:24px!important;box-shadow:var(--pk-raised)!important;
+ color:#fffef2!important;text-shadow:0 1px 2px #285d4c88!important;font-weight:800
+}
+body .qc-sheet .qc-go-gacha-btn{border-radius:18px!important}
+body .qc-sheet :is(.qc-go-title,.qc-go-sub){color:#fffef2}
+body .qc-sheet .qc-go-arrow{color:var(--pk-green);background:#fff9e3}
+body .qc-sheet :is(.qc-section,.qc-row),body .mb-card :is(.mb-status-bar,.mb-composer),body .zone-info-card .zic-box{background:#fffaf0b5!important;border-color:#ead6af!important;box-shadow:none}
+body .qc-sheet .qc-section-head{background:#f1dfbc;color:var(--pk-ink)}
+body .qc-sheet .qc-section-title,body .qc-sheet .qc-row-name{color:#5d4129}
+body .qc-sheet .qc-scroll,body .mb-card .mb-player-view,body .sh-card .sh-poster-wrap{min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-color:#d6bd93 transparent;scrollbar-width:thin}
+body .mb-card .mb-textarea,body .mb-card .mb-zone-select{background:#fffdf6;border:1px solid #d9c5a0;border-radius:14px;box-shadow:inset 0 2px 4px #9573441f;color:var(--pk-ink)}
+body .zone-info-card.zone-info-card{top:calc(var(--pk-top) + var(--pk-tool) + 14px);right:var(--pk-right);max-height:calc(100dvh - var(--pk-top) - var(--pk-tool) - 32px);overflow:auto;touch-action:pan-y}
+body :is(.qc-sheet,.mb-card,.ob-card,.sh-card,.zone-info-card,.bag-notebook-sheet,.pedestal-sheet,.brand-preview-layout) :is(.ob-close,.mb-close,.sh-close,.qc-close,.zic-close,.ped-close,.brand-preview-close){
+ background:var(--pk-warm);border:1px solid #dac19c;box-shadow:var(--pk-depth);color:#795333;border-radius:50%;width:34px;height:34px;z-index:3}
+body .gacha-root #gc-btn-exit-bottom{display:inline-flex}
+body .gacha-root .gc-select-title,body .gacha-root .gc-select-sub{color:var(--pk-ink);text-shadow:0 2px 0 #fff9e6}
+body .gacha-root .gc-select-header{background:var(--pk-paper);padding:7px 21px;border-radius:22px;box-shadow:var(--pk-depth);width:max-content;max-width:82vw}
+body .gacha-root .gc-action-bar,body .gacha-root .gc-pack-dots{padding:5px}
+body .gacha-root .gc-pack-dot:not(.active){opacity:.92}
+body .gacha-root .gc-act-btn.accent{background:#ffe4a7!important}
+body .gacha-root .gc-select-arrows .gc-arrow-btn{font-size:23px}
+body .gacha-root :is(.gc-tear-hint-bar,.gc-reveal-tip){color:#503920;background:#fff4dafa;border:1px solid #dabf8e;text-shadow:none}
+body .exhibit-letter .letter-layout,body .merch-layout.merch-layout{border-radius:22px;border-color:#ad8053;box-shadow:0 5px 0 #b58752,0 12px 32px #32211150}
+body .bag-notebook-modal .bag-slot{border-color:#dbbf8a;background-color:#fff8e2}
+body .merch-layout .merch-copy,body .pedestal-sheet .ped-gallery-col{background-color:#fff6de;border-color:#dbc298;color:var(--pk-ink)}
+body :is(.pk-guide,.pk-tour,.expo-hud) button:active:not(:disabled){filter:brightness(.95);translate:0 1px}
+body :is(.gacha-root,.ob-card,.mb-card,.qc-sheet,.sh-card,.zone-info-card) button:active:not(:disabled){filter:brightness(.94);translate:0 2px;box-shadow:0 1px 0 #926c46!important}
+body button:focus-visible{outline:3px solid #226c60;outline-offset:3px}
+body .gacha-root .gacha-overlay{background:url(./stand.svg) center/100% 100% no-repeat,radial-gradient(ellipse at 50% 38%,#fffae8a8,#527b65a6 68%,#223b34c9);backdrop-filter:blur(9px)}
+body .gacha-root .gc-select-panel .gc-pack-dots,body .gacha-root .gc-action-bar{background:#56412b38;border:0;box-shadow:none}
+body .gacha-root .gc-reveal-tip{padding:5px 14px;border-radius:16px}
+body .gacha-root .gc-ov-top{left:var(--pk-edge);right:var(--pk-right)}
+body .sh-card .sh-actions .sh-btn-primary{background:var(--pk-accent)!important;box-shadow:var(--pk-raised)!important;color:#183d32!important;border-color:#418b6e!important}
+body .ob-card .ob-dot.active,body .zone-info-card .zic-dot.done{background:var(--pk-green)}
+body .merch-stall .merch-heading,.merch-layout .merch-info,body .exhibit-letter article .letter-copy{color:var(--pk-ink)}
+body .merch-stall .merch-heading{background:var(--pk-grain),linear-gradient(#fdf2d8,#f7e7c7);background-blend-mode:soft-light;border-bottom:1px dashed #cfa978}
+body .merch-stall .merch-kicker,body .merch-layout .merch-counter,body .exhibit-letter article .letter-index{color:#326b56}
+body .exhibit-letter.year-album[data-layout] article .letter-thumbs button[aria-current=true],body .exhibit-letter article .letter-thumbs button[aria-current=true]{background-color:#498971;border-color:#3a765e;box-shadow:0 3px #306851;color:#fff7e7}
+body .exhibit-letter article .letter-close,body .merch-close.merch-close{background-color:#fff0cd;color:var(--pk-ink);border-color:#d9b882}
+body .sp-top-banner.sp-top-banner{color:var(--pk-ink);background:var(--pk-warm);box-shadow:var(--pk-depth);border-color:#e8ce9d}
+body .bag-notebook-modal .bag-grid{touch-action:pan-y;overscroll-behavior:contain}
+body .zone-info-card.open{z-index:36}
+body:has(.pk-guide:not([hidden]),.minimap-wrap.visible,.light-popover.open) :is(.left-dock-bar,.bag-sticker-btn,.mini-sticker-btn){visibility:hidden}
+@media(max-height:520px),(max-width:740px){
+ body :is(.pk-guide,.pk-tour){top:calc(var(--pk-top) + var(--pk-tool) + 10px);padding:10px 12px}
+ .pk-tour{width:min(244px,88vw)}
+ body .expo-hud .pk-tour{padding:8px 11px 12px;border-radius:19px}
+ body .pk-tour .pk-heading img{width:32px;height:32px}
+ body .pk-tour .pk-actions{gap:6px}
+ body .pk-tour .pk-actions button{padding:6px 2px;min-height:32px}
+ body .pk-tour [data-guide=pause]{min-height:28px;font-size:11px}
+ .pk-tour .pk-playback{margin-bottom:5px}
+ .pk-heading img{width:28px;height:28px}
+ .pk-heading strong{font-size:14px}
+ .pk-tour .pk-heading{min-height:36px}
+ .pk-tour p{font-size:12px;line-height:1.55;margin:4px 0 0}
+ .pk-guide{width:min(366px,94vw)}
+ .pk-grid{gap:7px;margin:6px 0 10px}
+ body .pk-guide .dock-btn{font-size:12px;padding:2px 7px;min-height:32px}
+ .pk-grid img{width:25px;height:25px}
+ .pk-actions button{padding:7px 2px;font-size:12px}
+ body .zone-info-card.zone-info-card{width:258px;padding:11px}
+ body .zone-info-card :is(.zic-title,.zic-sub,.zic-desc,.zic-box){margin:5px 0}
+ body .zone-info-card .zic-title{font-size:16px}
+ body .zone-info-card .zic-box{padding:4px;display:flex;align-items:center}
+ body .zone-info-card .zic-art{width:50px;height:auto}
+ body .zic-art img{width:46px}
+ body .zone-info-card .zic-meta-pill{font-size:10px;padding:2px 0}
+ body .zone-info-card .zic-desc{font-size:12px;line-height:1.5}
+ body .zone-info-card .zic-actions button{font-size:11px;padding:7px}
+ body .ob-backdrop .ob-card{padding:16px 20px 10px}
+ body .ob-card .ob-title{font-size:19px;margin:8px 0}
+ body .ob-card .ob-desc{font-size:14px;line-height:1.55;margin:8px 0}
+ body .qc-backdrop .qc-sheet,body .mb-backdrop .mb-card,body .sh-backdrop .sh-card{padding:12px 15px;gap:9px}
+ body .qc-sheet .qc-go-gacha-btn{padding:6px 13px;flex-shrink:0}
+ body .qc-sheet .qc-go-title,body .qc-sheet .qc-go-arrow{font-size:13px}
+ body .qc-sheet .qc-go-sub{font-size:11px}
+ body .qc-sheet .qc-section{flex-shrink:0}
+ body .qc-sheet .qc-row{padding:6px 8px}
+ body .qc-sheet :is(.qc-row-name,.qc-section-title){font-size:13px}
+ body .qc-sheet .qc-act-btn{padding:6px 10px;font-size:12px}
+ body .qc-sheet .qc-head,body .mb-card .mb-head{min-height:32px}
+ body .mb-card .mb-textarea{min-height:65px;height:20dvh}
+ body .mb-card .mb-sub{margin:2px 0}
+ body .mb-card .mb-composer{padding:8px}
+ body .mb-card .mb-zone-wrap{margin:5px 0}
+ body .sh-backdrop .sh-card{width:min(620px,94vw);display:grid;grid-template-columns:1.2fr 1fr;grid-template-rows:auto 1fr auto auto;align-items:center}
+ body .sh-card .sh-poster-wrap{grid-column:1;grid-row:1 / 5;padding:4px;max-height:calc(100dvh - 83px)}
+ body .sh-card .sh-poster-img{max-height:calc(100dvh - 100px)}
+ body .sh-card .sh-actions{display:flex;flex-direction:column;gap:9px}
+ body .sh-card .sh-actions button{padding:8px}
+ body .gacha-root :is(.gc-ov-top,.gacha-closeup-top){top:var(--pk-top);gap:4px;right:var(--pk-right)}
+ body .gacha-root .gc-ov-top>div{gap:5px!important}
+ body .gacha-root :is(.gc-glass-pill,.gc-pill,.gc-act-btn){font-size:12px;padding:6px 10px;min-height:30px;gap:4px;white-space:nowrap}
+ body .gacha-root .gc-select-header{top:49px;gap:1px;padding:4px 16px}
+ body .gacha-root .gc-select-title{font-size:14px}
+ body .gacha-root .gc-select-sub{font-size:11px}
+ body .gacha-root .gc-bottom-dock{bottom:max(10px,env(safe-area-inset-bottom));width:calc(100vw - var(--pk-edge) - var(--pk-right));gap:4px}
+ body .gacha-root .gc-select-panel{flex-direction:row;gap:10px}
+ body .gacha-root :is(.gc-pack-confirm-btn,.gc-draw-cta){padding:8px 14px;font-size:13px;white-space:nowrap}
+ body .gacha-root .gc-pack-dot{padding:6px 9px;font-size:11px}
+ body .gacha-root .gc-tear-hint-bar,body .gacha-root .gc-reveal-tip{font-size:11px;padding:3px 10px}
+ body .gacha-root .gc-action-bar{padding:2px 5px}
+ body .gacha-root .ped-main-grid{max-height:84dvh;overflow:auto}
+ body .sp-top-banner.sp-top-banner{top:8px;padding:4px 18px}
+ body .sp-top-banner .sp-top-title{font-size:15px}
+ body .sp-bottom-card.sp-bottom-card{bottom:10px;padding:6px 12px 9px;max-height:40dvh;overflow-y:auto}
+ body .sp-bottom-card .sp-roster-pills{margin-bottom:5px}
+ body .sp-bottom-card .sp-bio{font-size:12px}
+ body .sp-bottom-card .sp-confirm-btn{font-size:13px;padding:9px 14px}
+}
+@media(max-width:580px){
+ body .gacha-root .gc-select-panel{flex-direction:column}
+ body .pk-grid{grid-template-columns:1fr}
+}
+
+body .gacha-root .gc-ov-top>div{flex-wrap:nowrap!important}
+
+body .gacha-root .gc-star-track{background:#795331db;border-color:#ecce99}
+body .gacha-root .gacha-overlay[data-phase="reveal"] #gc-back-select{display:none!important}
+body .gacha-root .gacha-overlay[data-phase="tear"] #gc-ov-quests{display:none}
+
+body .gacha-root .gc-pack-confirm-btn:disabled{opacity:.55}
+body .gacha-root .gc-ov-top .gc-glass-pill{letter-spacing:0}
+body .qc-sheet .qc-section{flex-shrink:0}
+body .qc-sheet .qc-scroll{flex:1 1 auto}
+body .qc-sheet .qc-row .qc-row-name{flex:1;min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.4}
+body .qc-sheet .qc-row .qc-row-right{flex-shrink:0}
+body .pk-guide .dock-btn img{flex-shrink:0}
+body .pk-tour,body .pk-guide{z-index:5}
+body .gacha-root .gacha-closeup-top{right:calc(var(--pk-right) + var(--pk-tool) + 10px)}
+body .gacha-root .gc-star-tip{color:#503920;text-shadow:0 1px 1px #ffedc1}
+body .zone-info-card .zic-art img{max-width:100%}
+body .expo-hud .pk-heading button{display:grid;place-items:center;line-height:1;padding:0}
+@media(max-height:520px) and (orientation:landscape){
+ body .gacha-root #gc-star-hud{top:42px;transform:translateX(-50%) scale(.68);transform-origin:center top;gap:1px}
+ body .gacha-root .gc-star-tip{display:none}
+ body .gacha-root .gc-ov-top .gc-glass-pill{gap:2px;padding:6px 8px;font-size:11px}
+ body .gacha-root .gc-select-panel{flex-wrap:nowrap;max-width:100%;gap:4px}
+ body .gacha-root .gc-pack-dots{gap:4px;max-width:56vw;overflow-x:auto;touch-action:pan-x;scrollbar-width:none}
+ body .gacha-root .gc-pack-dots button{white-space:nowrap}
+ body .gacha-root .gc-pack-confirm-btn{font-size:12px;padding:8px 12px}
+ body .gacha-root .gc-tear-hint-bar{white-space:nowrap}
+ body .gacha-root .gacha-closeup-row .gc-pill{font-size:11px}
+ body .gacha-root .gc-reveal-tip{font-size:11px}
+ body .pk-tour .pk-actions button{min-height:32px}
+ body .pk-guide .dock-btn{height:34px}
+ body .pk-guide{max-height:calc(100dvh - 65px)}
+ body .mb-card .mb-player-view{flex:1 1 auto;min-height:0}
+ body .mb-card .mb-composer-foot{padding:4px 0}
+ body .mb-card .mb-submit-btn{min-height:32px}
+ body .qc-sheet .qc-row .qc-row-right{gap:4px}
+ body .qc-sheet .qc-reward-tag{font-size:11px}
+}
+@media(max-height:330px){
+ body .gacha-root .gc-select-sub{display:none}
+ body .gacha-root .gc-star-track{display:none}
+ body .gacha-root .gacha-closeup-row .gc-pill{font-size:10px}
+}
+
+
+body .gacha-root #gc-back-select{font-size:12px}
+body .gacha-root .gc-ov-top>div:first-child{min-width:0}
+body .pk-guide .pk-actions button{min-width:0;white-space:nowrap}
+body .pk-heading .pk-pick{width:auto;font-size:13px;padding:0 12px}
+body .pk-guide[hidden],body .pk-tour[hidden]{display:none!important}
+body .pk-grid .dock-btn:disabled{pointer-events:none;opacity:.55}
+body .minimap-wrap:not(.visible){visibility:hidden}
+@media(max-height:520px){
+ body .gacha-root #gc-back-select{font-size:11px}
+ body .gacha-root .gc-ov-top{gap:4px}
+ body .gacha-root .gc-ov-top>div .gc-glass-pill{font-size:11px;padding:5px 7px}
+ body .pk-heading .pk-pick{font-size:12px;height:30px}
+}

@@ -299,10 +299,10 @@ export function createQuestCenterUI({
   root.className = 'qc-backdrop';
   root.id = 'quest-center-modal';
   root.innerHTML = `
-    <div class="qc-sheet" role="dialog" aria-modal="true" aria-label="抽卡与任务">
+    <div class="qc-sheet" role="dialog" aria-modal="true" aria-label="探索清单">
       <button type="button" class="qc-close" id="qc-close-btn" aria-label="关闭">✕</button>
       <div class="qc-head">
-        <h2 class="qc-title">抽卡与任务</h2>
+        <h2 class="qc-title">探索清单</h2>
         <div class="qc-wallet-pill">当前抽卡券 <b id="qc-wallet-num">0</b> 张</div>
       </div>
 
@@ -352,6 +352,7 @@ export function createQuestCenterUI({
     const obDone = s.onboardingDone;
 
     const scroll = root.querySelector('#qc-scroll');
+    const offset=scroll.scrollTop;
     scroll.innerHTML = `
       <div class="qc-section">
         <div class="qc-section-head">
@@ -384,7 +385,7 @@ export function createQuestCenterUI({
         </div>
 
         <div class="qc-row ${(daily.submissionsCount || 0) >= 3 ? 'done' : ''}">
-          <span class="qc-row-name">建议反馈（${daily.submissionsCount || 0}/3）</span>
+          <span class="qc-row-name">提出你的建议（${daily.submissionsCount || 0}/3）</span>
           <div class="qc-row-right">
             <span class="qc-reward-tag">+1 张</span>
             <button type="button" class="qc-act-btn ${(daily.submissionsCount || 0) >= 3 ? 'done-tag' : 'secondary'}" data-open-mailbox="1">${(daily.submissionsCount || 0) >= 3 ? '已投满' : '去反馈'}</button>
@@ -407,9 +408,9 @@ export function createQuestCenterUI({
         </div>
 
         <div class="qc-row ${cupAll ? 'done' : ''}">
-          <span class="qc-row-name">2034杯 · 六届赛历</span>
+          <span class="qc-row-name">2034杯 · 赛历</span>
           <div class="qc-row-right">
-            <span class="qc-reward-tag">${s.cupDone}/${s.cupTotal} · 共 6 张</span>
+            <span class="qc-reward-tag">${s.cupDone}/${s.cupTotal} · 共 ${s.cupTotal} 张</span>
             <button type="button" class="qc-act-btn ${cupAll ? 'done-tag' : 'secondary'}" data-jump="cup2034">${cupAll ? '已集齐' : '前往'}</button>
           </div>
         </div>
@@ -423,7 +424,7 @@ export function createQuestCenterUI({
         </div>
 
         <div class="qc-row ${parkAll ? 'done' : ''}">
-          <span class="qc-row-name">园区互动打卡</span>
+          <span class="qc-row-name">园区互动打卡${unlitPark?' · '+unlitPark.shortLabel:''}</span>
           <div class="qc-row-right">
             <span class="qc-reward-tag">${s.parkDone}/${s.parkTotal} · 共 ${s.parkTotal} 张</span>
             <button type="button" class="qc-act-btn ${parkAll ? 'done-tag' : 'secondary'}" data-jump="${unlitPark ? unlitPark.stageId : 'entrance'}">${parkAll ? '已集齐' : '前往'}</button>
@@ -448,11 +449,15 @@ export function createQuestCenterUI({
       </div>
     `;
 
+    scroll.scrollTop=offset;
     scroll.querySelectorAll('[data-daily-claim]').forEach((btn) => {
       btn.addEventListener('click', async (e) => {
         e.stopPropagation();
         const key = btn.dataset.dailyClaim;
         const rect = btn.getBoundingClientRect();
+        if(btn.disabled)return;
+        btn.disabled=true;
+        try {
         const res = await playerStore.claimDailyTask(key);
         if (res.granted) {
           sfx.treasure?.();
@@ -464,6 +469,8 @@ export function createQuestCenterUI({
           });
           render();
         }
+        } catch {flashTip('领取失败，请稍后重试');}
+        finally {btn.disabled=false;}
       });
     });
 

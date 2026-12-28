@@ -5,53 +5,40 @@ import { PITCH } from './starCupProps.js';
 import { foldPitch } from './cup2034Transition.js';
 
 const width=11.94, length=8.35, mid=-.71;
-const inks=[
-  ['#92b37c','#a0bf8a','#cb8d70'], ['#8aaea0','#98baac','#7a93a8'],
-  ['#8cb078','#9abb86','#ca866c'], ['#89ae74','#97ba81','#ca846b'],
-  ['#84ab78','#92b886','#c7826c'], ['#7fa382','#8db08f','#ad7878'],
-];
-// A cutaway half-pitch. Every white line, flag, post and shot is in the same local frame.
+// Both venues share the surface and fold. Harmonized matte clay turf and tracks
+// receive directional shadows and warm contact AO from clayPostPass.
 function paint(i){
   const c=document.createElement('canvas');c.width=1152;c.height=800;
-  const g=c.getContext('2d'),[grass,stripe,track]=inks[i];
+  const g=c.getContext('2d');
   g.scale(c.width/width,c.height/length);
   g.translate(width/2,length/2-mid);
-  const {line,side}=PITCH, end=2.61;
-  g.fillStyle=track;g.fillRect(-6,-5,12,9);
-  g.strokeStyle='#ffedcb9f';g.lineWidth=.018;
-  for(let j=0;j<4;j++){
-    let k=j*.123;
-    g.beginPath();g.roundRect(-3.70-k,line-.22-k,7.4+2*k,end-line+.44+2*k,.38+k);g.stroke();
+  const debut=i===0;
+  const w=debut?4.32:3.21,h=debut?2.53:1.80,z0=debut?.24:.018;
+  g.fillStyle=debut?'#c98c6b':'#455f7d';g.fillRect(-6,-5,12,9);
+  g.translate(0,z0);
+  g.strokeStyle=debut?'#f7e2b6a8':'#7fa0be8a';g.lineWidth=.022;
+  for(let j=1;j<=4;j++){
+    const r=.168*j;
+    g.beginPath();g.roundRect(-w-r,-h-r,2*(w+r),2*(h+r),r+.19);g.stroke();
   }
-  g.fillStyle=grass;g.beginPath();g.roundRect(-3.65,line-.18,7.3,end-line+.35,.21);g.fill();
-  g.save();
-  g.beginPath();g.rect(-side,line,2*side,end-line);g.clip();
-  g.fillStyle=stripe;
-  for(let j=-9;j<13;j+=2) {
-    if(i===0||i===3)g.fillRect(j*.68,line,.68,end-line);
-    else if(i===1||i===4)g.fillRect(-side,j*.52,2*side,.52);
-    else {
-      g.beginPath();g.moveTo(j*.78,line);g.lineTo(j*.78+.78,line);
-      g.lineTo(j*.78-1.44,end);g.lineTo(j*.78-2.22,end);g.fill();
-    }
+  g.fillStyle=debut?'#8db278':'#5c8c7b';
+  g.beginPath();g.roundRect(-w-.15,-h-.15,2*w+.30,2*h+.30,.15);g.fill();
+  g.fillStyle=debut?'#9bbf85':'#6a9b8a';
+  for(let j=-5;j<5;j+=2)g.fillRect(j*w/5,-h,w/5,h*2);
+  let seed=113;
+  for(let j=0;j<4000;j++){
+    seed=seed*16807%2147483647;const u=seed/2147483647;
+    seed=seed*16807%2147483647;
+    g.fillStyle=j%3?'#1d4a3614':'#fffbe21c';g.fillRect((u*2-1)*w,(seed/1073741824-1)*h,.024,.016);
   }
-  let seed=457;
-  for(let j=0;j<8100;j++){
-    seed=(seed*16807)%2147483647;const u=seed/2147483647;
-    seed=(seed*16807)%2147483647;
-    g.fillStyle=j%2?'#18533719':'#fffde517';
-    g.fillRect((u-.5)*7,line+4.5*seed/2147483647,.032,.012);
+  g.strokeStyle=debut?'#fbf3dcb8':'#ecf5e6';g.lineWidth=.033;
+  g.strokeRect(-w,-h,2*w,2*h);
+  g.beginPath();g.moveTo(0,-h);g.lineTo(0,h);g.stroke();
+  g.beginPath();g.arc(0,debut?.3:0,debut?1.16:.53,0,Math.PI*2);g.stroke();
+  for(const side of [-1,1]){
+    g.strokeRect(side*w,-.89,-side*.86,1.78);g.strokeRect(side*w,-.56,-side*.366,1.12);
+    g.beginPath();g.arc(side*(w-.64),0,.386,side===1?2.18:-.96,side===1?4.10:.96);g.stroke();
   }
-  g.restore();
-  g.strokeStyle=g.fillStyle='#fff8dd';g.lineWidth=.041;
-  g.strokeRect(-side,line,side*2,end-line);
-  const spot=i===1?.86:line+1.55;
-  for(const [half,d] of [[2.47,spot+.57-line],[1.85,.78]])g.strokeRect(-half,line,2*half,d);
-  function arc(x,z,r,a,b,fill=false){g.beginPath();g.arc(x,z,r,a,b);if(fill)g.fill();else g.stroke();}
-  arc(0,end,i===1 ? .66 : .91,Math.PI,2*Math.PI);
-  arc(0,spot,.052,0,Math.PI*2,true);
-  arc(0,spot,.91,.676,Math.PI-.676);
-  arc(-side,line,.27,0,Math.PI/2);arc(side,line,.27,Math.PI/2,Math.PI);
   const mat=new THREE.MeshStandardMaterial({map:canvasTexture(c),roughness:.94,metalness:0});
   return {mat,sweep:foldPitch(mat)};
 }
@@ -93,10 +80,8 @@ export function makeTurf(parent){
   surface.rotation.x=previous.rotation.x=-Math.PI/2;
   let current=sheet(0);previous.visible=false;
   return {
+    surface, previous, base, trim,
     select(i){previous.material=surface.material;current=sheet(i);surface.material=current.mat;},
     sweep(p,d){previous.visible=p<1;current.sweep(p,d);},
-    surface, previous, base, trim,
-    getSheet(i){return sheet(i);},
-    getCurrentIndex(){return sheets.indexOf(current);},
   };
 }

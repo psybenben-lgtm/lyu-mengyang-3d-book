@@ -11,6 +11,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { makePortalArrow } from './clayHelpers.js';
 import { sfx } from '../audio.js';
 import { getStoryDialogueUI } from '../ui/dialogueBox.js';
+import { REAL_TROPHY_SPECS, buildRealTrophyDisplay } from './trophyModels.js';
 
 const TROPHY_GLB_URL = './models/trophy_gallery_yougeng.glb';
 
@@ -18,6 +19,7 @@ const OVERVIEW_KEEP_PREFIXES = [
   'Terrain_Base',
   'Museum_GalleryWall',
   'Hero_WorldCup_2034',
+  'Trophy5_',
   'Walkway_CentralAxis',
   'Honor_FountainPlaza',
   'OliveTree_',
@@ -28,6 +30,15 @@ const OVERVIEW_KEEP_PREFIXES = [
 const REMOVED_NODE_NAMES = new Set([
   'Yougeng_MiniCourt_Zone',
   'Yougeng_CoCreation_Salon',
+  // 移除旧版 8 座通用侧翼奖杯与展台，改由 5 座真实冠军奖杯 + 中央 2034 杯呈现
+  'Plinth_CupL', 'HeroCup_L',
+  'Plinth_CupR', 'HeroCup_R',
+  'Plinth_Shield_L', 'Shield_L',
+  'Plinth_Shield_R', 'Shield_R',
+  'Plinth_Ball_L', 'Ball_L',
+  'Plinth_Ball_R', 'Ball_R',
+  'Plinth_Boot_L', 'Boot_L',
+  'Plinth_Boot_R', 'Boot_R',
 ]);
 
 function makeGoldenGlowTexture() {
@@ -351,8 +362,12 @@ export class TrophyGalleryScene {
     this.portalArrow = null;
     this.trophyGlowSprite = null;
     this.trophyLight = null;
+    this.heroHoverMarker = null;
+    this.heroHoverAmount = 0;
     this.trophySparkles = [];
     this.goldMats = [];
+    this.trophyDisplays = [];
+    this.hoveredTrophyId = null;
     this.forecourt = null;
 
     // 碰撞体：主殿堂奖杯台 + 前场圆形喷泉
@@ -437,6 +452,7 @@ export class TrophyGalleryScene {
           const isGold = isHeroGold || mName.includes('gold');
           const hasVC = Boolean(m.vertexColors || obj.geometry?.attributes?.color);
           const nextM = new THREE.MeshStandardMaterial({
+            name: m.name || '',
             color: isHeroGold ? new THREE.Color(0xFFCD4C) : (m.color ? m.color.clone() : new THREE.Color(0xffffff)),
             map: m.map || null,
             vertexColors: hasVC,
@@ -463,36 +479,57 @@ export class TrophyGalleryScene {
       // ---- 按人物比例与空间层次重排殿堂布局（非简单等比放大） ----
       const wall = raw.getObjectByName('Museum_GalleryWall');
       if (wall) {
+        // 移除拱墙上方远景看不清的「2034 世界杯荣耀殿堂」牌匾及木背板（保留完整弧形檐口）
+        wall.traverse((ch) => {
+          if (!ch.isMesh) return;
+          const m = Array.isArray(ch.material) ? ch.material[0] : ch.material;
+          const mName = (m?.name || '').toLowerCase();
+          if (mName === 'b2_crest') {
+            ch.visible = false;
+            return;
+          }
+          if (mName === 't_oak') {
+            ch.geometry.computeBoundingBox();
+            if (ch.geometry.boundingBox && ch.geometry.boundingBox.min.y > 3.30) {
+              ch.visible = false;
+            }
+          }
+        });
         wall.scale.set(1.18, 1.30, 1.14);
         wall.position.set(0, 0.78 - 0.78 * 1.30, 0.78);
       }
 
       const heroCup = raw.getObjectByName('Hero_WorldCup_2034');
       if (heroCup) {
+        // 移除中央主杯底座正面远景看不清的「2034 世界杯」小牌匾及金框
+        heroCup.traverse((ch) => {
+          if (!ch.isMesh) return;
+          const m = Array.isArray(ch.material) ? ch.material[0] : ch.material;
+          const mName = (m?.name || '').toLowerCase();
+          if (mName === 'wc_2034_plaque') {
+            ch.visible = false;
+            return;
+          }
+          if (mName === 'wc_gold') {
+            ch.geometry.computeBoundingBox();
+            const bb = ch.geometry.boundingBox;
+            if (bb && bb.min.z > 1.10 && bb.max.y < 0.90) {
+              ch.visible = false;
+            }
+          }
+        });
         heroCup.position.set(0, 0.78, -2.25);
         heroCup.scale.setScalar(1.42);
       }
 
-      const placeTrophyPair = (plinthName, trophyName, x, z, plinthH, pScale, tScale) => {
-        const pl = raw.getObjectByName(plinthName);
-        if (pl) {
-          pl.position.set(x, 0.78, z);
-          pl.scale.setScalar(pScale);
-        }
-        const tr = raw.getObjectByName(trophyName);
-        if (tr) {
-          tr.position.set(x, 0.78 + plinthH * pScale, z);
-          tr.scale.setScalar(tScale);
-        }
-      };
-      placeTrophyPair('Plinth_CupL', 'HeroCup_L', -4.15, -2.05, 0.46, 1.15, 1.17);
-      placeTrophyPair('Plinth_CupR', 'HeroCup_R', 4.15, -2.05, 0.46, 1.15, 1.17);
-      placeTrophyPair('Plinth_Shield_L', 'Shield_L', -2.70, -4.10, 0.58, 1.12, 1.18);
-      placeTrophyPair('Plinth_Shield_R', 'Shield_R', 2.70, -4.10, 0.58, 1.12, 1.18);
-      placeTrophyPair('Plinth_Ball_L', 'Ball_L', -5.95, -3.50, 0.56, 1.12, 1.18);
-      placeTrophyPair('Plinth_Ball_R', 'Ball_R', 5.95, -3.50, 0.56, 1.12, 1.18);
-      placeTrophyPair('Plinth_Boot_L', 'Boot_L', -7.25, -1.75, 0.42, 1.15, 1.20);
-      placeTrophyPair('Plinth_Boot_R', 'Boot_R', 7.25, -1.75, 0.42, 1.15, 1.20);
+      // 布置 5 座真实冠军奖杯（无底座小字，悬停点亮金光，点击弹窗显示名称与说明）
+      this.trophyDisplays = [];
+      for (const spec of REAL_TROPHY_SPECS) {
+        const display = buildRealTrophyDisplay(spec);
+        raw.add(display.group);
+        this.clickables.push(display.hit);
+        this.trophyDisplays.push(display);
+      }
 
       const moveNode = (name, x, y, z, sx, sy = sx, sz = sx, ry = null) => {
         const n = raw.getObjectByName(name);
@@ -502,8 +539,8 @@ export class TrophyGalleryScene {
         if (ry != null) n.rotation.y = ry;
         return n;
       };
-      moveNode('Lamp_GalL', -5.80, 0.78, -0.35, 1.10);
-      moveNode('Lamp_GalR', 5.80, 0.78, -0.35, 1.10);
+      moveNode('Lamp_GalL', -8.25, 0.78, -0.60, 1.08);
+      moveNode('Lamp_GalR', 8.25, 0.78, -0.60, 1.08);
       moveNode('Cypress_0', -6.35, 0.28, -6.35, 1.18);
       moveNode('Cypress_1', 6.35, 0.28, -6.35, 1.18);
       moveNode('Cypress_2', 0.0, 0.28, -7.65, 1.22);
@@ -617,13 +654,33 @@ export class TrophyGalleryScene {
           this.house.add(sp);
           this.trophySparkles.push(sp);
         }
+
+        // 中央主杯正上方悬停小标识（仅移上去时显示，无文字）
+        const heroMarker = new THREE.Group();
+        const hmPin = new THREE.Mesh(
+          new THREE.ConeGeometry(0.20, 0.30, 4),
+          new THREE.MeshBasicMaterial({ color: 0xF09B24, transparent: true, opacity: 0, depthWrite: false })
+        );
+        hmPin.rotation.x = Math.PI;
+        hmPin.rotation.y = Math.PI / 4;
+        const hmDot = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.11, 0),
+          new THREE.MeshBasicMaterial({ color: 0xFFE378, transparent: true, opacity: 0, depthWrite: false })
+        );
+        hmDot.position.y = 0.24;
+        heroMarker.add(hmPin, hmDot);
+        heroMarker.position.set(center.x, box.max.y / this.scale + 0.48, center.z);
+        heroMarker.userData = { baseY: center.y + 1.48, pinMat: hmPin.material, dotMat: hmDot.material };
+        heroMarker.visible = false;
+        this.house.add(heroMarker);
+        this.heroHoverMarker = heroMarker;
       }
 
       const mainHit = new THREE.Mesh(
-        new THREE.CylinderGeometry(2.1, 2.1, 3.2, 12),
+        new THREE.CylinderGeometry(0.86, 0.86, 3.2, 12),
         new THREE.MeshBasicMaterial({ visible: false }),
       );
-      mainHit.position.set(0, 1.6, -0.85);
+      mainHit.position.set(0, 1.6, -0.81);
       mainHit.userData.trophyAction = CLICK_CLIPS[0];
       this.house.add(mainHit);
       this.clickables.push(mainHit);
@@ -646,6 +703,15 @@ export class TrophyGalleryScene {
     act.clampWhenFinished = false;
     act.fadeIn(0.14).play();
     this.currentOneShot = act;
+  }
+
+  setHoverObject(hitObj) {
+    const info = hitObj?.userData?.trophyAction;
+    if (!info) {
+      this.hoveredTrophyId = null;
+      return;
+    }
+    this.hoveredTrophyId = info.id || (info.title?.includes('2034') ? 'hero_2034' : null);
   }
 
   handleClick(hitObj) {
@@ -673,16 +739,49 @@ export class TrophyGalleryScene {
     this.house.scale.setScalar(this.scale);
     if (this.mixer) this.mixer.update(dt);
     const pulse = 0.5 + 0.5 * Math.sin(this.time * 2.4);
+    const k = Math.min(1, dt * 10);
+    const heroTarget = this.hoveredTrophyId === 'hero_2034' ? 1 : 0;
+    this.heroHoverAmount += (heroTarget - this.heroHoverAmount) * k;
+    const heroHoverBoost = this.heroHoverAmount;
     if (this.trophyGlowSprite) {
-      const s = 3.5 + pulse * 0.6;
+      const s = 3.5 + pulse * 0.6 + heroHoverBoost * 1.1;
       this.trophyGlowSprite.scale.set(s, s, 1);
-      this.trophyGlowSprite.material.opacity = 0.58 + pulse * 0.26;
+      this.trophyGlowSprite.material.opacity = Math.min(1, 0.58 + pulse * 0.26 + heroHoverBoost * 0.35);
     }
     if (this.trophyLight) {
-      this.trophyLight.intensity = 1.45 + pulse * 0.65;
+      this.trophyLight.intensity = 1.45 + pulse * 0.65 + heroHoverBoost * 1.4;
     }
     for (const m of this.goldMats) {
-      m.emissiveIntensity = 0.30 + pulse * 0.16;
+      m.emissiveIntensity = 0.30 + pulse * 0.16 + heroHoverBoost * 0.26;
+    }
+    if (this.heroHoverMarker) {
+      this.heroHoverMarker.visible = heroHoverBoost > 0.02;
+      this.heroHoverMarker.position.y = this.heroHoverMarker.userData.baseY + Math.sin(this.time * 4.4) * 0.09;
+      this.heroHoverMarker.rotation.y += dt * 1.8;
+      this.heroHoverMarker.userData.pinMat.opacity = heroHoverBoost * 0.96;
+      this.heroHoverMarker.userData.dotMat.opacity = heroHoverBoost * 0.94;
+    }
+    // 5 座真实冠军奖杯悬停柔光引导 + 悬浮金标（无文字）
+    for (const d of this.trophyDisplays) {
+      const target = this.hoveredTrophyId === d.id ? 1 : 0;
+      d.hoverAmount += (target - d.hoverAmount) * k;
+      const a = d.hoverAmount;
+      const ringPulse = 1.0 + 0.05 * Math.sin(this.time * 4.2);
+      d.hoverRing.material.opacity = a * 0.90;
+      d.hoverRing.scale.setScalar(ringPulse * (0.94 + a * 0.12));
+      d.hoverGlow.material.opacity = a * 0.82;
+      d.hoverGlow.scale.setScalar(2.4 + a * 0.45 + (a > 0.01 ? 0.12 * Math.sin(this.time * 4.0) : 0));
+      d.hoverMarker.visible = a > 0.02;
+      d.hoverMarker.position.y = d.baseMarkerY + Math.sin(this.time * 4.4) * 0.12;
+      d.hoverMarker.rotation.y += dt * 2.0;
+      d.hoverMarker.scale.setScalar(0.65 + a * 0.45);
+      d.markerMat.opacity = a * 0.96;
+      d.markerRimMat.opacity = a * 0.94;
+      d.cup.position.y = d.baseCupY + a * 0.10;
+      d.cup.scale.setScalar(d.baseCupScale * (1 + a * 0.065));
+      d.glowMats.forEach((m, idx) => {
+        m.emissiveIntensity = d.baseGlowIntensities[idx] + a * 0.36;
+      });
     }
     for (const sp of this.trophySparkles) {
       const ud = sp.userData;

@@ -757,7 +757,7 @@ export class EntranceScene {
     const frameIn = new THREE.Mesh(roundedBoxGeo(3.74, 0.74, 0.12, 0.10), clayMat(PAL.cream, 0.85));
     frameIn.position.set(0, signY, 0.38);
 
-    const signTex = makeSignTex(['欢迎来到小将乐园', 'WELCOME TO 10TH ANNIVERSARY PARK'], {
+    const signTex = makeSignTex(['欢迎来到小将乐园'], {
       w: 1024, h: 204, bg: '#F3EDE2', fg: '#383D47', fg2: '#C94438', border: '#E6A83A', fs: 62, fs2: 26, radius: 34,
     });
     const signFace = new THREE.Mesh(

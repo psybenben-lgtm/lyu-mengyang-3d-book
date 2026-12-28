@@ -1,6 +1,15 @@
+/* 暂保留 ZCOOL KuaiLe 资源以便通过 ?font=zcool 或修改 config/fontTheme.js 一键回退；定稿不用后再移除可省 1.56 MB */
 @import "@fontsource/zcool-kuaile/chinese-simplified-400.css";
 @import "@fontsource/zcool-kuaile/latin-400.css";
 @import "cn-fontsource-975-maru-sc-bold/font.css";
+
+:root {
+  --font-display: "Microsoft YaHei UI", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", system-ui, sans-serif;
+}
+
+:root[data-font-preset="zcool"] {
+  --font-display: "ZCOOL KuaiLe", "YouYuan", "Microsoft YaHei UI", sans-serif;
+}
 
 * {
   box-sizing: border-box;
@@ -16,7 +25,7 @@ html, body {
   height: 100%;
   overflow: hidden;
   background: #FBFBF9;
-  font-family: "ZCOOL KuaiLe", "YouYuan", "Microsoft YaHei UI", sans-serif;
+  font-family: var(--font-display);
   touch-action: none;
 }
 
@@ -169,7 +178,7 @@ html, body {
 .crayon-pill-btn .pill-text {
   position: relative;
   z-index: 1;
-  font-family: "ZCOOL KuaiLe", "YouYuan", "Microsoft YaHei UI", sans-serif;
+  font-family: var(--font-display);
   font-size: 23px;
   color: #3A3531;
   letter-spacing: 1px;

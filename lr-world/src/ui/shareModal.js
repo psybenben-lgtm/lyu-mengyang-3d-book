@@ -412,22 +412,19 @@ export function createShareModal({ getPosterContext, captureFrame, onShared } = 
       <div class="sh-head">
         <div>
           <h3 class="sh-title">分享我的探索海报</h3>
-          <p class="sh-sub">生成含当前场景与扫码入口的纪念海报，可保存至朋友圈或小红书</p>
         </div>
         <button type="button" class="sh-close" id="sh-close-btn" aria-label="关闭">×</button>
       </div>
       <div class="sh-poster-wrap" id="sh-poster-wrap">
         <div class="sh-loading">正在截取当前画面并合成海报…</div>
       </div>
-      <div class="sh-notice" id="sh-notice">正在准备分享链接…</div>
       <div class="sh-notice wx" id="sh-wx-tip" style="display:none">微信小程序提示：点击右上角「···」→「发送给朋友」即可转发卡片。</div>
       <div class="sh-toast" id="sh-toast" role="status" aria-live="polite"></div>
       <div class="sh-actions">
-        <button type="button" class="sh-btn sh-btn-primary" id="sh-download-btn">下载 PNG 海报</button>
+        <button type="button" class="sh-btn sh-btn-primary" id="sh-download-btn">下载海报</button>
         <button type="button" class="sh-btn sh-btn-secondary" id="sh-copy-btn">复制分享链接</button>
         <button type="button" class="sh-btn sh-btn-full" id="sh-refresh-btn">重新截取当前画面</button>
       </div>
-      <div class="sh-guide">📱 手机端：直接<b>长按上方海报图片</b>保存到相册（或截屏）后发布到朋友圈 / 小红书</div>
     </div>
   `;
   ['pointerdown', 'pointerup', 'wheel', 'keydown', 'keyup'].forEach((ev) => {
@@ -436,7 +433,6 @@ export function createShareModal({ getPosterContext, captureFrame, onShared } = 
   document.body.appendChild(root);
 
   const wrap = root.querySelector('#sh-poster-wrap');
-  const noticeEl = root.querySelector('#sh-notice');
   const wxTipEl = root.querySelector('#sh-wx-tip');
   const toastEl = root.querySelector('#sh-toast');
   let currentDataUrl = '';
@@ -455,7 +451,6 @@ export function createShareModal({ getPosterContext, captureFrame, onShared } = 
     if (busy) return;
     busy = true;
     wrap.innerHTML = '<div class="sh-loading">正在截取当前画面并合成海报…</div>';
-    noticeEl.textContent = '正在准备分享链接与二维码…';
     try {
       const snapshot = captureFrame?.() || null;
       const ctx = getPosterContext?.() || {};
@@ -482,13 +477,11 @@ export function createShareModal({ getPosterContext, captureFrame, onShared } = 
       img.alt = '中国足球小将十周年探索乐园纪念海报';
       wrap.innerHTML = '';
       wrap.appendChild(img);
-      noticeEl.textContent = linkInfo.notice || '海报已生成，可直接保存或复制链接分享。';
       wxTipEl.style.display = linkInfo.platform === 'wx_mini' ? 'block' : 'none';
       const rewardNote = await onShared?.({ mode: linkInfo.mode, shareCode: linkInfo.shareCode });
       if (rewardNote) showToast(rewardNote);
     } catch {
       wrap.innerHTML = '<div class="sh-loading">海报合成遇到一点问题，请点击「重新截取」再试。</div>';
-      noticeEl.textContent = '请检查当前环境后重试。';
     } finally {
       busy = false;
     }
@@ -517,7 +510,7 @@ export function createShareModal({ getPosterContext, captureFrame, onShared } = 
     document.body.appendChild(a);
     a.click();
     a.remove();
-    showToast('已开始下载海报 PNG');
+    showToast('已开始下载海报');
   });
   root.querySelector('#sh-copy-btn').addEventListener('click', async (e) => {
     e.stopPropagation();
@@ -543,12 +536,17 @@ export function createShareModal({ getPosterContext, captureFrame, onShared } = 
     }
   });
 
-  function open() {
+  let returnTo=null;
+  function open(afterClose=null) {
+    returnTo=typeof afterClose==='function'?afterClose:null;
     root.classList.add('open');
     void buildPoster();
   }
   function close() {
     root.classList.remove('open');
+    const back=returnTo;
+    returnTo=null;
+    back?.();
   }
 
   return {

@@ -73,10 +73,10 @@ const STATION_DEFS = [
     storyHtml: '<b>2025 年</b>小将梯队接连登陆西班牙高水平青训体系。',
   },
   {
-    id: 'st_10', num: '10', year: '2026·04', title: '2026·04 · 意大利夺冠空翻大站',
+    id: 'st_10', num: '10', year: '2026·04', title: '2026·04 · 意大利Sigismondi Cup杯大站',
     thDeg: -41, stageId: 'italy_flip', prop: 'compact_marker', tier: 'major',
-    speaker: '10 大站 · 2026·04 意大利夺冠空翻', speakerColor: '#3554A8',
-    storyHtml: '<b>2026 年 4 月</b>，小将夺得意大利国际邀请赛冠军，金志轩经典空翻点燃内侧意大利广场！',
+    speaker: '10 大站 · 2026·04 意大利Sigismondi Cup杯', speakerColor: '#3554A8',
+    storyHtml: '<b>2026 年 4 月</b>，小将夺得意大利Sigismondi Cup杯冠军，金志轩经典空翻点燃内侧意大利广场！',
   },
   {
     id: 'st_11', num: '11', year: '2026·05', title: '2026·05 · 拉玛西亚交流',

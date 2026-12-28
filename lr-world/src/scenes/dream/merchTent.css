@@ -1,0 +1,27 @@
+.tent-entry {
+  position:fixed; z-index:13; transform:translateY(-100%); display:grid;
+  justify-items:center; gap:2px; padding:7px 19px 8px; color:#465439;
+  background:linear-gradient(#fffef6,#fff0c9); border:2px solid #cfaa5e;
+  box-shadow:0 0 0 2px #fff9e9,0 4px 0 #9c7338,0 7px 18px #5f4b353b;
+  font:700 clamp(14px,1.2vw,18px)/1.25 "975Maru SC","Microsoft YaHei",sans-serif;
+  border-radius:38px; cursor:pointer; white-space:nowrap; touch-action:manipulation;
+  animation:tent-float 2.8s ease-in-out infinite;
+}
+.tent-entry[hidden] { display:none; }
+.tent-entry strong { font-size:.89em; color:#b14a24; }
+.tent-entry::after {
+  content:""; position:absolute; top:100%; left:var(--tip); transform:translateX(-50%);
+  border:11px solid transparent; border-top:13px solid #f5bc4f;
+  filter:drop-shadow(0 2px 0 #b67a32);
+}
+.tent-entry:hover,.tent-entry:focus-visible { background:#fff9db; border-color:#e99839; }
+@keyframes tent-float { 50% { box-shadow:0 0 0 2px #fffaed,0 4px 0 #ac803f,0 0 22px #ffdc82b0; } }
+@media (prefers-reduced-motion:no-preference) {
+  .tent-entry::after { animation:tent-point 1.9s ease-in-out infinite; }
+  @keyframes tent-point { 50% { translate:0 4px; } }
+}
+@media (max-height:560px), (max-width:850px) {
+  .tent-entry { font-size:12px; padding:4px 11px; gap:0; border-radius:24px; }
+  .tent-entry::after { border-width:8px; border-top-width:10px; }
+}
+@media (prefers-reduced-motion:reduce) { .tent-entry { animation:none; } }

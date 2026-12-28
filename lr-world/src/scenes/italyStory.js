@@ -1,11 +1,11 @@
 // Use only documentary photos in this record. Reward art stays in ItalyAwards.
 export const italyStory = {
-  title: '中国足球小将 2014 级\n意大利西吉斯蒙迪杯夺冠',
+  title: '中国足球小将 2014 级\n意大利Sigismondi\u00A0Cup杯夺冠',
   accent: '夺冠',
   subtitle: '孟新艺罚进制胜点球，用后空翻庆祝夺冠。',
   date: '2026.06.02',
   place: '意大利',
-  event: '西吉斯蒙迪杯',
+  event: 'Sigismondi Cup',
   source: '赛况来源 · 江苏广电荔枝新闻 2026.06.02',
   sourceUrl: 'https://m.jstv.com/news/2026/6/2/1511491126775287808.html',
   primaryAction: 'meng',
@@ -21,7 +21,8 @@ export const italyStory = {
       tab: '决胜球',
       heading: '球进了，他翻了个跟头',
       body: [
-        '决赛踢到点球大战，孟新艺走向罚球点。球进了！他转身腾空，翻了个后空翻。',
+        '决赛的对手是埃弗顿 U12，对手先破门，章俊睿把比分扳成 1 比 1，比赛被拖进点球大战，第五轮，孟新艺主动请缨。',
+        '决赛踢到点球大战，孟新艺走向罚球点。球进了！他兴奋地奔跑，腾空翻了个后空翻。',
         '这脚球让中国足球小将以 5 比 4 赢下点球大战，战胜了埃弗顿 U12 队。',
       ],
     },

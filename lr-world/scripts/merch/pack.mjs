@@ -11,7 +11,7 @@ const publicPath=s=>path.resolve(root,'public',s);
 const items=catalog.map(p=>{
   const data=fs.readFileSync(publicPath(p.src));
   const file=files.find(f=>fs.statSync(path.join(dir,f)).size===data.length&&fs.readFileSync(path.join(dir,f)).equals(data));
-  if(!file) throw Error('Unmatched product '+p.id);
+ if(!file||path.parse(file).name!==p.name) throw Error('Unmatched product '+p.id);
   return {...p,file};
 });
 if(new Set(items.map(p=>p.file)).size!==files.length||files.length!==19)throw Error('Catalog must match all 19 source files');
@@ -50,9 +50,10 @@ try{
      if(d[3]===255){
        // Only empty white background connected to the outside; retain white fabric and print.
        const q=new Int32Array(w*h);let end=0;
+       const threshold=id==='generic-canvas'?227:249;
        function flood(i){
         const a=i*4;
-        if(d[a+3]===0||d[a]<249||d[a+1]<249||d[a+2]<249)return;
+        if(d[a+3]===0||d[a]<threshold||d[a+1]<threshold||d[a+2]<threshold)return;
         d[a+3]=0;q[end++]=i;
        }
        for(let i=0;i<w;i++){flood(i);flood((h-1)*w+i)}
@@ -67,6 +68,59 @@ try{
        const a=(y*w+x)*4+3;
        if(d[a]<85){d[a]=0;continue}
        x0=Math.min(x,x0);x1=Math.max(x,x1);y0=Math.min(y,y0);y1=Math.max(y,y1);
+     }
+     // Seed only the empty loops, in coordinates relative to the trimmed artwork.
+     // Do not threshold the white fabric, printing or the clear acrylic backing.
+     const loops={
+       'canvas-bag':[[.235,.18],[.765,.18]],
+       'generic-canvas':[[.25,.17],[.76,.17]],
+       'patch-elder':[[.326,.082],[.438,.325]],
+       'patch-younger':[[.386,.083],[.492,.38]],
+     }[id];
+     if(loops || id==='cap' || id==='tear-photo'){
+       const q=new Int32Array(w*h);
+       let tail=0;
+       const push=i=>{
+         const a=4*i;
+         if(!d[a+3])return;
+         const min=Math.min(d[a],d[a+1],d[a+2]);
+         if(min< (id==='generic-canvas'?227:243))return;
+         d[a+3]=0;q[tail++]=i;
+       };
+       for(const [x,y] of loops||[]){
+         const i=Math.round(y0+y*(y1-y0))*w+Math.round(x0+x*(x1-x0));
+         push(i);
+         if(d[4*i+3])throw Error('Check loop position '+id+' '+x);
+       }
+       for(let j=0;j<tail;j++){
+         const i=q[j];push(i-1);push(i+1);push(i-w);push(i+w);
+       }
+       // Unmatte mixed JPEG edge pixels against white using nearby opaque colour.
+       const old=d.slice();
+       for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+         const a=4*(y*w+x);
+         if(!d[a+3])continue;
+         const high=Math.max(d[a],d[a+1],d[a+2]);
+         if(id==='generic-canvas'&&y<y0+.3*(y1-y0)){
+           // JPEG speckles over the beige handle have almost neutral highlights.
+           const white=Math.min(d[a],d[a+1],d[a+2]);
+           if(white>206 && high-white<20)d[a+3]*=Math.max(0,(228-white)/22);
+         }
+         if((id==='cap'&&y>y0+.72*(y1-y0)||id==='tear-photo'&&y>y0+.92*(y1-y0))&&high-Math.min(d[a],d[a+1],d[a+2])<14){
+           d[a+3]*=Math.min(1,Math.max(0,(145-high)/85));
+         }
+         if(high<100)continue;
+         let edge=false,b=a;
+         for(const offset of [-4,4,-4*w,4*w]){
+           if(!old[a+offset+3]||!old[a+offset*2+3])edge=true;
+           const j=a+offset*2;
+           if(old[j+3]>230&&old[j+1]<old[b+1])b=j;
+         }
+         if(!edge||b===a||old[b+1]>222)continue;
+         const coverage=(255-old[a+1])/(255-old[b+1]);
+         d[a+3]*=coverage;
+         for(let c=0;c<3;c++)d[a+c]=old[b+c];
+       }
      }
      ctx.putImageData(pixels,0,0);
      const dst=document.createElement('canvas');

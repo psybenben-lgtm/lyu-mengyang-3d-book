@@ -56,6 +56,7 @@
 // ============================================================================
 
 import * as THREE from 'three';
+import { FONT } from '../textures.js';
 import {
   crayonShadowTexture, downArrowTexture, blobShadowTexture, canvasTexture,
   crayonGrain, roughLine, subdivide, crayonText, rng, FONT,
@@ -369,7 +370,7 @@ function drawScore(ctx, W, H, home, away, lit) {
   ctx.fillText('小将', x0 + cellW / 2, H * 0.90);
   ctx.fillText('勇士', x0 + cellW + gap + cellW / 2, H * 0.90);
 }
-const D_FONT_FOR_SCORE = '"ZCOOL KuaiLe", "YouYuan", "Microsoft YaHei UI", sans-serif';
+const D_FONT_FOR_SCORE = FONT;
 
 // 足球贴图（经典五边形块）
 function makeSoccerTex(D) {

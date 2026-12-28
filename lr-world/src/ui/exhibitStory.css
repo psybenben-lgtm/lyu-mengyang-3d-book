@@ -4,7 +4,7 @@
   --ink: #233958;
   --paper: #fff7e2;
   --red: #bc402e;
-  --display: "ZCOOL KuaiLe", "YouYuan", "Microsoft YaHei UI", sans-serif;
+  --display: var(--font-display);
   color: var(--ink);
   font: 16px/1.5 "Microsoft YaHei UI", "PingFang SC", sans-serif;
   text-align: center;

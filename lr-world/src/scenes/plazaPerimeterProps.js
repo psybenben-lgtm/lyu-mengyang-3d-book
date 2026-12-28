@@ -11,8 +11,6 @@ import { clayMat, roundedBoxGeo, makeSignTex } from './clayHelpers.js';
 void roundedBoxGeo;
 import { canvasTexture, FONT } from '../textures.js';
 import { sfx } from '../audio.js';
-import { makeTetheredBalloon } from './parkBalloon.js';
-import balloonLabels from '../config/balloonLabels.json';
 
 function makeLamp10Post(lampId = '10') {
   const g = new THREE.Group();
@@ -284,7 +282,6 @@ export function buildPlazaPerimeterProps(scene, { onBurstFx = null } = {}) {
   root.name = 'PlazaPerimeterProps';
 
   const clickables = [];
-  const animatedBalloons = [];
   const animatedFlags = [];
   const sceneryItems = [];
   const propSeq = {};
@@ -386,33 +383,8 @@ export function buildPlazaPerimeterProps(scene, { onBurstFx = null } = {}) {
   clickables.push(mailbox.hit);
   detailGroups.push(mailbox.group);
 
-  // 顺序对应原有 F2 编号，位置仍允许通过工作室覆盖。
-  function addBalloon(prefix, idx, x, z, baseY, phase) {
-    const large = prefix === 'zone_balloon';
-    const label = balloonLabels[prefix + '_' + String(idx + 1).padStart(2, '0')];
-    const { group, head } = makeTetheredBalloon(label, baseY, large ? .98 : .66);
-    group.position.set(x, 0, z);
-    group.rotation.y = large ? -.45 : -.52;
-    root.add(group);
-    regScenery(prefix, (large ? '高空气球·' : '广场气球·') + label.title, group);
-    detailGroups.push(group);
-    animatedBalloons.push({ group, head, baseY, phase });
-  }
-  [
-    [-4.85, -4.25], [4.85, -4.25], [-4.85, 3.45], [4.85, 2.45],
-  ].forEach(([x, z], i) => addBalloon('plaza_balloon', i, x, z, 2.85, i * 1.4));
-  [
-    [-13.8, 5.8, 6.4], [7.2, -10.8, 6.8],
-    [-8.4, 10.6, 6.5], // 军工造梦营东北侧，避开东边的品牌区
-    [-5.6, -5.0, 7.2],
-  ].forEach(([x, z, y], i) => addBalloon('zone_balloon', i, x, z, y, 2.2 + i * 1.5));
-
-  function faceBalloons(camera) {
-    if (!root.visible) return;
-    for (const { group } of animatedBalloons) {
-      if (group.visible) group.faceBalloon(camera);
-    }
-  }
+  // 已按需求移除广场与高空全部 8 颗热气球路标（保留空函数兼容 main.js 调用）
+  function faceBalloons() {}
 
   // 4. 慢速巡航哑光低模软飞艇（「中国足球小将 · 10TH」，鸟瞰隐藏）
   const { blimp, propHub } = makeSoftBlimp10();
@@ -454,13 +426,6 @@ export function buildPlazaPerimeterProps(scene, { onBurstFx = null } = {}) {
     // 飘动拉绳小彩旗
     animatedFlags.forEach((f) => {
       f.mesh.rotation.x = Math.sin(time * 3.8 + f.phase) * 0.22;
-    });
-
-    // 轻柔晃动的 10TH 气球
-    animatedBalloons.forEach((ab) => {
-      ab.head.position.y = ab.baseY + Math.sin(time * 1.7 + ab.phase) * 0.14;
-      ab.head.position.x = Math.sin(time * 1.2 + ab.phase) * 0.06;
-      ab.head.position.z = Math.cos(time * 0.9 + ab.phase) * 0.04;
     });
 
     // 慢速飞艇高空优雅环园巡航

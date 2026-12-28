@@ -22,8 +22,9 @@ import {
   parseGlbArrayBuffer,
   loadGlbFromUrl,
 } from './externalModelLoader.js';
+import { FONT } from '../textures.js';
 
-const FONT_STACK = '"ZCOOL KuaiLe","PingFang SC","Microsoft YaHei",sans-serif';
+const FONT_STACK = FONT;
 
 function round1(v) {
   return Math.round(Number(v || 0) * 10) / 10;

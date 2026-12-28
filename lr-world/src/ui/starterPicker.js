@@ -12,10 +12,10 @@ import { sfx } from '../audio.js';
 
 const STARTER_PROFILES = {
   lyu: {
-    name: '雪豹小将 · 吕孟洋',
+    name: '雪豹小将',
     tag: '灵动队长',
     color: '#5B8EC9',
-    bio: '十周年立体绘本主角，脚法灵巧、盘带如风，总爱在绿茵场上留下小猫爪印！',
+    bio: '脚法灵巧、盘带如风，总爱在绿茵场上留下小猫爪印！',
   },
   lion: {
     name: '狮子小将',
@@ -33,7 +33,7 @@ const STARTER_PROFILES = {
     name: '苗苗鼠',
     tag: '机敏中场',
     color: '#73B398',
-    bio: '眼观六路的聪明小组织者，最擅长发现乐园各个角落隐藏的十周年彩蛋！',
+    bio: '眼观六路的聪明小前锋，最擅长发现乐园各个角落隐藏的十周年彩蛋！',
   },
   player_v2: {
     name: '红衣小将',
@@ -361,7 +361,50 @@ export function createStarterPicker({
     });
   }
 
+  // The tour borrows the five rendered figures, never their gameplay coordinates,
+  // selection, interaction meshes or inventory. The real picker uses these same slots.
+  let previewTime=0, previewing=false;
+  function setTourLineup(show) {
+    if (show===previewing || active) return;
+    previewing=show;
+    previewTime=0;
+    padsGroup.visible=show;
+    slotEntries.forEach((entry,i)=>{
+      const slot=padsGroup.children[i];
+      const ch=entry.char;
+      if (show) {
+        slot.position.copy(entranceScene.localToWorld(entry.local.x,0,entry.local.z));
+        const actor=entry.previewActor ??= new THREE.Group();
+        actor.rotation.y=entranceScene.rotY;
+        actor.add(ch.body);
+        slot.add(actor,ch.shadow);
+      } else {
+        ch.root.add(ch.body,ch.shadow);
+        entry.previewActor.removeFromParent();
+        entry.ring.scale.setScalar(1);
+        entry.padMat.opacity=.72;
+        entry.ringMat.opacity=.48;
+      }
+    });
+    if (show) updateTourLineup(0);
+  }
+  function updateTourLineup(dt) {
+    if (!previewing) return;
+    previewTime+=dt;
+    slotEntries.forEach((entry,i)=>{
+      // A brief wave runs from one pad to the next, just like selecting a teammate.
+      const beat=Math.max(0,1-Math.abs((previewTime%5.25)-1.65-i*.66)/.58);
+      const lift=beat*beat*(3-2*beat);
+      entry.ringMat.opacity=.4+.57*lift;
+      entry.padMat.opacity=.68+.24*lift;
+      entry.ring.scale.setScalar(1+.13*lift);
+      entry.previewActor.position.y=lift*.21;
+      entry.previewActor.rotation.z=.024*Math.sin(previewTime*3.2+i)+.075*lift;
+    });
+  }
+
   function open({ defaultCharId = null } = {}) {
+    setTourLineup(false);
     if (defaultCharId && slotEntries.some((e) => e.charId === defaultCharId)) {
       selectedId = defaultCharId;
     }
@@ -490,6 +533,7 @@ export function createStarterPicker({
     handleClick,
     getCameraGoal,
     update,
+    setTourLineup, updateTourLineup,
     isActive: () => active,
     getSelectedId: () => selectedId,
   };

@@ -11,8 +11,8 @@ import { ItalyCelebration } from './italyCelebration.js';
 import { enableClayShadows } from './chibiFigures.js';
 
 const ITEMS = {
-  trophy: { id: 'trophy_2014_sigismondi', name: '2014级意大利夺冠奖杯', category: 'trophy' },
-  scarf: { id: 'scarf_2014_sigismondi', name: '2014级意大利夺冠围巾', category: 'scarf' },
+  trophy: { id: 'trophy_2014_sigismondi', name: '2014级意大利Sigismondi Cup奖杯', category: 'trophy' },
+  scarf: { id: 'scarf_2014_sigismondi', name: '2014级意大利Sigismondi Cup围巾', category: 'scarf' },
 };
 const SCENE_ID = 'italy_flip';
 const MAIL = [-4.28, 0, 1.48];
@@ -80,10 +80,16 @@ function makeChampionsBannerTexture() {
   ctx.strokeRect(10, 10, 492, 120);
 
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '800 62px "Arial Rounded MT Bold", "Trebuchet MS", "Microsoft YaHei UI", sans-serif';
+  const label = 'Sigismondi Cup';
+  let fs = 56;
+  ctx.font = `800 ${fs}px "Arial Rounded MT Bold", "Trebuchet MS", "Microsoft YaHei UI", sans-serif`;
+  while (fs > 28 && ctx.measureText(label).width > 456) {
+    fs -= 2;
+    ctx.font = `800 ${fs}px "Arial Rounded MT Bold", "Trebuchet MS", "Microsoft YaHei UI", sans-serif`;
+  }
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('CHAMPIONS', 256, 74);
+  ctx.fillText(label, 256, 72);
   return canvasTexture(c);
 }
 

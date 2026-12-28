@@ -1,0 +1,28 @@
+
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1200 640" preserveAspectRatio="none">
+<defs>
+ <linearGradient id="wood" x2="1" y2="0"><stop stop-color="#ac6a3f"/><stop offset=".24" stop-color="#f2c68a"/><stop offset=".72" stop-color="#e7b375"/><stop offset="1" stop-color="#9e6142"/></linearGradient>
+ <linearGradient id="table" x2="0" y2="1"><stop stop-color="#ffdfac"/><stop offset="1" stop-color="#e9b172"/></linearGradient>
+ <linearGradient id="cloth" x2="0" y2="1"><stop stop-color="#ffbf82"/><stop offset=".66" stop-color="#e68252"/><stop offset="1" stop-color="#bd5b3d"/></linearGradient>
+ <linearGradient id="cream" x2="0" y2="1"><stop stop-color="#fff7dc"/><stop offset=".7" stop-color="#fff1cf"/><stop offset="1" stop-color="#dba973"/></linearGradient>
+ <radialGradient id="felt" cx=".5" cy=".3" r=".8"><stop stop-color="#b9e6c8"/><stop offset="1" stop-color="#6cb399"/></radialGradient>
+ <g id="post"><rect x="53" y="28" width="47" height="495" rx="15" fill="url(#wood)"/><path d="M65 148v100m17 55v130" stroke="#b67e52" stroke-width="3" opacity=".32" stroke-linecap="round"/><rect x="40" y="433" width="72" height="79" rx="14" fill="#4f9176"/><rect x="38" y="423" width="76" height="22" rx="10" fill="url(#felt)"/><circle cx="76" cy="466" r="8" fill="#ffcf75"/></g>
+ <g id="awning">
+ <path d="M0 0H100V87Q100 125 50 125T0 87Z" fill="url(#cloth)"/>
+ <path d="M100 0H200V87Q200 125 150 125T100 87Z" fill="url(#cream)"/>
+ <path d="M2 77h196" stroke="#844d32" stroke-width="3" opacity=".21"/>
+ <path d="M9 89q0 27 41 27t41-27m18 0q0 27 41 27t41-27" fill="none" stroke="#fff6da" opacity=".7" stroke-width="2.6" stroke-dasharray="6 5"/>
+ </g>
+ <g id="star"><path d="M0-16Q3-3 14 0Q3 3 0 16Q-3 3-14 0Q-3-3 0-16" fill="#fff0a0"/></g>
+</defs>
+<use xlink:href="#post"/><use xlink:href="#post" x="1048"/>
+<rect x="0" y="75" width="1200" height="23" fill="#ac7354"/>
+<g transform="translate(0 -22)"><use xlink:href="#awning"/><use xlink:href="#awning" x="200"/><use xlink:href="#awning" x="400"/><use xlink:href="#awning" x="600"/><use xlink:href="#awning" x="800"/><use xlink:href="#awning" x="1000"/></g>
+<path d="M0 500Q600 472 1200 500V640H0" fill="url(#table)"/>
+<path d="M0 507Q600 478 1200 507M0 570Q600 534 1200 570" fill="none" stroke="#bf8050" stroke-width="3" opacity=".48"/>
+<ellipse cx="600" cy="531" rx="360" ry="46" fill="#864823" opacity=".28"/>
+<ellipse cx="600" cy="526" rx="353" ry="45" fill="#41866d"/>
+<ellipse cx="600" cy="515" rx="353" ry="45" fill="url(#felt)" stroke="#fff1ca" stroke-width="6"/>
+<ellipse cx="600" cy="515" rx="326" ry="37" fill="none" stroke="#ebf8d5" stroke-width="2.5" stroke-dasharray="8 7"/>
+<use xlink:href="#star" x="178" y="190"/><use xlink:href="#star" x="1005" y="326"/><use xlink:href="#star" x="958" y="187"/><use xlink:href="#star" x="225" y="370"/>
+</svg>

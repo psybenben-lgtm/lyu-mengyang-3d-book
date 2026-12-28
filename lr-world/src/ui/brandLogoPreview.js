@@ -3,7 +3,7 @@ export const ORIGINAL_LOGOS = CHOICES.map((_, i) => './assets/brand-vote/origina
 export function createBrandLogoPreview({ votes, onVote }) {
   const dialog = document.createElement('dialog');
   dialog.className = 'brand-logo-preview';
-  dialog.innerHTML = `<div class="brand-preview-layout"><div class="brand-original-stage"><img alt="候选标志原图" draggable="false"></div><section class="brand-preview-info"><button type="button" class="brand-preview-close" aria-label="关闭原图预览">×</button><p class="brand-preview-kicker">小将新标志 · 原图预览</p><h2></h2><p class="brand-preview-note">点击下方编号切换，放大查看原图细节。</p><nav aria-label="切换候选标志"></nav><p class="brand-preview-count"></p><button type="button" class="brand-preview-vote">投给这个方案</button><p class="brand-preview-status" role="status" aria-live="polite"></p><p class="brand-preview-rule">四个方案共用一次投票机会，投出后不可更改。</p></section></div>`;
+  dialog.innerHTML = `<div class="brand-preview-layout"><div class="brand-original-stage"><img alt="候选标志原图" draggable="false"></div><section class="brand-preview-info"><button type="button" class="brand-preview-close" aria-label="关闭原图预览">×</button><p class="brand-preview-kicker">小将新标志 · 原图预览</p><h2></h2><p class="brand-preview-note">点击下方编号切换，放大查看原图细节。</p><nav aria-label="切换候选标志"></nav><p class="brand-preview-count"></p><button type="button" class="brand-preview-vote">投给这个方案</button><p class="brand-preview-status" role="status" aria-live="polite"></p></section></div>`;
   const css = document.createElement('style');
   css.textContent = `
   .brand-logo-preview {position:fixed;inset:0;margin:auto;padding:0;border:2px solid #d6c6a5;border-radius:26px;background:#fff7e7;color:#483b30;width:min(900px,94vw);max-width:94vw;max-height:94dvh;box-shadow:0 22px 70px #1d273750;overflow:auto;font-family:inherit}
@@ -24,6 +24,7 @@ export function createBrandLogoPreview({ votes, onVote }) {
   .brand-preview-vote{min-height:48px;border:0;border-bottom:4px solid #a73832;border-radius:16px;background:#df5b4c;color:#fff8ed;font:inherit;font-weight:bold;cursor:pointer}
   .brand-preview-vote:disabled{opacity:.6;cursor:default}
   .brand-preview-status{font-size:14px;line-height:1.55;min-height:23px;color:#7e513f}
+  .brand-preview-status:empty{display:none}
   .brand-preview-info button:focus-visible{outline:3px solid #c99f50;outline-offset:3px}
   @media(max-width:640px) and (orientation:portrait){.brand-preview-layout{display:flex;flex-direction:column}.brand-original-stage img{max-height:46dvh}.brand-preview-info{padding:24px;gap:10px}.brand-preview-note{display:none}}
   @media(max-height:500px) and (orientation:landscape){.brand-preview-layout{grid-template-columns:minmax(0,1.2fr) minmax(260px,1fr)}.brand-original-stage{padding:10px;min-height:0}.brand-original-stage img{height:82dvh;max-height:82dvh}.brand-preview-info{padding:24px 20px 12px;gap:8px}.brand-preview-info h2{font-size:21px}.brand-preview-note{display:none}.brand-preview-info nav button{min-height:32px}.brand-preview-vote{min-height:38px}.brand-preview-rule{font-size:11px}}
@@ -48,7 +49,7 @@ export function createBrandLogoPreview({ votes, onVote }) {
     count.textContent = s.ready ? s.counts[choice].toLocaleString('zh-CN') + ' 票' : '票数连接中';
     button.disabled = !s.ready || s.busy || s.myVote !== null;
     button.textContent = s.busy ? '正在提交…' : s.myVote === choice ? '已投给这个方案' : s.myVote !== null ? '本次投票已完成' : '投给这个方案';
-    status.textContent = s.error || (s.myVote !== null ? '你已投给 0' + (s.myVote + 1) + ' 号，谢谢参与！' : s.mode === 'local' ? '本地共享预览，每个浏览器限投一次。' : '每个登录账号限投一次。');
+    status.textContent = s.error || (s.myVote !== null ? '你已投给 0' + (s.myVote + 1) + ' 号，谢谢参与！' : '');
   }
   const unsubscribe = votes.subscribe(render);
   function close() { dialog.close(); returnFocus?.focus?.(); }

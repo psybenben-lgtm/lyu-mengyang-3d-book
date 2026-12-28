@@ -277,6 +277,7 @@ const STAR_SVG = `
 export function createGachaSystemUI({
   gachaScene,
   playerStore,
+  onGoPlaza,
   onExitCloseup,
   onCollectionChanged,
   onCollectCardShowcase = null,
@@ -535,6 +536,7 @@ export function createGachaSystemUI({
       border: none; background: transparent; color: rgba(255, 255, 255, 0.72);
       font-family: ${FONT}; font-size: 12px; font-weight: 700;
       padding: 4px 12px; border-radius: 999px; cursor: pointer;
+      white-space: nowrap;
       transition: background 0.18s ease, color 0.18s ease;
     }
     .gc-pack-dot.active {
@@ -805,9 +807,9 @@ export function createGachaSystemUI({
       </div>
       <div class="gacha-closeup-bottom">
         <div class="gacha-closeup-row">
-          <button class="gc-draw-cta" id="gc-open-packs" type="button">✨ 拆开十周年星光卡包</button>
-          <button class="gc-pill" id="gc-btn-pedestal" type="button">🏛 卡面展示台 (<b id="gc-col-count">0</b>/${ALL_GACHA_CARDS.length})</button>
-          <button class="gc-pill" id="gc-btn-exit-bottom" type="button" style="background:#FFF3F0;border-color:#D95448;color:#C94435;">✕ 退出抽卡台</button>
+          <button class="gc-draw-cta" id="gc-open-packs" type="button">选择星光卡包</button>
+          <button class="gc-pill" id="gc-btn-pedestal" type="button">卡面展示台 (<b id="gc-col-count">0</b>/${ALL_GACHA_CARDS.length})</button>
+          <button class="gc-pill" id="gc-btn-exit-bottom" type="button" style="background:#FFF3F0;border-color:#D95448;color:#C94435;">逛星光广场</button>
         </div>
       </div>
     </div>
@@ -831,7 +833,7 @@ export function createGachaSystemUI({
 
       <!-- 3 类卡包选包标题与左右切换 -->
       <div class="gc-select-header" id="gc-select-header">
-        <div class="gc-select-title" id="gc-select-title">小动物系列</div>
+        <div class="gc-select-title" id="gc-select-title">小动物全明星典藏卡</div>
         <div class="gc-select-sub" id="gc-select-sub">拖拽可 360° 预览铝箔卡包 · 点击左右切换 3 类卡包</div>
       </div>
       <div class="gc-select-arrows" id="gc-select-arrows">
@@ -861,7 +863,7 @@ export function createGachaSystemUI({
         <!-- 选包阶段底部确认栏 -->
         <div class="gc-select-panel" id="gc-select-panel">
           <div class="gc-pack-dots" id="gc-pack-dots"></div>
-          <button class="gc-pack-confirm-btn" id="gc-pack-confirm" type="button">✨ 拆开「小动物系列」</button>
+          <button class="gc-pack-confirm-btn" id="gc-pack-confirm" type="button">✨ 拆开「小动物全明星典藏卡」</button>
         </div>
 
         <!-- 撕包阶段轻量提示 + 跳过 -->
@@ -873,10 +875,10 @@ export function createGachaSystemUI({
         <!-- 展示阶段提示 + 底部操作栏 -->
         <div class="gc-reveal-tip" id="gc-reveal-tip">✋ 按住卡片左右拖拽可 360° 自由翻看正反面</div>
         <div class="gc-action-bar" id="gc-action-bar">
-          <button class="gc-act-btn" id="gc-flip-side" type="button">🔄 翻看正/背面</button>
+          <button class="gc-act-btn" id="gc-flip-side" type="button">翻面</button>
           <button class="gc-act-btn accent" id="gc-to-pedestal" type="button">🏛 收入展示台</button>
           <button class="gc-act-btn primary" id="gc-draw-again" type="button">🎁 再拆一包</button>
-          <button class="gc-act-btn" id="gc-switch-pack-btn" type="button">📦 换个卡包</button>
+          <button class="gc-act-btn" id="gc-switch-pack-btn" type="button">换包</button>
         </div>
       </div>
     </div>
@@ -893,7 +895,7 @@ export function createGachaSystemUI({
             <div class="ped-spotlight"></div>
             <div class="ped-stage-topbar">
               <span class="ped-drag-hint">✋ 拖拽卡片 360° 赏析</span>
-              <button type="button" class="ped-flip-btn" id="ped-flip-btn">🔄 翻看正/背面</button>
+              <button type="button" class="ped-flip-btn" id="ped-flip-btn">翻面</button>
             </div>
             <div class="ped-card-hero" id="ped-card-hero">
               <div class="ped-card-face ped-face-front" id="ped-face-front">
@@ -982,6 +984,16 @@ export function createGachaSystemUI({
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(34, window.innerWidth / Math.max(1, window.innerHeight), 0.1, 100);
   camera.position.set(0, 0.25, 7.6);
+  function fitStage(){
+    const h=window.innerHeight;
+    const compact=h<=520;
+    const choosing=stage==='select';
+    const reserve=choosing?(compact?148:230):(compact?117:165);
+    const factor=Math.min(1,Math.max(.47,(h-reserve)/(h*(choosing ? .61:.75))));
+    camera.zoom=factor;
+    camera.position.y=choosing ? .25+(compact ? .21:.14):.14;
+    camera.updateProjectionMatrix();
+  }
 
   scene.add(new THREE.HemisphereLight(0xFFFDF8, 0x7A8EA8, 1.48));
   const key = new THREE.DirectionalLight(0xFFF6DF, 1.52);
@@ -1584,7 +1596,7 @@ export function createGachaSystemUI({
     selectTitle.textContent = pack.name;
     selectSub.textContent = tickets > 0
       ? `${pack.subtitle} · 拖拽可 360° 预览卡包 · 概率获稀有闪卡`
-      : `当前体验试拆 · 继续探索展区收集 ✨星光值 (${dust}/${STARDUST_PER_TICKET}) 可兑换抽卡券，概率获稀有闪卡`;
+      : '体验试拆不消耗券，也不计入收藏。点「领券任务」获取抽卡券。';
 
     packDotsEl.innerHTML = '';
     CARD_PACKS.forEach((p, i) => {
@@ -1604,7 +1616,7 @@ export function createGachaSystemUI({
 
     packConfirmBtn.classList.remove('placeholder-btn');
     packConfirmBtn.textContent = tickets > 0
-      ? `✨ 拆开「${pack.name}」`
+      ? `拆开「${pack.name}」 · 1 券`
       : `🎁 体验拆开「${pack.name}」`;
   }
 
@@ -1660,28 +1672,12 @@ export function createGachaSystemUI({
     });
   }
 
-  async function recordCardObtained(card, finishInfo = FINISH_TIERS.normal) {
-    await playerStore.consumeGachaTicket();
-    const added = await playerStore.collectItem({
-      id: `card_${card.id}`,
-      name: card.name,
-      category: 'gacha_card',
-      meta: {
-        cardId: card.id,
-        image: card.cardImg,
-        grade: card.grade,
-        packId: card.packId || 'animal_series',
-        finish: finishInfo.key,
-        finishRank: finishInfo.rank,
-      },
-    });
-    if (!added) {
-      await playerStore.recordCardFinish?.(card.id, finishInfo.key, finishInfo.rank);
-      await playerStore.addStardust(1);
-    }
+  let drawing=false, preview=false;
+  playerStore.onChange?.(()=>{
     syncStatsUI();
-    onCollectionChanged?.();
-  }
+    if(overlayOpen && stage==='select') syncPackSelectionUI();
+    if(overlayOpen && stage==='reveal') root.querySelector('#gc-draw-again').textContent=playerStore.getGachaTickets()>0?'再拆一包 · 1 券':'再试拆一次';
+  });
 
   // ============================================================================
   // 5. 撕包物理手感状态机：3 颗金星阈值阻尼 + 震动 + 逐步爆金光
@@ -1861,6 +1857,9 @@ export function createGachaSystemUI({
   function enterStage(next) {
     clearTimers();
     stage = next;
+    fitStage();
+    overlayEl.dataset.phase=next;
+    root.querySelector('#gc-close-ov').textContent=next==='select'?'收起':(closeupVisible?'返回抽卡台':'返回广场');
     stageTime = 0;
     lastZipStep = -1;
 
@@ -2314,7 +2313,7 @@ export function createGachaSystemUI({
   };
   root.querySelector('#gc-btn-back-roam').onclick = exitGachaHandler;
   const exitBottomBtn = root.querySelector('#gc-btn-exit-bottom');
-  if (exitBottomBtn) exitBottomBtn.onclick = exitGachaHandler;
+  if (exitBottomBtn) exitBottomBtn.onclick = e => {e.stopPropagation();onGoPlaza?.();};
 
   root.querySelector('#gc-open-packs').onclick = (e) => {
     e.stopPropagation();
@@ -2360,7 +2359,7 @@ export function createGachaSystemUI({
     syncPackSelectionUI();
   };
   window.addEventListener('keydown', (e) => {
-    if (!overlayOpen || stage !== 'select') return;
+    if (drawing || !overlayOpen || stage !== 'select' || document.querySelector('.qc-backdrop.open,.mb-backdrop.open,.ob-backdrop.open,.sh-backdrop.open,#gc-pedestal-modal.open')) return;
     if (e.key === 'ArrowLeft') {
       sfx.swap?.();
       selectedPackIdx = (selectedPackIdx - 1 + CARD_PACKS.length) % CARD_PACKS.length;
@@ -2377,13 +2376,33 @@ export function createGachaSystemUI({
   });
 
   async function startTearCurrentPack() {
-    initAudio();
+    if(drawing || !overlayOpen || !['select','reveal'].includes(stage)) return;
     const pack = CARD_PACKS[selectedPackIdx];
     const card = pickCardFromPack(pack.id);
     const finishInfo = rollCardFinish();
-    syncCardVisuals(card, finishInfo);
-    enterStage('tear');
-    await recordCardObtained(card, finishInfo);
+    const attempt=stage;
+    drawing=true;
+    overlayEl.inert=true;
+    try{
+      initAudio();
+      syncCardVisuals(card,finishInfo);
+      const outcome=await playerStore.drawPack(card,finishInfo);
+      if(!overlayOpen || stage!==attempt) return;
+      preview=outcome==='preview';
+      revealTip.textContent=(preview?'体验卡 · 不计入收藏':outcome==='repeat'?'重复卡 · 星光 +1':'已收入展示台')+'  ·  左右拖动查看背面';
+      root.querySelector('#gc-to-pedestal').textContent=preview?'去领券':'查看展示台';
+      root.querySelector('#gc-draw-again').textContent=playerStore.getGachaTickets()>0?'再拆一包 · 1 券':'再试拆一次';
+      enterStage('tear');
+      onCollectionChanged?.();
+    }catch(err){
+      console.error(err);
+      enterStage('select');
+      selectSub.textContent='未能确认保存结果，请先刷新查看收藏';
+      packConfirmBtn.disabled=true;
+    }finally{
+      drawing=false;
+      overlayEl.inert=false;
+    }
   }
 
   packConfirmBtn.onclick = () => startTearCurrentPack();
@@ -2409,6 +2428,7 @@ export function createGachaSystemUI({
   };
 
   root.querySelector('#gc-to-pedestal').onclick = () => {
+    if(preview){enterStage('select');onOpenQuestCenter?.();return;}
     if (stage === 'reveal') {
       enterStage('collect_fly');
     } else {
@@ -2590,7 +2610,7 @@ export function createGachaSystemUI({
 
   window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
-    camera.updateProjectionMatrix();
+    fitStage();
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
 
@@ -2601,6 +2621,7 @@ export function createGachaSystemUI({
   }
 
   async function openPackOverlay() {
+    if(overlayOpen||drawing) return;
     initAudio();
     overlayOpen = true;
     closeupHud.classList.remove('visible');
@@ -2625,6 +2646,11 @@ export function createGachaSystemUI({
     setCloseupVisible,
     openPackOverlay,
     closePackOverlay,
+    back() {
+      if(drawing)return;
+      if(pedestalModal.classList.contains('open')) pedestalModal.classList.remove('open');
+      else closePackOverlay();
+    },
     openPedestal,
     syncStatsUI,
     isOverlayOpen: () => overlayOpen || pedestalModal.classList.contains('open'),

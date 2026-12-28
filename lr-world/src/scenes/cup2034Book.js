@@ -1,19 +1,20 @@
 import * as THREE from 'three';
 import { group } from './cup2034Art.js';
 import { box, piece } from './exhibitProps.js';
-import { canvasTexture, blobShadowTexture } from '../textures.js';
+import { canvasTexture, blobShadowTexture, FONT } from '../textures.js';
 import { programme } from './cup2034Program.js';
 import { batchFittings } from './italyAwards.js';
+import { enableClayShadows } from './chibiFigures.js';
 
 // World-space album on a grassy strip between the pitch and the visitor.
-export const bookSpot={x:-1.68,z:6.94};
+export const bookSpot={x:-1.68,z:5.35};
 const W=2.52,H=1.69;
 const clay=color=>new THREE.MeshStandardMaterial({color,roughness:.88,metalness:0});
 const leather=clay(0xb06652),edge=clay(0x814e3d),tea=clay(0xdfb272),ivory=clay(0xf6eedb);
 const gold=clay(0xe5b868),sage=clay(0x6b9d8b);
 const ink='#394f68',red='#c2594a';
 function text(c,str,x,y,size,color,maxWidth,weight=3){
-  c.font='normal '+size+'px "ZCOOL KuaiLe", "YouYuan", "Microsoft YaHei",sans-serif';
+  c.font='normal '+size+'px '+FONT;
   c.fillStyle=c.strokeStyle=color;c.lineJoin='round';c.lineWidth=weight;
   if(weight)c.strokeText(str,x,y,maxWidth);
   c.fillText(str,x,y,maxWidth);
@@ -57,7 +58,7 @@ function printPage(canvas,ch,side){
     }
     c.restore();
     for(let j=0;j<programme.length;j++){
-      c.fillStyle=programme[j]===ch?red:'#e6cca1';c.beginPath();c.arc(246+j*48,443,programme[j]===ch?13:8,0,Math.PI*2);c.fill();
+      c.fillStyle=programme[j]===ch?red:'#e6cca1';c.beginPath();c.arc(384+(j-(programme.length-1)/2)*48,443,programme[j]===ch?13:8,0,Math.PI*2);c.fill();
     }
   }else{
     const [subject,result]=ch.title;
@@ -168,7 +169,8 @@ export function makeYearbook(parent){
   const center=hit(0,4.69,'turnPage');
   let dir=1,progression=0;
   function show(i){
-    l.material=papers[i][0];r.material=papers[i][1];
+    const safe=Math.max(0,Math.min(papers.length-1,i|0));
+    l.material=papers[safe][0];r.material=papers[safe][1];
     leaf.visible=verso.visible=false;progression=0;frame.rotation.z=-.012;
   }
   function progress(p){
@@ -183,9 +185,10 @@ export function makeYearbook(parent){
     const small=portrait.matches;
     stand.scale.setScalar(small?1.04:.80);
     stand.position.x=small?-1.94:bookSpot.x;
-    stand.position.z=small?8.15:bookSpot.z;
+    stand.position.z=small?9.79:bookSpot.z;
   }
   layout();
+  enableClayShadows(stand,{cast:true,receive:true});
   return {left,right,center,show,finish:show,stand,layout,portrait,
     start(i,j,s){
       dir=s;const turnRight=dir===1;

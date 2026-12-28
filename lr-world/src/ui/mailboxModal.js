@@ -8,7 +8,7 @@
 // ============================================================================
 import { sfx } from '../audio.js';
 import { mailboxService, MAILBOX_DAILY_LIMIT } from '../services/mailboxService.js';
-import { checkMailboxText, MAILBOX_MAX_LEN } from '../services/mailboxFilter.js';
+import { checkMailboxText, MAILBOX_MIN_LEN, MAILBOX_MAX_LEN } from '../services/mailboxFilter.js';
 
 const UI_FONT = '"PingFang SC", "Microsoft YaHei UI", "Hiragino Sans GB", "Noto Sans SC", system-ui, -apple-system, sans-serif';
 
@@ -18,12 +18,12 @@ const ZONE_OPTIONS = [
   { id: 'gacha', label: '星光抽卡' },
   { id: 'cup2034', label: '2034杯' },
   { id: 'expedition', label: '远征列车' },
-  { id: 'brand_reserved', label: '品牌VI' },
+  { id: 'brand_reserved', label: '小将品牌馆' },
   { id: 'dream_space', label: '军工造梦营' },
   { id: 'sea_bay', label: '出海码头' },
-  { id: 'trophy_gallery', label: '奖杯同行' },
+  { id: 'trophy_gallery', label: '荣耀纪念台' },
   { id: 'star_cup', label: '2018 星空杯' },
-  { id: 'italy_flip', label: '意大利夺冠' },
+  { id: 'italy_flip', label: '意大利Sigismondi Cup杯' },
   { id: 'surf_cup', label: '西班牙冲浪杯' },
   { id: 'recruit', label: '一纸招募' },
   { id: 'home', label: '我的家园' },
@@ -359,7 +359,7 @@ export function createMailboxModal({ onSubmitted, onQuotaChange, getCurrentZone,
             class="mb-textarea"
             id="mb-input"
             maxlength="${MAILBOX_MAX_LEN}"
-            placeholder="写下你对中国足球小将乐园、展区故事或玩法的建议…（4~150 字）"
+            placeholder="写下你对中国足球小将乐园、展区故事或玩法的建议…（${MAILBOX_MIN_LEN}~${MAILBOX_MAX_LEN} 字）"
           ></textarea>
           <div class="mb-alert" id="mb-msg" role="status" aria-live="polite"></div>
           <div class="mb-composer-foot">
@@ -544,7 +544,7 @@ export function createMailboxModal({ onSubmitted, onQuotaChange, getCurrentZone,
       showMsg('', '');
       return;
     }
-    if (val.trim().length >= 4) {
+    if (val.trim().length >= MAILBOX_MIN_LEN) {
       const check = checkMailboxText(val);
       if (!check.ok) showMsg('warn', check.reason);
       else if (flashMode === 'warn') showMsg('', '');
@@ -633,7 +633,9 @@ export function createMailboxModal({ onSubmitted, onQuotaChange, getCurrentZone,
     if (e.target === root) close();
   });
 
-  function open() {
+  let returnTo=null;
+  function open(afterClose=null) {
+    returnTo=typeof afterClose==='function'?afterClose:null;
     titleClicks = [];
     hideAuthorPanel();
     syncZoneDefault();
@@ -647,6 +649,9 @@ export function createMailboxModal({ onSubmitted, onQuotaChange, getCurrentZone,
     authorView.classList.add('mb-hidden');
     playerView.classList.remove('mb-hidden');
     root.classList.remove('open');
+    const back=returnTo;
+    returnTo=null;
+    back?.();
   }
 
   return {

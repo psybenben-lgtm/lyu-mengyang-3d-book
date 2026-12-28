@@ -32,6 +32,8 @@
 import * as THREE from 'three';
 import { sfx } from '../audio.js';
 import { playerStore } from '../services/playerStore.js';
+import { FONT } from '../textures.js';
+import { ACTIVE_FONT_PRESET } from '../config/fontTheme.js';
 
 // ---------------------------------------------------------------------------
 // 0. 藏品定义（id 沿用 XJ-001，旧存档不重复发、也不丢）
@@ -127,9 +129,8 @@ function roundedBoxGeo(w, h, d, r = 0.05) {
 }
 
 // ---------------------------------------------------------------------------
-// 1. 蜡笔 / 彩铅 canvas 工具
+// 1. 蜡笔 / 彩铅 canvas 工具（FONT 统一由 config/fontTheme.js 控制）
 // ---------------------------------------------------------------------------
-const FONT = '"ZCOOL KuaiLe","YouYuan","Microsoft YaHei UI","PingFang SC","Noto Sans SC",sans-serif';
 
 function crayonGrain(ctx, w, h, amount = 0.3, seed = 7) {
   const r = rng(seed);
@@ -1061,8 +1062,8 @@ export class RecruitScene {
   // 契约：async init()
   // -------------------------------------------------------------------------
   async init() {
-    // 确保 ZCOOL KuaiLe 已就绪；即使字体未加载也不阻塞场景
-    if (typeof document !== 'undefined' && document.fonts?.load) {
+    // 仅在启用站酷快乐体时等待字体就绪；系统黑体无需阻塞加载
+    if (ACTIVE_FONT_PRESET === 'zcool' && typeof document !== 'undefined' && document.fonts?.load) {
       try {
         await Promise.race([
           document.fonts.load('400 72px "ZCOOL KuaiLe"', '中国足球小将一纸招募汇聚天南地北足球少年2009级'),

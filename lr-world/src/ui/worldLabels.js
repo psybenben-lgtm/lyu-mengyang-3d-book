@@ -1,3 +1,5 @@
+import { placeLabel } from '../parkUI/labelLayout.js';
+import {districts,icon} from '../parkUI/guide.js';
 import * as THREE from 'three';
 
 /**
@@ -16,161 +18,19 @@ export function createWorldLabelsUI({
   isInRideRange,
   onSelectZone,
 }) {
-  const styleId = 'world-labels-style';
-  if (!document.getElementById(styleId)) {
-    const st = document.createElement('style');
-    st.id = styleId;
-    st.textContent = `
-      .world-labels-layer {
-        position: fixed;
-        inset: 0;
-        pointer-events: none;
-        z-index: 12;
-        overflow: hidden;
-        transition: opacity 0.25s ease;
-      }
-      .world-label-pill {
-        position: absolute;
-        left: 0;
-        top: 0;
-        transform: translate(-50%, -100%);
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 4px 5px 4px 8px;
-        border-radius: 999px;
-        border: 2px solid #E2BE72;
-        background: linear-gradient(180deg, #FFFDF6 0%, #FFF6E2 100%);
-        box-shadow: 0 0 0 2px rgba(255, 250, 238, 0.92), 0 6px 18px rgba(48, 36, 20, 0.20);
-        color: #3A2616;
-        font-family: "ZCOOL KuaiLe", "PingFang SC", "Microsoft YaHei", sans-serif;
-        font-size: 13px;
-        font-weight: 800;
-        letter-spacing: 0.2px;
-        white-space: nowrap;
-        pointer-events: auto;
-        cursor: pointer;
-        user-select: none;
-        transition: opacity 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
-      }
-      .world-label-pill::before {
-        content: '';
-        position: absolute;
-        left: 50%;
-        bottom: -9px;
-        transform: translateX(-50%);
-        border-left: 7px solid transparent;
-        border-right: 7px solid transparent;
-        border-top: 8px solid #E2BE72;
-        pointer-events: none;
-      }
-      .world-label-pill::after {
-        content: '';
-        position: absolute;
-        left: 50%;
-        bottom: -6px;
-        transform: translateX(-50%);
-        border-left: 5px solid transparent;
-        border-right: 5px solid transparent;
-        border-top: 6px solid #FFF7E5;
-        pointer-events: none;
-      }
-      .world-label-pill:hover {
-        border-color: #D29E48;
-        box-shadow: 0 0 0 2px rgba(255, 252, 245, 0.98), 0 8px 22px rgba(48, 36, 20, 0.26);
-      }
-      .world-label-pill:hover .wl-cta {
-        filter: brightness(1.06);
-      }
-      .world-label-pill .wl-pin {
-        width: 16px;
-        height: 16px;
-        flex-shrink: 0;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-      }
-      .world-label-pill .num-badge {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        min-width: 19px;
-        height: 19px;
-        padding: 0 4px;
-        border-radius: 999px;
-        color: #fffdf8;
-        font-size: 10.5px;
-        font-weight: 800;
-        letter-spacing: 0;
-        flex-shrink: 0;
-      }
-      .world-label-pill .wl-cta {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        padding: 2px 9px;
-        border-radius: 999px;
-        background: linear-gradient(180deg, #D95538 0%, #B93A20 100%);
-        box-shadow: inset 0 1px 0 rgba(255, 232, 214, 0.35), 0 2px 4px rgba(130, 38, 18, 0.22);
-        color: #FFFDF8;
-        font-size: 11px;
-        font-weight: 800;
-        letter-spacing: 0.2px;
-        margin-left: 2px;
-        flex-shrink: 0;
-      }
-      .world-label-pill .dot {
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-        border: 1.5px solid rgba(58, 38, 22, 0.45);
-        flex-shrink: 0;
-      }
-      .world-label-pill .sub {
-        font-size: 11px;
-        font-weight: 700;
-        color: #7c5638;
-      }
-      .world-label-pill.is-nearest {
-        border-color: #D29E48;
-        font-size: 13.5px;
-      }
-      .world-label-pill.is-overview {
-        font-size: 12px;
-        padding: 3px 4px 3px 7px;
-      }
-      @media (max-width: 680px) {
-        .world-label-pill {
-          font-size: 11px;
-          padding: 3px 4px 3px 6px;
-        }
-        .world-label-pill .wl-pin,
-        .world-label-pill .wl-cta { display: none; }
-        .world-label-pill .num-badge {
-          min-width: 18px;
-          height: 18px;
-          font-size: 10px;
-        }
-        .world-label-pill .sub { display: none; }
-      }
-    `;
-    document.head.appendChild(st);
-  }
-
   const layer = document.createElement('div');
   layer.className = 'world-labels-layer';
   document.body.appendChild(layer);
-
-  const PIN_SVG = `<span class="wl-pin" aria-hidden="true"><svg viewBox="0 0 20 20" width="15" height="15"><path d="M10 1.8a5.6 5.6 0 0 0-5.6 5.6c0 4.1 4.8 9.6 5.3 10.2a.4.4 0 0 0 .6 0c.5-.6 5.3-6.1 5.3-10.2A5.6 5.6 0 0 0 10 1.8Z" fill="#E3B34C" stroke="#A6741D" stroke-width="1.3"/><circle cx="10" cy="7.4" r="2.2" fill="#FFFBF2"/></svg></span>`;
 
   const items = zones.map((z) => {
     const el = document.createElement('button');
     el.type = 'button';
     el.className = 'world-label-pill';
-    const badgeHtml = z.num
-      ? `<span class="num-badge" style="background:${z.color || '#f59e0b'}">${z.num}</span>`
-      : `<span class="dot" style="background:${z.color || '#f59e0b'}"></span>`;
-    el.innerHTML = `${PIN_SVG}${badgeHtml}<span>${z.label}</span><span class="wl-cta">点击进入</span>`;
+    const d=districts.find(x=>x.id===z.id);
+    el.title=z.label;
+    el.dataset.zone=z.id;
+    el.setAttribute('aria-label',z.label);
+    el.innerHTML=`<img src="${icon(d?.art||'star')}" alt=""><span>${d?.short||z.label}</span>`;
     el.addEventListener('click', (e) => {
       e.stopPropagation();
       onSelectZone?.(z);
@@ -178,6 +38,33 @@ export function createWorldLabelsUI({
     layer.appendChild(el);
     return { z, el, vec: new THREE.Vector3() };
   });
+
+  // Re-measure only on viewport, guide or font changes, not on every camera frame.
+  let layout;
+  const invalidate = () => { layout = null; };
+  document.fonts?.ready.then(invalidate);
+  function measure(w, h, focus, overview) {
+    for (const { el } of items) {
+      el.classList.remove('pk-compact');
+      el.style.display = 'inline-flex';
+    }
+    for (const it of items) {
+      it.width = it.el.offsetWidth;
+      it.height = it.el.offsetHeight;
+    }
+    const safe = [];
+    const reserved = document.querySelectorAll(
+      '.hud-top-left,.hud-top-right,.left-dock-bar,.bag-sticker-btn,.pk-tour:not([hidden])'
+    );
+    for (const el of reserved) {
+      const rect = el.getBoundingClientRect();
+      if (!rect.width || !rect.height) continue;
+      // Include the shadow, corner badges and the protruding edges of the dock ribbons.
+      safe.push({ left:Math.floor(rect.left) - 9, right:Math.ceil(rect.right) + 9,
+                  top:Math.floor(rect.top) - 9, bottom:Math.ceil(rect.bottom) + 9 });
+    }
+    return { w, h, focus, overview, safe };
+  }
 
   function update(playerPos) {
     const activeCam = getCamera ? getCamera() : camera;
@@ -187,6 +74,7 @@ export function createWorldLabelsUI({
     // 铁律：角色漫游态全程隐藏 HTML 区名胶囊；
     // 全景俯瞰态展示全部核心大板块胶囊；乘车观景态按距离范围函数仅预览附近 1–2 个大板块（近显远隐）
     if (!show || (!overview && !trainRide) || !activeCam) {
+      invalidate();
       layer.style.opacity = '0';
       for (const it of items) it.el.style.display = 'none';
       return;
@@ -197,6 +85,10 @@ export function createWorldLabelsUI({
     const h = window.innerHeight;
     const refPos = (trainRide && getTrainRefPos ? getTrainRefPos() : null) || playerPos || activeCam.position;
     const ndcLimit = trainRide ? 0.96 : 1.08;
+    const focus = document.body.dataset.tour;
+    if (!layout || layout.w !== w || layout.h !== h || layout.focus !== focus || layout.overview !== overview) {
+      layout = measure(w, h, focus, overview);
+    }
     const visibleCandidates = [];
 
     for (const it of items) {
@@ -222,7 +114,8 @@ export function createWorldLabelsUI({
       visibleCandidates.push({ it, dist, maxDist, sx: (vec.x * 0.5 + 0.5) * w, sy: (-vec.y * 0.5 + 0.5) * h });
     }
 
-    visibleCandidates.sort((a, b) => a.dist - b.dist);
+    const used = layout.safe.slice();
+    visibleCandidates.sort((a,b)=>Number(b.it.z.id===focus)-Number(a.it.z.id===focus)||a.it.z.num-b.it.z.num);
     const maxVisible = overview ? items.length : Math.max(1, rideMaxVisible);
     visibleCandidates.forEach(({ it, dist, maxDist, sx, sy }, idx) => {
       const { el } = it;
@@ -231,9 +124,26 @@ export function createWorldLabelsUI({
         return;
       }
       el.classList.toggle('is-overview', overview);
-      el.classList.toggle('is-nearest', idx === 0);
+      const selected=focus===it.z.id;
+      el.classList.toggle('is-nearest', selected);
+      const spot = placeLabel(sx, sy, it.width, it.height, layout, used, selected);
+      if (!spot) {
+        el.style.display = 'none';
+        return;
+      }
+      el.classList.toggle('pk-compact', spot.compact);
+      // When a label is clamped to the screen, keep its tip facing the landmark.
+      const range = spot.compact ? 0 : Math.max(0, (it.width - it.height) / 2);
+      const tipOffset = Math.round(THREE.MathUtils.clamp(sx - spot.x, -range, range));
+      if (tipOffset !== it.tipOffset) {
+        it.tipOffset = tipOffset;
+        el.style.setProperty('--pin-shift', tipOffset + 'px');
+      }
+      sx = spot.x;
+      sy = spot.y;
+      used.push(spot.box);
       el.style.display = 'inline-flex';
-      let alpha = idx === 0 ? 0.98 : 0.90;
+      let alpha = focus && !selected ? 0.72 : 1;
       if (trainRide && maxDist > 0) {
         const fadeStart = maxDist * 0.72;
         if (dist > fadeStart) {

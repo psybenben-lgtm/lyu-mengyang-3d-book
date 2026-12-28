@@ -76,6 +76,22 @@ export function createMiniMapUI({ getZones, getPlayerPos, getTrainPose, onSelect
         padding: 2px 9px;
       }
     }
+    /* 品牌区横屏时给左侧弧墙和最左侧品牌让位，地图仍按实际边界响应点击。 */
+    @media (orientation: landscape) and (max-width: 1100px) {
+      body:has(.dock-btn.is-active[data-dist="brand_reserved"]) .minimap-card,
+      body:has(.dock-btn.is-active[data-dist="dream_space"]) .minimap-card,
+      body:has(.dock-btn.is-active[data-dist="__overview"]) .minimap-card {
+        width: clamp(128px, min(21vw, 50vw - 49vh - 24px), 204px);
+        height: auto;
+        aspect-ratio: 244 / 204;
+        border-radius: 15px;
+      }
+    }
+    @media (orientation: landscape) and (max-height: 500px) {
+      body:has(.dock-btn.is-active[data-dist="__overview"]) .minimap-card {
+        max-width: clamp(112px, 16vw, 154px);
+      }
+    }
   `;
   document.head.appendChild(style);
 
@@ -157,7 +173,7 @@ export function createMiniMapUI({ getZones, getPlayerPos, getTrainPose, onSelect
     },
     {
       id: 'trophy_gallery',
-      label: '08 奖杯同行',
+      label: '荣耀纪念台',
       shape: 'blob',
       wx: 9.8, wz: -5.8,
       rx: 60, ry: 38, seed: 8,
@@ -166,7 +182,7 @@ export function createMiniMapUI({ getZones, getPlayerPos, getTrainPose, onSelect
     },
     {
       id: 'brand_reserved',
-      label: '品牌VI投票区',
+      label: '小将品牌馆',
       shape: 'blob',
       wx: 13.4, wz: 10.6,
       rx: 64, ry: 40, seed: 3,
@@ -205,7 +221,7 @@ export function createMiniMapUI({ getZones, getPlayerPos, getTrainPose, onSelect
     if (!best) return;
     if (best.placeholder) {
       sfx.pop?.(2);
-      tagEl.textContent = '奖杯同行展示区 · 即将入驻';
+      tagEl.textContent = '荣耀纪念台 · 即将入驻';
       return;
     }
     sfx.pop?.(1);
@@ -402,8 +418,8 @@ export function createMiniMapUI({ getZones, getPlayerPos, getTrainPose, onSelect
         ['入园欢迎站', 1.4, 16.4, 8.0],
         ['2034 成长看台', -15.2, 0.2, 11.5],
         ['军工造梦营', -13.6, 13.8, 10.5],
-        ['奖杯同行展示', 9.8, -5.8, 9.5],
-        ['品牌VI投票区', 13.4, 9.6, 9.5],
+        ['荣耀纪念台', 9.8, -5.8, 9.5],
+        ['小将品牌馆', 13.4, 9.6, 9.5],
         ['远征列车北弧', 0.0, -16.8, 12.0],
         ['出海码头', 22.0, -0.2, 10.0],
       ];

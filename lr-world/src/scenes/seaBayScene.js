@@ -614,14 +614,40 @@ export class SeaBayScene {
     this.state = 'ready';
     this.boat.input.throttle = 0;
     this.boat.input.steer = 0;
+    this._resetTouchInput();
     this.boat.vx = 0;
     this.boat.vz = 0;
     this.boat.speed = 0;
     if (this.sailHudBar) this.sailHudBar.style.display = 'none';
+    if (this.sailControlsWrap) this.sailControlsWrap.style.display = 'none';
     const rider = this.sailorChar;
     this.sailorChar = null;
     sfx.pop?.(1);
     return { rider, x: this.dockPosW.x, z: this.dockPosW.z };
+  }
+
+  _resetTouchInput() {
+    if (!this.touchInput) {
+      this.touchInput = { throttle: 0, steer: 0, up: false, down: false, left: false, right: false };
+    } else {
+      this.touchInput.throttle = 0;
+      this.touchInput.steer = 0;
+      this.touchInput.up = false;
+      this.touchInput.down = false;
+      this.touchInput.left = false;
+      this.touchInput.right = false;
+    }
+    if (this.sailWheelKnob) {
+      this.sailWheelKnob.classList.remove('dragging');
+      this.sailWheelKnob.style.transform = 'translate(-50%, -50%)';
+    }
+    if (this.sailWheelBase) this.sailWheelBase.classList.remove('active');
+    if (this.sailWheelSector) this.sailWheelSector.style.opacity = '0';
+    this.sailWheelArrows?.forEach((el) => el.classList.remove('active'));
+  }
+
+  getTouchInput() {
+    return this.touchInput || { throttle: 0, steer: 0, up: false, down: false, left: false, right: false };
   }
 
   setBoatInput({ throttle = 0, steer = 0 }) {
@@ -631,25 +657,288 @@ export class SeaBayScene {
 
   _updateSailHud() {
     if (!this.sailing) {
-      if (this.sailHudBar) this.sailHudBar.style.display = 'none';
+      if (this.sailControlsWrap) this.sailControlsWrap.style.display = 'none';
       return;
     }
-    if (!this.sailHudBar) {
-      const bar = document.createElement('div');
-      bar.id = 'sea-sail-hud';
-      bar.style.cssText = `
-        position: fixed; bottom: max(76px, env(safe-area-inset-bottom, 76px)); left: 50%;
-        transform: translateX(-50%); z-index: 42; display: flex; align-items: center; gap: 8px;
-        flex-wrap: wrap; justify-content: center;
-        background: rgba(252, 248, 238, 0.96); color: #3A322C;
-        border: 2.5px solid #3A322C; border-radius: 999px; padding: 7px 14px;
-        font-family: ${FONT}; font-size: 13px; box-shadow: 0 4px 0 #3A322C, 0 10px 24px rgba(0,0,0,0.18);
+    if (!this.sailControlsWrap) {
+      const oldSt = document.getElementById('sea-sail-pad-style');
+      if (oldSt) oldSt.remove();
+      const st = document.createElement('style');
+      st.id = 'sea-sail-pad-style';
+      st.textContent = `
+        #sea-sail-controls {
+          position: fixed; inset: 0; pointer-events: none; z-index: 42;
+          font-family: ${FONT};
+        }
+        /* 半透明磨砂圆形轮盘摇杆 */
+        .sea-wheel {
+          position: fixed;
+          left: max(26px, env(safe-area-inset-left, 26px));
+          bottom: max(106px, calc(env(safe-area-inset-bottom, 16px) + 92px));
+          width: 136px; height: 136px;
+          border-radius: 50%;
+          pointer-events: auto;
+          touch-action: none;
+          user-select: none;
+          -webkit-user-select: none;
+          cursor: grab;
+          background: radial-gradient(circle at 50% 50%,
+            rgba(255, 251, 242, 0.08) 0%,
+            rgba(255, 251, 242, 0.22) 64%,
+            rgba(255, 251, 242, 0.36) 100%);
+          backdrop-filter: blur(10px);
+          -webkit-backdrop-filter: blur(10px);
+          border: 1.5px solid rgba(255, 255, 255, 0.56);
+          box-shadow:
+            inset 0 1px 2px rgba(255, 255, 255, 0.72),
+            inset 0 -8px 20px rgba(28, 62, 82, 0.12),
+            0 10px 28px rgba(18, 42, 58, 0.18);
+          transition: border-color 0.16s ease, box-shadow 0.16s ease;
+        }
+        .sea-wheel.active {
+          cursor: grabbing;
+          border-color: rgba(255, 228, 132, 0.85);
+          box-shadow:
+            inset 0 1px 2px rgba(255, 255, 255, 0.85),
+            0 0 22px rgba(255, 220, 118, 0.28),
+            0 10px 28px rgba(18, 42, 58, 0.20);
+        }
+        /* 内环刻度参考圆 */
+        .sea-wheel-ring {
+          position: absolute; inset: 22%;
+          border-radius: 50%;
+          border: 1px dashed rgba(255, 255, 255, 0.42);
+          pointer-events: none;
+        }
+        /* 随手势旋转的扇形高亮指引区（只保留外圈弧带，清晰演示推动方向） */
+        .sea-wheel-sector {
+          position: absolute; inset: -1px;
+          border-radius: 50%;
+          pointer-events: none;
+          opacity: 0;
+          transition: opacity 0.12s ease;
+          -webkit-mask-image: radial-gradient(circle, transparent 42%, #000 44%, #000 100%);
+          mask-image: radial-gradient(circle, transparent 42%, #000 44%, #000 100%);
+        }
+        /* 四个半透明方向小角 */
+        .sea-wheel-arr {
+          position: absolute;
+          width: 0; height: 0;
+          pointer-events: none;
+          opacity: 0.72;
+          filter: drop-shadow(0 1px 3px rgba(24, 42, 58, 0.28));
+          transition: opacity 0.12s ease, transform 0.12s ease, filter 0.12s ease;
+        }
+        .sea-wheel-arr.active {
+          opacity: 1;
+          filter: drop-shadow(0 0 8px rgba(255, 228, 128, 0.95));
+        }
+        .sea-arr-n {
+          top: 10px; left: 50%; transform: translateX(-50%);
+          border-left: 7px solid transparent; border-right: 7px solid transparent;
+          border-bottom: 9px solid rgba(255, 255, 255, 0.92);
+        }
+        .sea-arr-n.active { border-bottom-color: #FFE07D; transform: translateX(-50%) scale(1.18); }
+        .sea-arr-s {
+          bottom: 10px; left: 50%; transform: translateX(-50%);
+          border-left: 7px solid transparent; border-right: 7px solid transparent;
+          border-top: 9px solid rgba(255, 255, 255, 0.92);
+        }
+        .sea-arr-s.active { border-top-color: #FFE07D; transform: translateX(-50%) scale(1.18); }
+        .sea-arr-w {
+          left: 10px; top: 50%; transform: translateY(-50%);
+          border-top: 7px solid transparent; border-bottom: 7px solid transparent;
+          border-right: 9px solid rgba(255, 255, 255, 0.92);
+        }
+        .sea-arr-w.active { border-right-color: #FFE07D; transform: translateY(-50%) scale(1.18); }
+        .sea-arr-e {
+          right: 10px; top: 50%; transform: translateY(-50%);
+          border-top: 7px solid transparent; border-bottom: 7px solid transparent;
+          border-left: 9px solid rgba(255, 255, 255, 0.92);
+        }
+        .sea-arr-e.active { border-left-color: #FFE07D; transform: translateY(-50%) scale(1.18); }
+        /* 中央半透明悬浮圆钮 */
+        .sea-wheel-knob {
+          position: absolute;
+          left: 50%; top: 50%;
+          width: 52px; height: 52px;
+          border-radius: 50%;
+          transform: translate(-50%, -50%);
+          pointer-events: none;
+          background: radial-gradient(circle at 36% 30%,
+            rgba(255, 255, 255, 0.90) 0%,
+            rgba(255, 249, 236, 0.60) 62%,
+            rgba(242, 232, 214, 0.42) 100%);
+          border: 1.5px solid rgba(255, 255, 255, 0.86);
+          box-shadow:
+            0 5px 14px rgba(18, 42, 58, 0.22),
+            inset 0 2px 4px rgba(255, 255, 255, 0.90);
+          transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .sea-wheel-knob.dragging { transition: none; }
+        /* 右下角统一磨砂轻盈风格操作胶囊 */
+        .sea-sail-actions {
+          position: fixed;
+          right: max(22px, env(safe-area-inset-right, 22px));
+          bottom: max(108px, calc(env(safe-area-inset-bottom, 16px) + 94px));
+          display: flex; flex-direction: column; align-items: flex-end; gap: 10px;
+          pointer-events: auto;
+        }
+        .sea-act-pill {
+          border-radius: 999px;
+          padding: 9px 16px;
+          font-family: inherit;
+          font-size: 13px;
+          font-weight: 700;
+          letter-spacing: 0.2px;
+          cursor: pointer;
+          white-space: nowrap;
+          backdrop-filter: blur(12px);
+          -webkit-backdrop-filter: blur(12px);
+          transition: transform 0.12s ease, background 0.14s ease, filter 0.14s ease;
+        }
+        .sea-act-pill:hover { filter: brightness(1.04); }
+        .sea-act-pill:active { transform: scale(0.96); }
+        .sea-act-cam {
+          background: rgba(255, 251, 242, 0.68);
+          border: 1.5px solid rgba(255, 255, 255, 0.78);
+          color: #2D251E;
+          box-shadow: 0 6px 18px rgba(18, 42, 58, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+        }
+        .sea-act-exit {
+          background: rgba(182, 62, 38, 0.82);
+          border: 1.5px solid rgba(255, 234, 220, 0.62);
+          color: #FFFDF9;
+          box-shadow: 0 6px 18px rgba(112, 30, 14, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+        }
+        @media (max-width: 720px), (max-height: 500px) {
+          .sea-wheel {
+            width: 104px; height: 104px;
+            left: max(16px, env(safe-area-inset-left, 16px));
+            bottom: max(66px, calc(env(safe-area-inset-bottom, 8px) + 58px));
+          }
+          .sea-wheel-knob { width: 42px; height: 42px; }
+          .sea-arr-n { top: 8px; border-left-width: 6px; border-right-width: 6px; border-bottom-width: 8px; }
+          .sea-arr-s { bottom: 8px; border-left-width: 6px; border-right-width: 6px; border-top-width: 8px; }
+          .sea-arr-w { left: 8px; border-top-width: 6px; border-bottom-width: 6px; border-right-width: 8px; }
+          .sea-arr-e { right: 8px; border-top-width: 6px; border-bottom-width: 6px; border-left-width: 8px; }
+          .sea-sail-actions {
+            right: max(16px, env(safe-area-inset-right, 16px));
+            bottom: max(68px, calc(env(safe-area-inset-bottom, 8px) + 60px));
+            gap: 8px;
+          }
+          .sea-act-pill { padding: 7px 14px; font-size: 12px; }
+        }
       `;
-      const txt = document.createElement('span');
-      txt.textContent = '⛵ W/S 航行 · A/D 掌舵转向';
+      document.head.appendChild(st);
+
+      this._resetTouchInput();
+      const wrap = document.createElement('div');
+      wrap.id = 'sea-sail-controls';
+
+      const wheel = document.createElement('div');
+      wheel.className = 'sea-wheel';
+      wheel.setAttribute('role', 'group');
+      wheel.setAttribute('aria-label', '帆船虚拟轮盘');
+
+      const innerRing = document.createElement('div');
+      innerRing.className = 'sea-wheel-ring';
+
+      const sector = document.createElement('div');
+      sector.className = 'sea-wheel-sector';
+
+      const arrN = document.createElement('span'); arrN.className = 'sea-wheel-arr sea-arr-n';
+      const arrS = document.createElement('span'); arrS.className = 'sea-wheel-arr sea-arr-s';
+      const arrW = document.createElement('span'); arrW.className = 'sea-wheel-arr sea-arr-w';
+      const arrE = document.createElement('span'); arrE.className = 'sea-wheel-arr sea-arr-e';
+
+      const knob = document.createElement('div');
+      knob.className = 'sea-wheel-knob';
+
+      wheel.append(sector, innerRing, arrN, arrS, arrW, arrE, knob);
+
+      let activePid = null;
+      const updateFromPointer = (clientX, clientY) => {
+        const rect = wheel.getBoundingClientRect();
+        const cx = rect.left + rect.width * 0.5;
+        const cy = rect.top + rect.height * 0.5;
+        const knobW = knob.offsetWidth || 52;
+        const maxR = Math.max(20, (rect.width - knobW) * 0.5);
+        let dx = clientX - cx;
+        let dy = clientY - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxR) {
+          dx = (dx / dist) * maxR;
+          dy = (dy / dist) * maxR;
+        }
+        knob.style.transform = `translate(calc(-50% + ${dx.toFixed(1)}px), calc(-50% + ${dy.toFixed(1)}px))`;
+
+        const mag = Math.min(1, dist / maxR);
+        const nx = dx / maxR;
+        const ny = dy / maxR;
+        if (mag > 0.12) {
+          // atan2 顺时针从顶部(0deg=北)起算，匹配 CSS conic-gradient 角度
+          const deg = (Math.atan2(dx, -dy) * 180) / Math.PI;
+          const fromDeg = deg - 45;
+          const alpha = 0.35 + mag * 0.45;
+          sector.style.background = `conic-gradient(from ${fromDeg.toFixed(1)}deg, transparent 0deg, rgba(255, 224, 118, ${(alpha * 0.55).toFixed(2)}) 26deg, rgba(255, 248, 210, ${alpha.toFixed(2)}) 45deg, rgba(255, 224, 118, ${(alpha * 0.55).toFixed(2)}) 64deg, transparent 90deg)`;
+          sector.style.opacity = '1';
+          this.touchInput.throttle = THREE.MathUtils.clamp(-ny, -1, 1);
+          this.touchInput.steer = THREE.MathUtils.clamp(-nx, -1, 1);
+          this.touchInput.up = -ny > 0.25;
+          this.touchInput.down = ny > 0.25;
+          this.touchInput.left = -nx > 0.25;
+          this.touchInput.right = nx > 0.25;
+        } else {
+          sector.style.opacity = '0';
+          this.touchInput.throttle = 0;
+          this.touchInput.steer = 0;
+          this.touchInput.up = false;
+          this.touchInput.down = false;
+          this.touchInput.left = false;
+          this.touchInput.right = false;
+        }
+        arrN.classList.toggle('active', this.touchInput.up);
+        arrS.classList.toggle('active', this.touchInput.down);
+        arrW.classList.toggle('active', this.touchInput.left);
+        arrE.classList.toggle('active', this.touchInput.right);
+      };
+
+      wheel.addEventListener('pointerdown', (e) => {
+        if (activePid !== null) return;
+        e.preventDefault();
+        e.stopPropagation();
+        activePid = e.pointerId;
+        wheel.setPointerCapture?.(e.pointerId);
+        wheel.classList.add('active');
+        knob.classList.add('dragging');
+        updateFromPointer(e.clientX, e.clientY);
+      });
+      wheel.addEventListener('pointermove', (e) => {
+        if (e.pointerId !== activePid) return;
+        e.preventDefault();
+        e.stopPropagation();
+        updateFromPointer(e.clientX, e.clientY);
+      });
+      const endDrag = (e) => {
+        if (activePid === null || (e && e.pointerId !== activePid)) return;
+        e?.stopPropagation?.();
+        activePid = null;
+        this._resetTouchInput();
+      };
+      wheel.addEventListener('pointerup', endDrag);
+      wheel.addEventListener('pointercancel', endDrag);
+      wheel.addEventListener('lostpointercapture', () => {
+        activePid = null;
+        this._resetTouchInput();
+      });
+      wheel.addEventListener('contextmenu', (e) => e.preventDefault());
+
+      const actions = document.createElement('div');
+      actions.className = 'sea-sail-actions';
       const camBtn = document.createElement('button');
       camBtn.type = 'button';
-      camBtn.style.cssText = `border:1.5px solid #3A322C;background:#9DC3E0;color:#2E2620;border-radius:999px;padding:4px 11px;font-family:${FONT};font-size:12px;cursor:pointer;`;
+      camBtn.className = 'sea-act-pill sea-act-cam';
       camBtn.onclick = (e) => {
         e.stopPropagation();
         this.setSailCamMode(this.sailCamMode === 'fp' ? 'chase' : 'fp');
@@ -657,20 +946,26 @@ export class SeaBayScene {
       };
       const dockBtn = document.createElement('button');
       dockBtn.type = 'button';
-      dockBtn.textContent = '⚓ 靠岸下船 (E)';
-      dockBtn.style.cssText = `border:1.5px solid #3A322C;background:#E0675A;color:#FFFDF8;border-radius:999px;padding:4px 11px;font-family:${FONT};font-size:12px;cursor:pointer;`;
+      dockBtn.className = 'sea-act-pill sea-act-exit';
+      dockBtn.textContent = '⚓ 靠岸下船';
       dockBtn.onclick = (e) => {
         e.stopPropagation();
         this.onExitBoat?.();
       };
-      bar.addEventListener('pointerdown', (e) => e.stopPropagation());
-      bar.append(txt, camBtn, dockBtn);
-      document.body.appendChild(bar);
-      this.sailHudBar = bar;
+      actions.addEventListener('pointerdown', (e) => e.stopPropagation());
+      actions.append(camBtn, dockBtn);
+
+      wrap.append(wheel, actions);
+      document.body.appendChild(wrap);
+      this.sailControlsWrap = wrap;
+      this.sailWheelBase = wheel;
+      this.sailWheelKnob = knob;
+      this.sailWheelSector = sector;
+      this.sailWheelArrows = [arrN, arrS, arrW, arrE];
       this.sailHudCamBtn = camBtn;
     }
-    this.sailHudCamBtn.textContent = this.sailCamMode === 'fp' ? '👁 切换海湾追拍' : '🧭 切换船上第一视角';
-    this.sailHudBar.style.display = 'flex';
+    this.sailHudCamBtn.textContent = this.sailCamMode === 'fp' ? '切换海湾追拍' : '切换第一视角';
+    this.sailControlsWrap.style.display = 'block';
   }
 
   // ---- AGENTS.md 标准卡带生命周期兼容 ----

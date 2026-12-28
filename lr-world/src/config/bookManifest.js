@@ -141,7 +141,7 @@ export const DEFAULT_MANIFEST = {
     },
     {
       id: 'trophy_gallery',
-      title: '08 奖杯同行展示区 · 荣耀喷泉庭院',
+      title: '08 荣耀纪念台 · 荣耀喷泉庭院',
       tier: 'L',
       footprint: { w: 11.0, d: 8.6 },
       x: 9.8,
@@ -157,7 +157,7 @@ export const DEFAULT_MANIFEST = {
     },
     {
       id: 'brand_reserved',
-      title: '05 品牌VI投票区',
+      title: '05 小将品牌馆',
       tier: 'L',
       footprint: { w: 9.2, d: 6.6 },
       x: 13.4,
@@ -224,7 +224,7 @@ export const DEFAULT_MANIFEST = {
     },
     {
       id: 'italy_flip',
-      title: '04-3【近景交互】2026 意大利夺冠',
+      title: '04-3【近景交互】2026 意大利Sigismondi Cup杯',
       tier: 'M',
       footprint: { w: 4.8, d: 3.8 },
       x: -8.2,
