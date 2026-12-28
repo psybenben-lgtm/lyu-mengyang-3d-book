@@ -76,7 +76,7 @@ const SLIP_TEXTS = [
 ];
 
 // 纸面朝向：始终转到默认正交镜头可读的方向（“招募”二字法线朝天空）
-const CAMERA_ALIGN_YAW = THREE.MathUtils.degToRad(-31);
+const CAMERA_ALIGN_YAW = 0;
 
 const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -2216,7 +2216,7 @@ export class RecruitScene {
     return {
       target: this.focusTarget.clone(),
       pitchDeg: lerp(52, 46, e),
-      yawDeg: lerp(-32, -30, e),
+      yawDeg: 0,
       zoom: lerp(1.00, 1.35, e),
       damp: 3.1,
     };

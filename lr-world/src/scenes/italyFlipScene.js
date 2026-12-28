@@ -760,10 +760,10 @@ export class ItalyFlipScene {
       this.celebration.update(dt, at, this.state==='lap', true);
       if (this.state === 'backflip' && !this.landed) {
         const focus = smooth(this.performanceTime/0.43);
-        return { target:this.toWorld(at.x,1.04+0.72*focus,at.z), pitchDeg:35-9*focus, yawDeg:-50, zoom:1.18+0.43*focus, damp:7.4 };
+        return { target:this.toWorld(at.x,1.04+0.72*focus,at.z), pitchDeg:35-9*focus, yawDeg:0, zoom:1.18+0.43*focus, damp:7.4 };
       }
       if (this.landed && this.state !== 'lap') return this.awardCamera();
-      return { target: this.toWorld(at.x * 0.44, 1.45, at.z * 0.35 - 0.34), pitchDeg: 39, yawDeg: -32, zoom: 1.04, damp: 4.6 };
+      return { target: this.toWorld(at.x * 0.44, 1.45, at.z * 0.35 - 0.34), pitchDeg: 39, yawDeg: 0, zoom: 1.04, damp: 4.6 };
     }
 
     const point = this.meng.root.getWorldPosition(new THREE.Vector3());
@@ -795,7 +795,7 @@ export class ItalyFlipScene {
   }
 
   awardCamera() {
-    return { target:this.toWorld(.20,1.36,.70), pitchDeg:32, yawDeg:-16, zoom:1.02, damp:4.4 };
+    return { target:this.toWorld(.20,1.36,.70), pitchDeg:32, yawDeg:0, zoom:1.02, damp:4.4 };
   }
 }
 

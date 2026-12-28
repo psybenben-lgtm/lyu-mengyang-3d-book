@@ -373,7 +373,7 @@ export class OutfitShow {
 
     const orbit = reduced ? 0 : 9 * ramp(t, takeoff, land + .13);
     const punch = reduced ? 0 : ramp(t, burst - .10, burst + .06) * (1 - ramp(t, burst + .10, land + .13));
-    const yawDeg = THREE.MathUtils.radToDeg(play.yaw) + orbit;
+    const yawDeg = 0;
     this.cameraPoint.set(play.actor.position.x, .77 + .16 * punch, play.actor.position.z);
     return {
       target: this.cameraPoint,

@@ -29,8 +29,9 @@ export { STAR_CUP_ITEM, SURF_MEDAL };
 
 function createRecruitExhibit(cfg, ctx) {
   const baseScale = cfg.scale ?? 0.90;
+  // 聚焦隔离态统一朝向正前镜头（yawDeg=0）；全景缩略代理仍保留 cfg.rotDeg 弧线朝向
   const inner = new RecruitScene(ctx.scene, ctx.world, cfg.x, cfg.z, {
-    rotY: THREE.MathUtils.degToRad(-(cfg.rotDeg || 0)),
+    rotY: 0,
     scale: baseScale,
     buildSpeed: cfg.buildSpeed ?? 1.0,
     focusRadius: cfg.focusRadius ?? 4.6,
@@ -51,7 +52,7 @@ function createRecruitExhibit(cfg, ctx) {
   const baseAlbumScale = 0.78;
   const albumOffset = new THREE.Vector3(-1.55, 0.02, 1.95);
 
-  let curRotDeg = cfg.rotDeg ?? 0;
+  let curRotDeg = 0;
   const adapter = {
     cx: cfg.x,
     cz: cfg.z,
@@ -192,7 +193,7 @@ function createRecruitExhibit(cfg, ctx) {
   return adapter;
 }
 
-function createOutfitExhibit(SceneClass, cfg, ctx) {
+function createOutfitExhibit(SceneClass, cfg, ctx, alignCamYawDeg = 0) {
   const inner = new SceneClass(ctx.scene, ctx.world, cfg.x, cfg.z, {
     staticCollider: true,
     albumCollider: true,
@@ -205,7 +206,7 @@ function createOutfitExhibit(SceneClass, cfg, ctx) {
   const baseLionScale = inner.staticScale ?? 0.84;
   const baseAlbumScale = inner.albumScale ?? 0.8;
 
-  let curRotDeg = cfg.rotDeg ?? 0;
+  let curRotDeg = 0;
   const adapter = {
     cx: cfg.x,
     cz: cfg.z,
@@ -230,6 +231,13 @@ function createOutfitExhibit(SceneClass, cfg, ctx) {
       adapter.story = inner.story;
       if (inner.backdrop?.house) {
         inner.backdrop.house.scale.setScalar(baseScale);
+      }
+      // 把原本需要转镜头的场景整体转向正前镜头（yawDeg=0），书本展台也正对镜头
+      if (Math.abs(alignCamYawDeg) > 1e-4) {
+        adapter.setPosition(adapter.cx, adapter.cz, curRotDeg + alignCamYawDeg);
+      }
+      if (inner.albumGroup) {
+        inner.albumGroup.rotation.y = 0;
       }
       if (inner.story) {
         inner.story.onAction = (act) => {
@@ -536,7 +544,7 @@ export const STAGE_FACTORIES = [
           id: cfg.id,
           cx: cfg.x,
           cz: cfg.z,
-          rotDeg: cfg.rotDeg ?? 8,
+          rotDeg: 0,
           scale: cfg.scale ?? 0.48,
           buildSpeed: cfg.buildSpeed ?? 1.0,
           interactionRadius: cfg.focusRadius ?? 5.5,
@@ -551,7 +559,7 @@ export const STAGE_FACTORIES = [
     modular: true,
     create(cfg, ctx) {
       return new ItalyFlipScene(ctx.scene, ctx.world, cfg.x, cfg.z, {
-        rotY: THREE.MathUtils.degToRad(-(cfg.rotDeg || 0)),
+        rotY: 0,
         scale: cfg.scale ?? 0.62,
         buildSpeed: cfg.buildSpeed ?? 1.0,
         focusRadius: cfg.focusRadius ?? 5.5,
@@ -563,7 +571,7 @@ export const STAGE_FACTORIES = [
     id: 'lamasia_2026',
     modular: true,
     create(cfg, ctx) {
-      return createOutfitExhibit(LamasiaOutfitScene, cfg, ctx);
+      return createOutfitExhibit(LamasiaOutfitScene, cfg, ctx, -58);
     },
   },
   {
@@ -571,8 +579,8 @@ export const STAGE_FACTORIES = [
     modular: true,
     create(cfg, ctx) {
       const inst = new PitchScene(ctx.scene, ctx.world, cfg.x, cfg.z, ctx.manifest?.groundArt);
-      inst.rotY = THREE.MathUtils.degToRad(-(cfg.rotDeg || 0));
-      inst.root.rotation.y = inst.rotY;
+      inst.rotY = 0;
+      inst.root.rotation.y = 0;
       inst.scale = cfg.scale ?? 0.64;
       inst.root.scale.setScalar(inst.scale);
       inst.onComplete = (pos) => ctx.onExploreReward?.('exp_pitch', pos);
@@ -593,7 +601,7 @@ export const STAGE_FACTORIES = [
     id: 'espanyol_2026',
     modular: true,
     create(cfg, ctx) {
-      return createOutfitExhibit(EspanyolOutfitScene, cfg, ctx);
+      return createOutfitExhibit(EspanyolOutfitScene, cfg, ctx, -131);
     },
   },
   {
@@ -607,7 +615,7 @@ export const STAGE_FACTORIES = [
           id: cfg.id,
           cx: cfg.x,
           cz: cfg.z,
-          rotDeg: cfg.rotDeg ?? -10,
+          rotDeg: 0,
           scale: cfg.scale ?? 0.80,
           buildSpeed: cfg.buildSpeed ?? 1.0,
           focusRadius: cfg.focusRadius ?? 4.8,
@@ -628,7 +636,7 @@ export const STAGE_FACTORIES = [
           id: cfg.id,
           cx: cfg.x,
           cz: cfg.z,
-          rotDeg: cfg.rotDeg ?? -10,
+          rotDeg: 0,
           scale: cfg.scale ?? 0.48,
           buildSpeed: cfg.buildSpeed ?? 1.0,
           interactionRadius: cfg.focusRadius ?? 5.5,

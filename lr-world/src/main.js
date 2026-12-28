@@ -1155,7 +1155,7 @@ async function boot() {
         dollyTransition.active = true;
         dollyTransition.startMs = performance.now();
         dollyTransition.t = 0;
-        dollyTransition.dur = 0.95;
+        dollyTransition.dur = 0.50;
         dollyTransition.toOverview = true;
         dollyTransition.fromPitch = camRig.curPitch;
         dollyTransition.fromYaw = camRig.curYaw;
@@ -1194,7 +1194,7 @@ async function boot() {
         dollyTransition.active = true;
         dollyTransition.startMs = performance.now();
         dollyTransition.t = 0;
-        dollyTransition.dur = 1.32;
+        dollyTransition.dur = 0.52;
         dollyTransition.toOverview = false;
         dollyTransition.fromPitch = camRig.curPitch;
         dollyTransition.fromYaw = camRig.curYaw;
@@ -1220,7 +1220,7 @@ async function boot() {
     return base.lerpVectors(base, focusTarget, camPose?.blend ?? 0.64);
   }
 
-  function glideCameraTo({ target, camPose = null, dur = 0.56 } = {}) {
+  function glideCameraTo({ target, camPose = null, dur = 0.36 } = {}) {
     if (appState !== 'roam' || !target) return;
     const defCam = manifest.defaultCamera || { pitchDeg: 48, yawDeg: -30, zoom: 1.06 };
     const cp = camPose || null;
@@ -1434,14 +1434,14 @@ async function boot() {
   document.body.appendChild(sceneFadeVeilEl);
   let lastVeilFocus = null;
   let veilTimer = 0;
-  function pulseSceneCrossfade() {
-    sceneFadeVeilEl.style.transition = 'opacity 0.14s ease';
-    sceneFadeVeilEl.style.opacity = '0.52';
+  function pulseSceneCrossfade(fast = false) {
+    sceneFadeVeilEl.style.transition = fast ? 'opacity 0.06s ease' : 'opacity 0.09s ease';
+    sceneFadeVeilEl.style.opacity = fast ? '0.24' : '0.36';
     clearTimeout(veilTimer);
     veilTimer = setTimeout(() => {
-      sceneFadeVeilEl.style.transition = 'opacity 0.36s ease';
+      sceneFadeVeilEl.style.transition = fast ? 'opacity 0.12s ease' : 'opacity 0.20s ease';
       sceneFadeVeilEl.style.opacity = '0';
-    }, 150);
+    }, fast ? 30 : 60);
   }
 
   let activeZoneId = 'entrance';
@@ -1497,7 +1497,11 @@ async function boot() {
     } else {
       focusedExhibitId = null;
     }
-    if (focusedExhibitId !== prevFocusForVeil) pulseSceneCrossfade();
+    const z04ToZ04 = Boolean(prevFocusForVeil && ZONE04_IDS.includes(prevFocusForVeil) && ZONE04_IDS.includes(dest));
+    if (focusedExhibitId !== prevFocusForVeil) {
+      lastVeilFocus = focusedExhibitId;
+      pulseSceneCrossfade(z04ToZ04);
+    }
 
     if (dest === 'gacha' && !plaza) { enterGachaCloseup(); return; }
     if (dest === 'gacha') {
@@ -1563,8 +1567,27 @@ async function boot() {
       activeChar.faceTowards(entry.inst.cx - sp.x, entry.inst.cz - sp.z);
       const focusVec = entry.inst.focusTarget ? entry.inst.focusTarget.clone() : new THREE.Vector3(sp.x, 0.45, sp.z);
       const tgt = computeStageJumpTarget(activeChar.position, focusVec, entry.cfg?.cam);
-      if (fromOverview) setOverviewMode(false, { target: tgt, camPose: entry.cfg?.cam });
-      else glideCameraTo({ target: tgt, camPose: entry.cfg?.cam });
+      if (fromOverview) {
+        setOverviewMode(false, { target: tgt, camPose: entry.cfg?.cam });
+      } else if (z04ToZ04 && entry.cfg?.cam) {
+        // 远征列车站台间直切：镜头零旋转、瞬间到位，立即切换前后场景显隐
+        dollyTransition.active = false;
+        camRig.curPitch = camRig.goalPitch = entry.cfg.cam.pitchDeg;
+        camRig.curYaw = camRig.goalYaw = entry.cfg.cam.yawDeg;
+        camRig.curZoom = camRig.goalZoom = entry.cfg.cam.zoom;
+        camRig.curTarget.copy(tgt);
+        camRig.goalTarget.copy(tgt);
+        applyWorldDetailLevel(1);
+        for (const zid of ZONE04_IDS) {
+          const zInst = stages[zid];
+          if (!zInst) continue;
+          if (zInst.thumbProxy) zInst.thumbProxy.setVisibilityFactor(0);
+          setExhibitFullVisible(zInst, zid === dest);
+          if (zid === dest) zInst.setDetailLevel?.(1);
+        }
+      } else {
+        glideCameraTo({ target: tgt, camPose: entry.cfg?.cam });
+      }
       // 窄屏给帐篷入口和水池留出完整视野。
       if (!AUTO_SHOW_ZONE_INFO_CARD || EXHIBIT_IDS.includes(dest) || (dest === 'dream_space' && window.innerWidth < 1380)) zoneInfoCard?.hide?.();
       else zoneInfoCard?.show?.(dest);

@@ -203,7 +203,7 @@ export const DEFAULT_MANIFEST = {
       collapseRadius: 99,
       collapsible: false,
       buildSpeed: 1.0,
-      cam: { pitchDeg: 44, yawDeg: -30, zoom: 1.42, blend: 0.96 },
+      cam: { pitchDeg: 44, yawDeg: 0, zoom: 1.42, blend: 0.96 },
     },
     {
       id: 'star_cup',
@@ -220,7 +220,7 @@ export const DEFAULT_MANIFEST = {
       collapseRadius: 99,
       collapsible: false,
       buildSpeed: 1.0,
-      cam: { pitchDeg: 34, yawDeg: -10, zoom: 1.42, blend: 0.96 },
+      cam: { pitchDeg: 34, yawDeg: 0, zoom: 1.42, blend: 0.96 },
     },
     {
       id: 'italy_flip',
@@ -237,7 +237,7 @@ export const DEFAULT_MANIFEST = {
       collapseRadius: 99,
       collapsible: false,
       buildSpeed: 1.0,
-      cam: { pitchDeg: 34, yawDeg: -6, zoom: 1.46, blend: 0.96 },
+      cam: { pitchDeg: 34, yawDeg: 0, zoom: 1.46, blend: 0.96 },
     },
     {
       id: 'lamasia_2026',
@@ -254,7 +254,7 @@ export const DEFAULT_MANIFEST = {
       collapseRadius: 99,
       collapsible: false,
       buildSpeed: 1.0,
-      cam: { pitchDeg: 34, yawDeg: -58, zoom: 1.14, blend: 0.96 },
+      cam: { pitchDeg: 34, yawDeg: 0, zoom: 1.14, blend: 0.96 },
     },
     {
       id: 'pitch',
@@ -271,7 +271,7 @@ export const DEFAULT_MANIFEST = {
       collapseRadius: 99,
       collapsible: false,
       buildSpeed: 1.0,
-      cam: { pitchDeg: 34, yawDeg: 2, zoom: 1.46, blend: 0.96 },
+      cam: { pitchDeg: 34, yawDeg: 0, zoom: 1.46, blend: 0.96 },
     },
     {
       id: 'espanyol_2026',
@@ -288,7 +288,7 @@ export const DEFAULT_MANIFEST = {
       collapseRadius: 99,
       collapsible: false,
       buildSpeed: 1.0,
-      cam: { pitchDeg: 34, yawDeg: -131, zoom: 1.18, blend: 0.96 },
+      cam: { pitchDeg: 34, yawDeg: 0, zoom: 1.18, blend: 0.96 },
     },
     {
       id: 'porta_festa',
@@ -305,7 +305,7 @@ export const DEFAULT_MANIFEST = {
       collapseRadius: 99,
       collapsible: false,
       buildSpeed: 1.0,
-      cam: { pitchDeg: 34, yawDeg: 10, zoom: 1.40, blend: 0.96 },
+      cam: { pitchDeg: 34, yawDeg: 0, zoom: 1.40, blend: 0.96 },
     },
     {
       id: 'surf_cup',
@@ -322,7 +322,7 @@ export const DEFAULT_MANIFEST = {
       collapseRadius: 99,
       collapsible: false,
       buildSpeed: 1.0,
-      cam: { pitchDeg: 34, yawDeg: 14, zoom: 1.42, blend: 0.96 },
+      cam: { pitchDeg: 34, yawDeg: 0, zoom: 1.42, blend: 0.96 },
     },
   ],
 

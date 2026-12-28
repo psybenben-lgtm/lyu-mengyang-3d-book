@@ -13,7 +13,7 @@ export function buildAlbum(parent, pages) {
   const cream = clay(0xf5eddb), white = clay(0xfaf5e8), red = clay(0xc95b4c);
   const stand = new THREE.Group();
   parent.add(stand);
-  stand.rotation.y = -.28;
+  stand.rotation.y = 0;
   box(stand,navy,0,.1,0,1.36,.2,.8,.085);
   box(stand,gold,0,.19,0,1.22,.07,.70,.033);
   box(stand,blue,0,.56,0,.46,.8,.36,.065);
@@ -21,7 +21,7 @@ export function buildAlbum(parent, pages) {
   batchFittings(stand);
   const book = new THREE.Group();
   parent.add(book);
-  book.rotation.set(-.64,-.29,0,'YXZ');
+  book.rotation.set(-.64,0,0,'YXZ');
   box(book,navy,0,0,-.025,.21,1.27,.19,.08);
   const loader = new THREE.TextureLoader();
   const leaves = [];
@@ -77,7 +77,7 @@ export function buildAlbum(parent, pages) {
   enableClayShadows(parent,{cast:true,receive:true});
   const hit = piece(parent,new THREE.BoxGeometry(1.93,1.8,1.06),
     new THREE.MeshBasicMaterial({visible:false}),0,.89,.13);
-  hit.rotation.y = -.29;
+  hit.rotation.y = 0;
   hit.userData.action = 'mail';
   const glow = exhibitGlow([cream, gold, red], { intensity:.46 });
   return { hit, radius:.79, update(time, available = true) {
