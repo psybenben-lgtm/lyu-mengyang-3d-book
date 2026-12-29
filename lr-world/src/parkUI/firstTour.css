@@ -1,0 +1,249 @@
+/* Keep the map visible above a single, unified scrapbook dialogue across the first visit. */
+.first-tour {
+  position:fixed; inset:0; z-index:63; display:grid; justify-items:center;
+  align-items:end; box-sizing:border-box; padding:12px 14px max(20px,env(safe-area-inset-bottom));
+  color:var(--pk-ink); font-family:var(--font-display);
+  pointer-events:none;
+}
+.first-tour[hidden],.first-tour [hidden],
+.first-tour:not([data-mode=dialog]):not([data-mode=packs]):not([data-mode=walk]) .ft-dialog,
+.first-tour[data-mode=packs][data-pedestal=open] .ft-dialog,
+.first-tour:is([data-mode=dialog],[data-mode=walk]) [data-ft=return] { display:none }
+.first-tour[data-mode=dialog] {
+  pointer-events:auto; background:linear-gradient(transparent 52%,#28321f4d);
+}
+.first-tour[data-mode=dialog]:is([data-stop=entrance],[data-stop=gift]) {
+  align-items:center; background:#28312466; backdrop-filter:blur(4px);
+}
+.ft-dialog {
+  pointer-events:auto; box-sizing:border-box; width:min(520px,100%); padding:18px 23px 22px;
+  border-radius:26px; border:6px solid #82c4a8; outline:1.5px dashed #fffae0; outline-offset:-4px;
+  background:var(--pk-grain),var(--pk-paper); background-blend-mode:soft-light;
+  box-shadow:0 3px 0 1px #4d9179,0 10px 30px #3d2a1638,inset 0 1px 5px #9b733d44;
+  max-height:calc(100dvh - 44px); overflow:auto; overscroll-behavior:contain;
+  animation:ft-arrive .23s ease-out;
+}
+.first-tour:is([data-mode=packs],[data-mode=walk]) .ft-dialog {
+  width:min(540px,100%); padding:13px 19px 15px; border-width:5px; border-radius:24px;
+  box-shadow:0 3px 0 1px #4d9179,0 12px 28px #1f33294d,inset 0 1px 5px #9b733d44;
+}
+@keyframes ft-arrive {from{opacity:0;transform:translateY(8px)}}
+@keyframes ft-ring-pulse {
+  0%   { box-shadow:0 0 0 0 rgba(255,214,102,.88), 0 0 0 2px rgba(255,248,220,.95), var(--ft-btn-shadow, 0 3px 0 #398568); }
+  70%  { box-shadow:0 0 0 10px rgba(255,214,102,0), 0 0 0 3px rgba(255,222,125,.55), var(--ft-btn-shadow, 0 3px 0 #398568); }
+  100% { box-shadow:0 0 0 0 rgba(255,214,102,0), 0 0 0 2px rgba(255,248,220,.8), var(--ft-btn-shadow, 0 3px 0 #398568); }
+}
+@keyframes ft-return-pulse {
+  0%   { box-shadow:0 0 0 0 rgba(130,196,168,.9), 0 0 0 2px #82c4a8, 0 3px 0 #1f5c49, 0 8px 20px #1f40343d; }
+  70%  { box-shadow:0 0 0 9px rgba(130,196,168,0), 0 0 0 3px #a8e0c7, 0 3px 0 #1f5c49, 0 8px 20px #1f40343d; }
+  100% { box-shadow:0 0 0 0 rgba(130,196,168,0), 0 0 0 2px #82c4a8, 0 3px 0 #1f5c49, 0 8px 20px #1f40343d; }
+}
+@keyframes ft-seam-dot {
+  0%   { transform:translate(-50%,-50%) scale(.84); opacity:.96; }
+  65%  { transform:translate(-50%,-50%) scale(1.38); opacity:.38; }
+  100% { transform:translate(-50%,-50%) scale(.84); opacity:.28; }
+}
+.ft-heading {display:flex;align-items:center;gap:13px}
+.ft-art {width:60px;height:60px;object-fit:contain;flex:none}
+.first-tour:is([data-mode=packs],[data-mode=walk]) .ft-art {width:46px;height:46px}
+.ft-count {font-weight:800;color:#37725f;font-size:13px;letter-spacing:.04em;font-variant-numeric:tabular-nums}
+#ft-title {margin:4px 0 0;font-size:clamp(18px,2.7vw,22px);line-height:1.28;color:#46311e}
+.first-tour:is([data-mode=packs],[data-mode=walk]) #ft-title {margin-top:2px;font-size:clamp(16px,2.2vw,19px)}
+#ft-copy {font-size:16px;line-height:1.65;color:#624732;margin:9px 0 14px}
+.first-tour:is([data-mode=packs],[data-mode=walk]) #ft-copy {font-size:14px;line-height:1.5;margin:6px 0 11px}
+.ft-actions,.ft-events {display:flex;gap:10px}
+.first-tour button {
+  font-family:inherit;font-size:15px;line-height:1.2;font-weight:700;
+  cursor:pointer;min-height:44px;border-radius:24px;padding:8px 13px;
+  border:1px solid #d8bb89;background:var(--pk-grain),var(--pk-warm);
+  box-shadow:var(--pk-depth);color:var(--pk-ink);touch-action:manipulation;background-blend-mode:soft-light;
+}
+.first-tour button:focus-visible {outline:3px solid #a55a19;outline-offset:3px}
+.first-tour button:hover:not(:disabled) {filter:brightness(1.04)}
+.first-tour button:active:not(:disabled) {translate:0 2px}
+.ft-actions button {flex:1;white-space:nowrap}
+.first-tour[data-mode=packs] .ft-actions button {min-height:42px;font-size:14px;padding:7px 10px}
+.ft-actions [data-ft=next], .ft-events [aria-pressed=true] {
+  --ft-btn-shadow:0 4px 0 #266a52,0 6px 14px #24574233;
+  color:#fffef2; background:var(--pk-grain),linear-gradient(#58ad90,#337f66);
+  box-shadow:var(--pk-raised);border-color:#428d72;text-shadow:0 1px 2px #285d4c88
+}
+.ft-actions [data-ft=next].is-status,
+.ft-actions [data-ft=next].is-status:disabled {
+  flex:1.25; cursor:default; opacity:1; text-shadow:none;
+  color:#6c4c26; background:#fff3cf; border:1.5px dashed #d6ae63;
+  box-shadow:inset 0 1px 3px #a87b3526; animation:none;
+}
+@keyframes ft-bright-pulse {
+  0%   { box-shadow:0 0 0 0 rgba(255,204,54,.98), 0 0 0 3px rgba(255,244,186,1), 0 0 16px rgba(255,212,72,.75), var(--ft-btn-shadow, 0 3px 0 #398568); }
+  65%  { box-shadow:0 0 0 14px rgba(255,204,54,0), 0 0 0 4px rgba(255,232,125,.92), 0 0 22px rgba(255,218,92,.48), var(--ft-btn-shadow, 0 3px 0 #398568); }
+  100% { box-shadow:0 0 0 0 rgba(255,204,54,0), 0 0 0 3px rgba(255,244,186,.95), 0 0 14px rgba(255,212,72,.6), var(--ft-btn-shadow, 0 3px 0 #398568); }
+}
+.first-tour[data-mode=dialog] .ft-actions [data-ft=next]:not(:disabled),
+.first-tour[data-mode=packs]:is([data-phase=select],[data-phase=reveal]) .ft-actions [data-ft=next]:not(:disabled):not(.is-status) {
+  animation:ft-ring-pulse 2s ease-out infinite;
+}
+.first-tour[data-mode=dialog][data-stop=gacha] .ft-actions [data-ft=next]:not(:disabled),
+.first-tour[data-mode=packs][data-phase=select] .ft-actions [data-ft=next]:not(:disabled) {
+  animation:ft-bright-pulse 1.55s ease-out infinite;
+  border-color:#ffdf78;
+}
+.ft-event-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0 0 8px; }
+.ft-event-meta { font-size:13.5px; font-weight:800; color:#316755; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.first-tour button.ft-event-auto { min-height:30px; padding:4px 11px; font-size:12px; border-radius:999px; flex:none; color:#2b5d4c; background:#fff6da; border:1.5px solid #82c4a8; box-shadow:0 2px 0 #4d9179; }
+.first-tour button.ft-event-auto[aria-pressed=true] { background:#e6f6ee; color:#1f5846; }
+.ft-events {gap:6px;margin:0 0 14px}
+.ft-events button {min-width:0;flex:1;padding:3px;min-height:36px}
+
+/* Prominent unified return control shown in pick, packs, and explore detours. */
+.first-tour button.ft-return-btn {
+  pointer-events:auto; position:fixed;
+  left:max(14px,env(safe-area-inset-left)); top:max(14px,env(safe-area-inset-top));
+  display:inline-flex; align-items:center; gap:9px; text-align:left;
+  min-height:52px; padding:6px 13px 6px 11px; border-radius:999px;
+  background:var(--pk-grain),linear-gradient(#4ca687,#2b7960);
+  background-blend-mode:soft-light;
+  border:3.5px solid #fff8e2; color:#fffef2;
+  box-shadow:0 0 0 2px #82c4a8,0 3px 0 #1f5c49,0 8px 20px #1f40343d;
+  text-shadow:0 1px 1px #1d4d3d88;
+}
+.first-tour button.ft-return-btn:disabled { opacity:.68; cursor:wait; animation:none; }
+.first-tour[data-mode=explore] button.ft-return-btn {
+  animation:ft-return-pulse 2.3s ease-out infinite;
+}
+.ft-return-arrow {
+  display:grid; place-items:center; width:28px; height:28px; border-radius:50%;
+  background:#fff8df; color:#236650; font-size:22px; font-weight:900; line-height:1;
+  box-shadow:0 2px 0 #1e5744; text-shadow:none; flex:none; padding-bottom:2px; box-sizing:border-box;
+}
+.ft-return-copy { display:flex; flex-direction:column; gap:1px; line-height:1.15; }
+.ft-return-label { font-size:15px; font-weight:850; letter-spacing:.02em; color:#fffef4; white-space:nowrap; }
+.ft-return-hint { font-size:11.5px; font-weight:700; color:#fff3c8; white-space:nowrap; }
+.ft-return-step {
+  flex:none; font-size:11.5px; font-weight:800; font-variant-numeric:tabular-nums;
+  padding:4px 8px; border-radius:999px; background:#19514088; color:#fff9e4;
+  border:1px solid #fff3c870; white-space:nowrap;
+}
+
+/* Pulsing click hints inside starter picker, gacha tear seam, and exhibit detours. */
+body[data-first-tour=pick] #starter-picker-card[data-guided=unpicked] .sp-pill {
+  animation:ft-ring-pulse 2s ease-out infinite;
+}
+body[data-first-tour=pick] #starter-picker-card[data-guided=picked] #sp-confirm:enabled {
+  --ft-btn-shadow:0 5px 0 #1e795d,0 8px 8px #6b3f1d50;
+  animation:ft-ring-pulse 1.9s ease-out infinite;
+}
+.ft-seam-ring { display:none; }
+body[data-first-tour=packs] .ft-seam-ring {
+  display:block; position:absolute; width:42px; height:42px; border-radius:50%;
+  border:3.5px solid #ffe074; box-shadow:0 0 0 2px rgba(255,250,224,.82);
+  background:radial-gradient(circle,#ffe88a66 0%,transparent 70%);
+  pointer-events:none; transform:translate(-50%,-50%);
+  animation:ft-seam-dot 1.45s ease-out infinite;
+}
+body[data-first-tour=explore] :is(.cup-read-hint,.exhibit-cue,.cfj27-vote-btn:enabled,.tent-entry:not([hidden])) {
+  --ft-btn-shadow:0 3px 0 #795431,0 6px 14px #3c2a1533;
+  animation:ft-ring-pulse 2.1s ease-out infinite;
+}
+body[data-first-tour=explore] .cfj27-tip:not([hidden]) .cfj27-quick-btn {
+  --ft-btn-shadow:0 2px 0 #2e5ca3;
+  animation:ft-ring-pulse 2.2s ease-out infinite;
+}
+
+/* Hide redundant chrome during first tour; keep gacha stage driven by persistent .ft-dialog. */
+body[data-first-tour] :is(.world-labels-layer,.left-dock-bar,.bag-sticker-btn,.mini-sticker-btn,.expo-hud),
+body[data-first-tour=explore] :is(.event-visit,#exit-plaza,#exhibit-nav-exit),
+body[data-first-tour=walk] .ticket-gain-toast,
+body[data-first-tour=packs] :is(.ticket-gain-toast,#gc-close-ov,#gc-back-select,#gc-select-header,#gc-pack-confirm,#gc-tear-hint-bar,#gc-reveal-tip,#gc-action-bar,#gc-skip-btn,#gc-ov-quests,#gc-ov-pedestal,#gc-switch-pack-btn),
+body[data-first-tour=packs] .gacha-overlay .gc-star-tip {display:none!important}
+body[data-first-tour=packs] .gacha-overlay .gc-ov-top {justify-content:flex-end}
+body[data-first-tour=packs] .gacha-overlay .gc-bottom-dock {
+  bottom:calc(var(--ft-dock-h, 168px) + max(20px,env(safe-area-inset-bottom)) + 10px);
+  width:auto; max-width:94vw;
+}
+body[data-first-tour=packs] .gacha-overlay .gc-select-panel .gc-pack-dots {
+  background:#fffaf0f5; border:2.5px solid #ffcb4d; padding:5px 7px;
+  box-shadow:0 0 0 2px #fff7d6,0 3px 0 #c98f22,0 8px 20px #3a2a1242;
+}
+body[data-first-tour=packs] .gacha-overlay .gc-pack-dot {
+  border:1.5px solid #e0c182!important;
+}
+body[data-first-tour=packs] .gacha-overlay .gc-pack-dot.active {
+  outline:2.5px solid #ffcf52; outline-offset:1px;
+}
+body[data-first-tour=packs] .gacha-overlay[data-phase=select] :is(#gc-pack-prev,#gc-pack-next) {
+  --ft-btn-shadow:0 4px 0 #a87420,0 8px 20px #2b211040;
+  border-color:#ffd056!important;
+  animation:ft-bright-pulse 1.65s ease-out infinite;
+}
+body[data-first-tour=packs] #gc-seam-line {outline:3px solid #ffdb7d;outline-offset:3px}
+body[data-first-tour=packs] #gc-three-canvas canvas {touch-action:none}
+body[data-first-tour=packs] #gc-pedestal-modal {
+  padding-top:max(72px,calc(env(safe-area-inset-top) + 64px));
+  box-sizing:border-box;
+}
+body[data-first-tour=packs] #gc-pedestal-modal .pedestal-sheet {max-height:calc(100dvh - 88px)}
+
+@media (prefers-reduced-motion:reduce) {
+  .ft-dialog,.first-tour button,.first-tour .ft-seam-ring,
+  body[data-first-tour=packs] .gacha-overlay :is(#gc-pack-prev,#gc-pack-next),
+  body[data-first-tour=pick] #starter-picker-card .sp-pill,
+  body[data-first-tour=pick] #starter-picker-card #sp-confirm,
+  body[data-first-tour=explore] :is(.cup-read-hint,.exhibit-cue,.cfj27-vote-btn,.cfj27-quick-btn,.tent-entry) {
+    animation:none!important;
+  }
+}
+
+@media(max-width:460px) {
+  body[data-first-tour=packs] .gc-ov-top .gc-glass-pill {padding:6px 10px;font-size:11px;max-width:56vw;overflow:hidden;text-overflow:ellipsis}
+  body[data-first-tour=packs] .gc-select-panel #gc-pack-dots {max-width:95vw}
+  body[data-first-tour=explore] .cfj27-banner {margin-top:8px}
+  .first-tour button.ft-return-btn {gap:6px;padding:3px 9px 3px 6px;min-height:40px;border-width:2.5px}
+  .ft-return-arrow {width:22px;height:22px;font-size:18px}
+  .ft-return-label {font-size:13px}
+  .ft-return-hint {font-size:10px}
+  .ft-return-step {display:none}
+}
+@media(max-width:600px), (max-height:520px) {
+  .first-tour {padding:9px 10px max(12px,env(safe-area-inset-bottom))}
+  .ft-dialog {padding:13px 15px 15px;border-radius:20px}
+  .first-tour:is([data-mode=packs],[data-mode=walk]) .ft-dialog {padding:10px 12px 12px;border-radius:20px;border-width:4px}
+  .ft-heading {gap:9px}
+  .ft-art {width:45px;height:45px}
+  .first-tour:is([data-mode=packs],[data-mode=walk]) .ft-art {width:38px;height:38px}
+  #ft-title {font-size:17px}
+  .first-tour:is([data-mode=packs],[data-mode=walk]) #ft-title {font-size:15px}
+  #ft-copy {font-size:14px;line-height:1.55;margin:8px 0 12px}
+  .first-tour:is([data-mode=packs],[data-mode=walk]) #ft-copy {font-size:12.5px;line-height:1.45;margin:5px 0 9px}
+  .ft-actions,.ft-events {gap:6px}
+  .ft-actions button,.first-tour:is([data-mode=packs],[data-mode=walk]) .ft-actions button {font-size:13px;padding:7px 4px;min-height:40px}
+  .first-tour button.ft-return-btn {top:max(9px,env(safe-area-inset-top));left:max(9px,env(safe-area-inset-left));min-height:44px;padding:4px 10px 4px 8px;gap:7px;border-width:3px}
+  .ft-return-arrow {width:23px;height:23px;font-size:19px}
+  .ft-return-label {font-size:13.5px}
+  .ft-return-hint {font-size:10.5px}
+  .ft-return-step {font-size:10.5px;padding:3px 6px}
+  .ft-events button {min-height:32px;font-size:13px}
+  body[data-first-tour=packs] .gacha-overlay .gc-bottom-dock {
+    bottom:calc(var(--ft-dock-h, 140px) + max(12px,env(safe-area-inset-bottom)) + 8px);
+  }
+}
+@media(max-height:500px) and (orientation:landscape) {
+  .first-tour[data-mode=dialog]:not([data-stop=entrance],[data-stop=gift]) {justify-items:end;align-items:center}
+  .ft-dialog {width:min(420px,94vw);padding:11px 14px 14px}
+  .first-tour:not([data-stop=entrance],[data-stop=gift]):not([data-mode=packs]):not([data-mode=walk]) .ft-dialog {width:min(45vw,355px)}
+  .first-tour:is([data-mode=packs],[data-mode=walk]) .ft-dialog {
+    width:min(680px,96vw);padding:7px 12px 8px;display:grid;
+    grid-template-columns:1fr auto;grid-template-areas:"head actions" "copy actions";
+    align-items:center;column-gap:12px;row-gap:2px;
+  }
+  .first-tour:is([data-mode=packs],[data-mode=walk]) .ft-heading {grid-area:head}
+  .first-tour:is([data-mode=packs],[data-mode=walk]) #ft-copy {grid-area:copy;margin:0;font-size:11.5px;line-height:1.3}
+  .first-tour:is([data-mode=packs],[data-mode=walk]) .ft-actions {grid-area:actions;min-width:210px}
+  .first-tour:is([data-mode=packs],[data-mode=walk]) .ft-art {width:32px;height:32px}
+  .first-tour:is([data-mode=packs],[data-mode=walk]) .ft-count {font-size:11px}
+  .first-tour:is([data-mode=packs],[data-mode=walk]) #ft-title {font-size:14px}
+  .first-tour:is([data-mode=packs],[data-mode=walk]) .ft-actions button {min-height:36px;font-size:12px;padding:4px 10px}
+  .ft-art {width:38px;height:38px}
+  #ft-copy {font-size:13px}
+  .ft-actions button {min-height:36px;font-size:12px}
+}

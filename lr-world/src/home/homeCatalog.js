@@ -8,6 +8,7 @@
  */
 
 import * as THREE from 'three';
+import { ACTIVE_DISPLAY_FONT } from '../config/fontTheme.js';
 import { clayMat, roundedBoxGeo, makeSignTex } from '../scenes/clayHelpers.js';
 import { MIXED_GACHA_CARDS } from '../ui/gachaOverlay.js';
 import { blobShadowTexture, canvasTexture } from '../textures.js';
@@ -295,10 +296,10 @@ function buildCardFaceTexture(cardObj) {
     ctx.lineWidth = 10;
     ctx.strokeRect(12, 12, 232, 336);
     ctx.fillStyle = '#8F6A30';
-    ctx.font = 'bold 28px "Microsoft YaHei", sans-serif';
+    ctx.font = 'bold 28px ' + ACTIVE_DISPLAY_FONT;
     ctx.textAlign = 'center';
     ctx.fillText('虚位以待', 128, 165);
-    ctx.font = '18px "Microsoft YaHei", sans-serif';
+    ctx.font = '18px ' + ACTIVE_DISPLAY_FONT;
     ctx.fillText('建造模式点选换卡', 128, 206);
   } else {
     const rarityColors = {
@@ -322,18 +323,18 @@ function buildCardFaceTexture(cardObj) {
     ctx.fillRect(24, 52, 208, 212);
 
     ctx.fillStyle = accent;
-    ctx.font = '900 22px "Microsoft YaHei", sans-serif';
+    ctx.font = '900 22px ' + ACTIVE_DISPLAY_FONT;
     ctx.textAlign = 'left';
     ctx.fillText(cardObj.rarity || 'STAR', 24, 38);
     ctx.textAlign = 'right';
     ctx.fillText('10TH', 232, 38);
 
     ctx.fillStyle = '#FFFDF8';
-    ctx.font = 'bold 24px "Microsoft YaHei", sans-serif';
+    ctx.font = 'bold 24px ' + ACTIVE_DISPLAY_FONT;
     ctx.textAlign = 'center';
     ctx.fillText((cardObj.name || '足球小将').slice(0, 8), 128, 300);
     ctx.fillStyle = accent;
-    ctx.font = '16px "Microsoft YaHei", sans-serif';
+    ctx.font = '16px ' + ACTIVE_DISPLAY_FONT;
     ctx.fillText(cardObj.grade ? `${cardObj.grade} 珍藏` : '中国足球小将', 128, 330);
 
     if (cardObj.cardImg) {

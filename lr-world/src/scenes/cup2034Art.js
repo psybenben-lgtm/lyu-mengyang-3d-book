@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ACTIVE_DISPLAY_FONT } from '../config/fontTheme.js';
 import { piece, box, tube } from './exhibitProps.js';
 import { matchGoal, cupSculpture, starShape, cornerFlag, PITCH } from './starCupProps.js';
 import { batchFittings } from './italyAwards.js';
@@ -34,7 +35,7 @@ function face(parent,x,y,z,w,h,paint,width=768,height=256) {
   const redraw=(...args)=>{paint(ctx,width,height,...args);map.needsUpdate=true;};
   redraw(); return {m,redraw};
 }
-function line(c,text,x,y,size,color,maxWidth,font='sans-serif') {
+function line(c,text,x,y,size,color,maxWidth,font=ACTIVE_DISPLAY_FONT) {
   c.textAlign='center'; c.textBaseline='middle'; c.fillStyle=color;
   c.font='bold '+size+'px '+font; c.fillText(text,x,y,maxWidth);
 }
@@ -56,8 +57,8 @@ function scoreboard(g){
     c.fillStyle='#384c66';c.fillRect(0,0,W,H);
     c.fillStyle='#d87360';c.beginPath();c.arc(74,138,25,0,TAU);c.fill();
     c.fillStyle='#eac26e';c.beginPath();c.arc(W-74,138,25,0,TAU);c.fill();
-    line(c,label,W/2,48,56,'#f0d08a',W*.86,'"Microsoft YaHei",sans-serif');
-    line(c,score,W/2,166,163,'#faf2de',W*.72,'"Microsoft YaHei",sans-serif');
+    line(c,label,W/2,48,56,'#f0d08a',W*.86);
+    line(c,score,W/2,166,163,'#faf2de',W*.72);
   },768,268);
   let last='';
   return {

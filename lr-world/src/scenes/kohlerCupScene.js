@@ -349,7 +349,7 @@ function drawScore(ctx, W, H, home, away, lit) {
     ctx.roundRect ? ctx.roundRect(x, H * 0.14, cellW, H * 0.72, 18) : ctx.rect(x, H * 0.14, cellW, H * 0.72);
     ctx.fill();
     ctx.fillStyle = lit ? '#FFE9A6' : '#F4F1EA';
-    ctx.font = `800 ${Math.round(H * 0.56)}px "Arial Rounded MT Bold", "Microsoft YaHei UI", sans-serif`;
+    ctx.font = `800 ${Math.round(H * 0.56)}px ${FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(String(digit), x + cellW / 2, cy + H * 0.02);

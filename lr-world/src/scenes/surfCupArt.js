@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ACTIVE_DISPLAY_FONT } from '../config/fontTheme.js';
 import { canvasTexture } from '../textures.js';
 import { group } from './cup2034Art.js';
 import { piece,box,tube } from './exhibitProps.js';
@@ -26,7 +27,7 @@ function print(parent,x,y,z,w,h,paint){
   return {plane,draw};
 }
 function text(c,label,x,y,size,color,max){
-  c.font='900 '+size+'px "Microsoft Yahei",Arial,sans-serif';
+  c.font='900 '+size+'px ' + ACTIVE_DISPLAY_FONT;
   c.fillStyle=color;c.textAlign='center';c.textBaseline='middle';c.fillText(label,x,y,max);
 }
 

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ACTIVE_DISPLAY_FONT } from '../config/fontTheme.js';
 import { piece, box, tube, batchFittings } from './exhibitProps.js';
 import { canvasTexture } from '../textures.js';
 
@@ -14,7 +15,7 @@ function lettering(text, ink, paper, size=56) {
   return print(1024,128,(ctx,w,h)=>{
     ctx.fillStyle=paper; ctx.fillRect(0,0,w,h);
     ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillStyle=ink;
-    ctx.font='bold '+size+'px "Microsoft YaHei", sans-serif'; ctx.fillText(text,w/2,h/2,w-32);
+    ctx.font='bold '+size+'px ' + ACTIVE_DISPLAY_FONT; ctx.fillText(text,w/2,h/2,w-32);
   });
 }
 export function netGoal(group) {

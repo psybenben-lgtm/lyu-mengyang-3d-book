@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ACTIVE_DISPLAY_FONT } from '../config/fontTheme.js';
 import { canvasTexture } from '../textures.js';
 import { box, piece, tube } from './exhibitProps.js';
 import { batchFittings } from './italyAwards.js';
@@ -8,7 +9,7 @@ const clay = color => new THREE.MeshStandardMaterial({color, roughness: .78});
 const kiln = clay(0xae5542), rim = clay(0xf6ba77), deep = clay(0x234345), green = clay(0x608e6b);
 const ivory = clay(0xffeec7), ink = clay(0x303c43), red = clay(0xca4738), gold = clay(0xffca4c);
 const light = new THREE.MeshBasicMaterial({color: 0xffefb0, toneMapped: false});
-const font = ' "Microsoft YaHei", sans-serif';
+const font = ' ' + ACTIVE_DISPLAY_FONT;
 
 export function group(parent,x=0,y=0,z=0) {
   const g=new THREE.Group(); g.position.set(x,y,z); parent.add(g); return g;

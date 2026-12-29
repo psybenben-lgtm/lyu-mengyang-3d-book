@@ -8,6 +8,7 @@
 // 数据接口挂接：由 brandPlazaScene.js 注入 brandVoteService 状态（/api/brand-votes 或星匣 GameSDK v2）
 // ============================================================================
 import * as THREE from 'three';
+import { ACTIVE_DISPLAY_FONT } from '../../config/fontTheme.js';
 
 const ARC_CENTER_Z = -0.58;
 const BTN_RADIUS = 7.56;
@@ -84,7 +85,7 @@ function drawPillCanvas(canvas, value, isMine) {
     ? (value >= 100000 ? `${(value / 10000).toFixed(1)}万` : value.toLocaleString('zh-CN'))
     : String(value);
 
-  ctx.font = '800 94px "PingFang SC", "Microsoft YaHei UI", "Hiragino Sans GB", system-ui, sans-serif';
+  ctx.font = '800 94px ' + ACTIVE_DISPLAY_FONT;
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
   const tw = ctx.measureText(text).width;

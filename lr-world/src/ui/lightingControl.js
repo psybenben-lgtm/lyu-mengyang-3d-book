@@ -69,10 +69,9 @@ export function createTopToolsAndLightingUI({
   onToggleExpandAll,
   onSelectCameraMode,
   onReplayBootIntro,
-  onQuickJump, hasPier, onIntro, onPrepare,
+  onQuickJump, hasPier, onIntro, onFirstTour, offerFirstTour,
   onToggleMiniMap,
   onOpenStarterPicker,
-  onToggleZoneInfo,
   onOpenShare,
   onOpenMailbox,
 }) {
@@ -428,9 +427,6 @@ export function createTopToolsAndLightingUI({
       <div class="pk-left-stack">
         <div class="hud-top-left">
           <button id="pk-guide-btn" type="button" aria-expanded="false"><img src="${icon('guide')}" alt="">导览</button>
-          <button type="button" id="btn-hud-zone-info">
-            <img src="${icon('gate')}" alt=""><span><strong>入园欢迎站</strong><small>展区说明</small></span>
-          </button>
         </div>
       </div>
       <div class="hud-top-right">
@@ -452,16 +448,16 @@ export function createTopToolsAndLightingUI({
             <span class="hud-btn-badge" id="hud-mailbox-badge" style="display:none">3</span>
           </button>
         </div>
-        <button type="button" class="hud-circle-btn is-active" id="btn-overview-mode" title="全景沙盘 / 返回漫游" aria-label="全景沙盘">
-          <svg viewBox="0 0 28 28" fill="none" stroke="#3A322C" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M4.5 7.2 10.6 4.8 17.4 7.4 23.5 5v15.8l-6.1 2.4-6.8-2.6-6.1 2.4V7.2Z"/>
-            <path d="M10.6 4.8v15.8M17.4 7.4v15.8"/>
-          </svg>
-        </button>
         <button type="button" class="hud-circle-btn" id="btn-lighting-panel" title="画面光影与模式" aria-label="画面光影与模式">
           <svg viewBox="0 0 28 28" fill="none" stroke="#3A322C" stroke-width="2.2" stroke-linecap="round">
             <circle cx="14" cy="14" r="5.2"/>
             <path d="M14 3.4v2.6M14 22v2.6M3.4 14h2.6M22 14h2.6M6.5 6.5l1.9 1.9M19.6 19.6l1.9 1.9M21.5 6.5l-1.9 1.9M8.4 19.6l-1.9 1.9"/>
+          </svg>
+        </button>
+        <button type="button" class="hud-circle-btn is-active" id="btn-overview-mode" title="回全图" aria-label="回全图">
+          <svg viewBox="0 0 28 28" fill="none" stroke="#3A322C" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4.5 7.2 10.6 4.8 17.4 7.4 23.5 5v15.8l-6.1 2.4-6.8-2.6-6.1 2.4V7.2Z"/>
+            <path d="M10.6 4.8v15.8M17.4 7.4v15.8"/>
           </svg>
         </button>
       </div>
@@ -480,16 +476,15 @@ export function createTopToolsAndLightingUI({
   document.body.appendChild(hud);
 
   const overviewBtn = hud.querySelector('#btn-overview-mode');
-  const zoneInfoBtn = hud.querySelector('#btn-hud-zone-info');
   const lightBtn = hud.querySelector('#btn-lighting-panel');
   const expandEyeBtn = hud.querySelector('#btn-expand-details');
   const dockEl = hud.querySelector('.pk-grid');
   const guide = bindGuide(hud, list, {
-    jump: onQuickJump, map: onToggleMiniMap, pick: onOpenStarterPicker, intro: onIntro,
+    jump: onQuickJump, map: onToggleMiniMap, pick: onOpenStarterPicker, intro: onIntro, onFirstTour, offerFirstTour,
     overview: onTourStart ?? (() => onToggleOverview(true)), frame: onTourFrame, endTour: onTourEnd, expedition,
-    prepare() { setPanelOpen(false); onPrepare(); },
+    prepare() { setPanelOpen(false); },
   });
-  overviewBtn.insertAdjacentHTML('beforeend','<span>全景</span>');
+  overviewBtn.insertAdjacentHTML('beforeend','<span>回全图</span>');
 
   const popover = document.createElement('div');
   popover.className = 'light-popover';
@@ -653,13 +648,6 @@ export function createTopToolsAndLightingUI({
     sfx.pop?.(1);
     onOpenMailbox?.();
   });
-  zoneInfoBtn?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    setPanelOpen(false);
-    sfx.pop?.(1);
-    onToggleZoneInfo?.();
-  });
-
   dockEl.querySelectorAll('.dock-btn').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -707,11 +695,11 @@ export function createTopToolsAndLightingUI({
       if (!active && guide.open()) guide.close();
       currentOverview = !!active;
       document.body.classList.toggle('pk-overview',currentOverview);
-      const caption=currentOverview?'漫游':'全景';
+      const caption = currentOverview ? '去探索' : '回全图';
+      overviewBtn.title = caption;
       overviewBtn.querySelector('span').textContent=caption;
       overviewBtn.setAttribute('aria-label',caption);
       overviewBtn.classList.toggle('is-active', currentOverview);
-      if (zoneInfoBtn) zoneInfoBtn.style.display = currentOverview ? 'none' : 'inline-flex';
       if (currentOverview) {
         dockEl.querySelectorAll('.dock-btn').forEach((b) => b.classList.toggle('is-active', b.dataset.dist === '__overview'));
       }
@@ -719,12 +707,6 @@ export function createTopToolsAndLightingUI({
         expandedAll = false;
         expandEyeBtn?.classList.remove('active');
       }
-    },
-    setZoneInfo(id) {
-      const area = list.find(d => d.id === (id === 'cup2034' ? 'stadium_2034' : id));
-      const name = area?.name || (id === 'locker' ? '球队更衣室' : '当前展区');
-      zoneInfoBtn.querySelector('img').src = icon(area?.art || 'football');
-      zoneInfoBtn.querySelector('strong').textContent = name;
     },
     setActiveDistrict(distId) {
       const key = distId === 'expedition' ? 'recruit' : distId;

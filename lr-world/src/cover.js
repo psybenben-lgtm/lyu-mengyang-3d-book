@@ -1,6 +1,6 @@
 // 开场正俯视方格手账纸封面（严格对齐 ref_01 & ref_02：所有元素直接画在方格纸平面上，无 HTML 弹窗框）
 import * as THREE from 'three';
-import { FONT, crayonGrain, roughLine, subdivide, drawCheckbox, canvasTexture } from './textures.js';
+import { FONT, crayonGrain, roughLine, drawCheckbox, canvasTexture } from './textures.js';
 import { tex, preloadTex, loadAspect } from './world.js';
 
 // 绘制顶部可爱手绘彩虹双猫小徽章
@@ -85,34 +85,6 @@ function makeTitleCanvas() {
   return c;
 }
 
-// 绘制睡觉头顶的手绘小气泡（mode = 1 个点 或 3 个点）
-function drawSleepBubble(ctx, dots = 1) {
-  ctx.clearRect(0, 0, 256, 180);
-  // 白底椭圆气泡 + 小尖角
-  ctx.fillStyle = '#FFFFFF';
-  ctx.beginPath(); ctx.ellipse(128, 78, 76, 48, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(106, 120); ctx.lineTo(96, 150); ctx.lineTo(132, 123); ctx.closePath(); ctx.fill();
-
-  const ring = Array.from({ length: 29 }, (_, i) => {
-    const a = (i / 28) * Math.PI * 2;
-    return [128 + Math.cos(a) * 76, 78 + Math.sin(a) * 48];
-  });
-  roughLine(ctx, ring, { color: '#262321', width: 7.5, passes: 3, jitter: 1.2, seed: 31, alpha: 0.95 });
-  roughLine(ctx, subdivide([[106, 121], [96, 150], [130, 124]], 6), { color: '#262321', width: 7, passes: 2, jitter: 1.0, seed: 32, alpha: 0.95 });
-  // 遮住接缝白块
-  ctx.fillStyle = '#FFFFFF';
-  ctx.beginPath(); ctx.ellipse(128, 78, 71, 43, 0, 0, Math.PI * 2); ctx.fill();
-
-  ctx.fillStyle = '#262321';
-  if (dots === 1) {
-    ctx.beginPath(); ctx.arc(102, 78, 7.5, 0, Math.PI * 2); ctx.fill();
-  } else {
-    [-28, 0, 28].forEach((dx) => {
-      ctx.beginPath(); ctx.arc(128 + dx, 78, 7.5, 0, Math.PI * 2); ctx.fill();
-    });
-  }
-  crayonGrain(ctx, 256, 180, 0.16, 33);
-}
 
 // 绘制底部 Click □ 点击进入
 function drawCheckRow(ctx, checkProgress = 0, hover = false) {
@@ -155,6 +127,22 @@ function drawCheckRow(ctx, checkProgress = 0, hover = false) {
   crayonGrain(ctx, W, H, 0.22, 41);
 }
 
+// 绘制封面底部公测提示文案（使用全站统一游戏字体 FONT）
+function makeBetaNoticeCanvas() {
+  const W = 1400, H = 96;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  const text = '*十周年探索乐园公测上线，内容持续建设打磨中，更多篇章，敬请期待';
+  ctx.font = `400 31px ${FONT}`;
+  ctx.fillStyle = '#5E564F';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, W / 2, H / 2);
+  crayonGrain(ctx, W, H, 0.12, 57);
+  return c;
+}
+
 export class Cover {
   constructor(scene) {
     this.scene = scene;
@@ -194,35 +182,23 @@ export class Cover {
     const titleC = makeTitleCanvas();
     mkPlane(canvasTexture(titleC), 5.35, 5.35 * (titleC.height / titleC.width), 0, -2.05, 9, 0.002);
 
-    // 预加载封面全部贴纸与中心熟睡插画，确保首帧 100% 完整呈现在手账纸上
-    const [, , , , , heroAsp] = await Promise.all([
-      preloadTex('cover_hero'),
+    // 3. 预加载伙伴贴纸和标题旁的星星、爱心
+    const [heroAsp] = await Promise.all([
+      loadAspect('cover_friends'),
+      preloadTex('cover_friends'),
       preloadTex('doodle_1'),
       preloadTex('doodle_2'),
       preloadTex('doodle_4'),
-      preloadTex('doodle_5'),
-      loadAspect('cover_hero'),
     ]);
-
-    // 3. 标题旁迷你点缀小贴纸（小太阳、蓝星、黄星、小足球）
     mkPlane(tex('doodle_1'), 0.52, 0.52, -2.55, -3.25, 8, 0.001, -14);
     mkPlane(tex('doodle_2'), 0.46, 0.46, -2.85, -2.75, 8, 0.001, 12);
-    mkPlane(tex('doodle_5'), 0.56, 0.56, 2.55, -1.25, 8, 0.001, 18);
     mkPlane(tex('doodle_4'), 0.44, 0.44, -2.35, -0.95, 8, 0.001, -16);
 
-    // 4. 中心熟睡的吕孟洋插画
-    const heroW = 3.55;
-    this.hero = mkPlane(tex('cover_hero'), heroW, heroW / heroAsp, 0.15, 0.55, 10, 0.003);
+    // 4. 伙伴们带球入园
+    const heroW = 3.2;
+    this.hero = mkPlane(tex('cover_friends'), heroW, heroW / heroAsp, 0, 0.35, 10, 0.003);
 
-    // 5. 熟睡头顶小气泡（点击后 1 点变 3 点）
-    this.bubbleCanvas = document.createElement('canvas');
-    this.bubbleCanvas.width = 256; this.bubbleCanvas.height = 180;
-    this.bubbleCtx = this.bubbleCanvas.getContext('2d');
-    drawSleepBubble(this.bubbleCtx, 1);
-    this.bubbleTex = canvasTexture(this.bubbleCanvas);
-    this.bubble = mkPlane(this.bubbleTex, 1.05, 1.05 * (180 / 256), -0.45, -0.78, 12, 0.005);
-
-    // 6. 底部可点击勾选框 Click □ 点击进入
+    // 5. 底部可点击勾选框
     this.checkCanvas = document.createElement('canvas');
     this.checkCanvas.width = 820; this.checkCanvas.height = 180;
     this.checkCtx = this.checkCanvas.getContext('2d');
@@ -237,6 +213,11 @@ export class Cover {
     this.hitMesh.rotation.x = -Math.PI / 2;
     this.hitMesh.position.set(0, 0.02, 2.55);
     this.group.add(this.hitMesh);
+
+    // 6. 底部公测提示文案（随封面一同淡出）
+    const noticeC = makeBetaNoticeCanvas();
+    const noticeW = 6.2;
+    this.betaNotice = mkPlane(canvasTexture(noticeC), noticeW, noticeW * (noticeC.height / noticeC.width), 0, 3.38, 11, 0.004);
   }
 
   setHover(flag) {
@@ -255,8 +236,6 @@ export class Cover {
   triggerAwaken() {
     if (this.awakened) return;
     this.awakened = true;
-    drawSleepBubble(this.bubbleCtx, 3);
-    this.bubbleTex.needsUpdate = true;
   }
 
   // 倾斜进入中央抽卡广场时平滑淡出封面，彻底让出中心坐标 (0, 0)
@@ -268,15 +247,9 @@ export class Cover {
 
   update(dt) {
     this.time += dt;
-    if (this.bubble) {
-      // 睡眠气泡轻轻呼吸缩放
-      const s = 1 + Math.sin(this.time * 2.6) * 0.04;
-      this.bubble.g.scale.set(s, 1, s);
-    }
     if (this.hero && !this.awakened) {
-      // 熟睡插画极轻微呼吸起伏
-      const b = 1 + Math.sin(this.time * 2.0) * 0.015;
-      this.hero.g.scale.set(b, 1, 2 - b);
+      const b = 1 + Math.sin(this.time * 2.0) * 0.012;
+      this.hero.g.scale.setScalar(b);
     }
   }
 }

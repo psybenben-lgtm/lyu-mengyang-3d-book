@@ -2,7 +2,7 @@ import './style.css';
 import * as THREE from 'three';
 import { createPaperGround, setGroundTurfBlend, setGroundBayEnabled, setGroundBayParams } from './paper.js';
 import { bayWobbleOffset } from './water/stylizedWaterCore.js';
-import { Lyu, SkinnedMascotCharacter } from './character.js';
+import { Lyu, SkinnedMascotCharacter, RiggedMascotNpc } from './character.js';
 import { World } from './world.js';
 import { Cover } from './cover.js';
 import { createStageSuite } from './scenes/stageRegistry.js';
@@ -16,7 +16,7 @@ import { DribbleSystem } from './dribbleSystem.js';
 import { createGroundPressInput } from './groundPressInput.js';
 import { buildSpecialTextureMap } from './doodleArt.js';
 import { crayonGrain, roughLine, subdivide, canvasTexture } from './textures.js';
-import { initAudio, setSound, soundOn, sfx } from './audio.js';
+import { initAudio, setSound, soundOn, sfx, syncMusicContext, setAudioHidden, getAudioDebugState } from './audio.js';
 import { loadManifest } from './config/bookManifest.js';
 import { ACTIVE_FONT_PRESET } from './config/fontTheme.js';
 import { playerStore } from './services/playerStore.js';
@@ -27,14 +27,16 @@ import { clayMat, roundedBoxGeo, makeSignTex } from './scenes/clayHelpers.js';
 import { createCurtainTransition } from './ui/curtainTransition.js';
 import { createBagAndShowcaseUI } from './ui/bagAndShowcase.js';
 import { createGachaSystemUI } from './ui/gachaOverlay.js';
+import './ui/gachaNavigation.css';
 import { createMiniMapUI } from './ui/miniMap.js';
 import { createTourLens, previewBounds } from './parkUI/tourLens.js';
 import { createTourPreview } from './parkUI/tourPreview.js';
+import { createFirstTour } from './parkUI/firstTour.js';
 import { createWorldLabelsUI } from './ui/worldLabels.js';
 import { MERCH_CATALOG } from './config/merchCatalog.js';
 import { getStoryDialogueUI } from './ui/dialogueBox.js';
 import { createTopToolsAndLightingUI } from './ui/lightingControl.js';
-import { createZoneInfoCardUI } from './ui/zoneInfoCard.js';
+import { createLandmarkLight, nearestLandmark } from './parkUI/nearby.js';
 import { createStarterPicker } from './ui/starterPicker.js';
 import { createSkyAtmosphere } from './skyAtmosphere.js';
 import { EventLabels } from './ui/eventLabels.js';
@@ -43,7 +45,7 @@ import { createExhibitNavUI, ZONE04_ORDER } from './ui/exhibitNav.js';
 import { createOnboardingGuide } from './ui/onboardingGuide.js';
 import { createExhibitRewardHUD } from './ui/exhibitRewardHUD.js';
 import { createQuestCenterUI } from './ui/questCenterUI.js';
-import { getExplorationTask } from './services/rewardTasks.js';
+import { getExplorationTask, FIRST_TOUR_TASK, ONBOARDING_TASK, CREST_VOTE_TASK } from './services/rewardTasks.js';
 import { createClayPostPass } from './scenes/clayPostPass.js';
 import { createShareModal } from './ui/shareModal.js';
 import { createMailboxModal } from './ui/mailboxModal.js';
@@ -281,9 +283,33 @@ async function boot() {
   const mouseChar = new SkinnedMascotCharacter(scene, { id: 'mouse', name: '苗苗鼠', height: 1.22, footprintKind: 'paw' });
   const redPlayer = new SkinnedMascotCharacter(scene, { id: 'player_v2', name: '红衣小将', height: 1.24, footprintKind: 'shoe' });
   const playableRoster = [lyu, lionChar, rabbitChar, mouseChar, redPlayer];
+  // 自由漫游 NPC：老实狗（不加入选将名单，仅在园区漫游态可见）
+  const honestDog = new RiggedMascotNpc(scene, { id: 'honest_dog', name: '老实狗', height: 1.22, frontYaw: 0, footprintKind: 'paw' });
+  const HONEST_DOG_WAYPOINTS = [
+    new THREE.Vector2(5.4, 2.0),
+    new THREE.Vector2(8.2, 1.8),
+    new THREE.Vector2(9.6, 0.2),
+    new THREE.Vector2(7.4, -0.6),
+    new THREE.Vector2(6.0, 4.6),
+    new THREE.Vector2(4.2, -3.8),
+  ];
+  honestDog.setPosition(6.8, 2.2);
+  honestDog.faceTowards(-0.4, 1.0);
+  const honestDogState = {
+    goal: null,
+    wpIndex: 0,
+    wanderTimer: 1.8,
+    greetCooldown: 0,
+    moving: false,
+    speedNorm: 0,
+  };
+  let isPickerOpenFn = () => false;
 
   const glyphSample = '中国足球小将十周年探索乐园大事记游园绿茵启航初露锋芒远征巴士星夜坚守首夺金杯留洋远航主场山呼荣耀战旗球星抽卡孵化台叫醒足球小将出发搭档选择就决定是你了进入欢迎回到地图全景俯瞰20172026Click?？·！，';
-  const fontTask = ACTIVE_FONT_PRESET === 'zcool'
+  const fontTask = ACTIVE_FONT_PRESET === 'rounded'
+    ? document.fonts.load('400 64px "975Maru SC"', glyphSample + '直行↑星光抽卡广场左转←2034赛场南门点这里选人换人一位小将出发吧！')
+        .catch(() => {})
+    : ACTIVE_FONT_PRESET === 'zcool'
     ? Promise.race([
         Promise.all([
           document.fonts.load('400 94px "ZCOOL KuaiLe"', glyphSample),
@@ -298,6 +324,9 @@ async function boot() {
   const rabbitTask = rabbitChar.load('./models/brava-rabbit.glb');
   const mouseTask = mouseChar.load('./models/miaomiao-mouse.glb');
   const redTask = redPlayer.load('./models/player-v2.glb');
+  const honestDogTask = honestDog.load('./models/honest-dog.glb').catch((err) => {
+    console.warn('[honest-dog] load failed:', err);
+  });
 
   await fontTask;
   const qaModeParam = new URLSearchParams(window.location.search).get('qa');
@@ -418,6 +447,7 @@ async function boot() {
   let bagUI = null;
   let gachaUI = null;
   let topTools = null;
+  let firstTour = null;
   let exhibitRewardHUD = null;
   let questCenterUI = null;
 
@@ -453,7 +483,11 @@ async function boot() {
     getGachaUI: () => gachaUI,
     getActiveChar: () => activeChar,
     getPlayableRoster: () => playableRoster,
-    enterGachaCloseup: () => enterGachaCloseup(),
+    enterGachaCloseup: () => {
+      if (firstTour?.active || gachaUI.isOverlayOpen()) return;
+      if (gachaUI.isPlazaVisible()) gachaUI.openPackOverlay();
+      else handleQuickJump('gacha');
+    },
     openStarterPicker: (opts) => openStarterPickerRef?.(opts),
     onExploreReward: grantExplorationReward,
   });
@@ -861,10 +895,20 @@ async function boot() {
         }
       });
     }
+    syncHonestDogVisibility();
   }
   window.__WORLD_DETAIL_LEVEL__ = () => worldDetailLevel;
 
   let focusedExhibitId = null;
+
+  function syncHonestDogVisibility() {
+    if (!honestDog) return;
+    const isolating = focusedExhibitId === 'cup2034' || Boolean(focusedExhibitId && ZONE04_IDS.includes(focusedExhibitId));
+    const showDetails = worldDetailLevel > 0.05;
+    honestDog.root.visible = Boolean(
+      honestDog.loaded && hubWorldRevealed && !homeIslandScene.isActive() && showDetails && !isPickerOpenFn() && !isolating
+    );
+  }
 
   function setExhibitFullVisible(inst, show) {
     if (!inst) return;
@@ -932,6 +976,7 @@ async function boot() {
     hubOnlyHolders.forEach((h) => { h.visible = hubWorldRevealed && !h.userData?.studioHidden; });
     scene.background?.set?.(hubWorldRevealed ? '#B3CCA2' : '#FBFBF9');
     skyAtmosphere.setVisible(hubWorldRevealed);
+    syncHonestDogVisibility();
   }
   setHubWorldVisible(false);
 
@@ -1019,6 +1064,8 @@ async function boot() {
   let overviewDragY = 0;
   let overviewDragMoved = 0;
   window.__OVERVIEW_MODE__ = () => overviewMode;
+  window.__AUDIO_STATE__ = getAudioDebugState;
+  let lastMusicHome = false;
   const dollyTransition = {
     active: false,
     startMs: 0,
@@ -1053,19 +1100,17 @@ async function boot() {
       questCenterUI?.isOpen?.() ||
       shareModal?.isOpen?.() ||
       mailboxModal?.isOpen?.() ||
+      brandPlazaScene?.isModalBusy?.() ||
       allStageEntries.some(({ inst }) => inst?.story?.isOpen || inst?.isAlbumOpen)
     );
   }
 
-  // 右侧共享展区讲解卡开关：暂关闭进入展区时自动弹出，完整保留 zoneInfoCard 组件供后续开场导览使用
-  const AUTO_SHOW_ZONE_INFO_CARD = false;
 
   function handleEnterBoat(camMode = 'fp') {
     if (!seaBayScene || seaBayScene.isSailing?.()) return;
     initAudio();
     if (overviewMode) setOverviewMode(false);
     if (inspectingGacha) exitGachaCloseup();
-    zoneInfoCard?.hide?.();
     getStoryDialogueUI().hideDialogue();
     hasMoveTarget = false;
     pendingLockerOpen = false;
@@ -1127,11 +1172,12 @@ async function boot() {
       standUpFromCustomSeat({ nudgeForward: false });
       releaseCustomPropFocus();
       getStoryDialogueUI().hideDialogue();
-      zoneInfoCard?.hide?.();
       suspendDribble();
       hasMoveTarget = false;
       pendingLockerOpen = false;
       focusedExhibitId = null;
+      brandPavilionActive = false;
+      brandPlazaScene?.notifyHostActive?.(false);
       parkSceneryRoot?.setIsolationFocus?.(null);
       overviewMode = true;
       overviewShowAllDetails = false;
@@ -1257,7 +1303,6 @@ async function boot() {
     standUpFromCustomSeat({ nudgeForward: false });
     releaseCustomPropFocus();
     getStoryDialogueUI().hideDialogue();
-    zoneInfoCard?.hide?.();
     topTools.setPanelOpen(false);
     suspendDribble();
     hasMoveTarget = false;
@@ -1277,13 +1322,13 @@ async function boot() {
     topTools.setVisible(false);
     bagUI.setVisible(false);
     miniMap.setVisible(false);
-    gachaUI.setCloseupVisible(true);
+    gachaUI.setPlazaVisible(!firstTour?.active);
   }
 
   function exitGachaCloseup() {
     inspectingGacha = false;
     gachaDragging = false;
-    gachaUI.setCloseupVisible(false);
+    gachaUI.setPlazaVisible(false);
     if (appState === 'roam' && !homeIslandScene.isActive()) {
       topTools.setVisible(true);
       if (!overviewMode) {
@@ -1300,7 +1345,6 @@ async function boot() {
     if (overviewMode) setOverviewMode(false);
     if (inspectingGacha) exitGachaCloseup();
     getStoryDialogueUI().hideDialogue();
-    zoneInfoCard?.hide?.();
     topTools.setPanelOpen(false);
     suspendDribble();
     hasMoveTarget = false;
@@ -1334,7 +1378,6 @@ async function boot() {
     bagUI.setVisible(false);
     miniMap.setVisible(false);
     topTools.setVisible(false);
-    zoneInfoCard?.hide?.();
     worldLabels?.setVisible?.(false);
 
     homeIslandScene.enter({ buildMode });
@@ -1445,8 +1488,70 @@ async function boot() {
   }
 
   let activeZoneId = 'entrance';
-  let infoZoneId = 'entrance';
   let enterTentAfterZoom = false;
+  let brandPavilionActive = false;
+  let savedPreBrandState = null;
+
+  function capturePreBrandState() {
+    savedPreBrandState = {
+      fromOverview: Boolean(overviewMode),
+      x: activeChar.position.x,
+      z: activeChar.position.z,
+      pitch: camRig.curPitch,
+      yaw: camRig.curYaw,
+      zoom: camRig.curZoom,
+      target: camRig.curTarget.clone(),
+      prevZoneId: activeZoneId && activeZoneId !== 'brand_reserved' ? activeZoneId : 'entrance',
+    };
+  }
+
+  function exitBrandPavilion() {
+    brandPavilionActive = false;
+    brandPlazaScene?.notifyHostActive?.(false);
+    hasMoveTarget = false;
+    const saved = savedPreBrandState;
+    savedPreBrandState = null;
+    if (saved) {
+      activeZoneId = saved.prevZoneId || 'entrance';
+      topTools?.setActiveDistrict?.(activeZoneId);
+      if (saved.fromOverview) {
+        setOverviewMode(true);
+        return;
+      }
+      // Ensure return spot is outside brand pavilion walk-in trigger so it doesn't immediately re-enter
+      let rx = saved.x;
+      let rz = saved.z;
+      if (brandPlazaScene && Math.hypot(rx - brandPlazaScene.cx, rz - brandPlazaScene.cz) < 7.2) {
+        rx = entranceCfg.x;
+        rz = entranceCfg.z + 1.8;
+      }
+      activeChar.setPosition(rx, rz);
+      glideCameraTo({
+        target: new THREE.Vector3(rx, 0.45, rz),
+        camPose: { pitchDeg: saved.pitch, yawDeg: saved.yaw, zoom: saved.zoom },
+      });
+    } else {
+      setOverviewMode(true);
+    }
+  }
+
+  brandPlazaScene?.bindHostContext?.({
+    getCamera: () => getActiveCamera(),
+    canvas: renderer.domElement,
+    onRequestEnter: () => navigateDistrict('brand_reserved'),
+    onExitPlaza: () => firstTour?.exploring ? firstTour.back() : exitBrandPavilion(),
+    onVoteReward: () => {
+      bagUI.playTicketGain({ count: CREST_VOTE_TASK.reward, label: CREST_VOTE_TASK.shortLabel });
+      gachaUI.syncStatsUI();
+    },
+    onMascotReward: (pos) => grantExplorationReward('exp_honor_mascot', pos),
+    onResetCamera: () => {
+      if (brandPavilionActive && brandPlazaScene && brandCfg?.cam) {
+        const tgt = computeStageJumpTarget(activeChar.position, brandPlazaScene.focusTarget, brandCfg.cam);
+        glideCameraTo({ target: tgt, camPose: brandCfg.cam, dur: 0.34 });
+      }
+    },
+  });
   function visitTent() {
     if (!canRoam() || !dreamSpaceScene?.openTent()) return;
     hasMoveTarget = false;
@@ -1456,7 +1561,6 @@ async function boot() {
   function visitTentFromOverview() {
     if (!overviewMode || !dreamSpaceScene?.bounceTargets.get('tent')?.visible) return;
     handleQuickJump('dream_space');
-    zoneInfoCard?.hide?.();
     enterTentAfterZoom = !overviewMode;
   }
   function navigateDistrict(id) {
@@ -1467,13 +1571,14 @@ async function boot() {
     }
     handleQuickJump(id);
   }
-  function handleQuickJump(dest, {plaza=false}={}) {
+  function handleQuickJump(dest) {
+    if (firstTour?.active && firstTour.detail !== dest && !firstTour.changeEvent(dest)) return;
     topTools.setPanelOpen(false);
-    zoneInfoCard.hide();
     enterTentAfterZoom = false;
     if (appState !== 'roam' || claimingJersey) return;
     if (dest === 'home_island') {
-      zoneInfoCard?.hide?.();
+      brandPavilionActive = false;
+      brandPlazaScene?.notifyHostActive?.(false);
       enterHomeIsland({ buildMode: false });
       return;
     }
@@ -1487,6 +1592,13 @@ async function boot() {
     pendingLockerOpen = false;
     hasMoveTarget = false;
     const fromOverview = overviewMode;
+    if (dest === 'brand_reserved') {
+      if (!brandPavilionActive) capturePreBrandState();
+      brandPavilionActive = true;
+    } else {
+      brandPavilionActive = false;
+      brandPlazaScene?.notifyHostActive?.(false);
+    }
     activeZoneId = dest === 'cup2034' ? 'stadium_2034' : dest;
 
     const prevFocusForVeil = focusedExhibitId;
@@ -1503,18 +1615,16 @@ async function boot() {
       pulseSceneCrossfade(z04ToZ04);
     }
 
-    if (dest === 'gacha' && !plaza) { enterGachaCloseup(); return; }
     if (dest === 'gacha') {
       setHubWorldVisible(true);
       gachaScene.forceBuilt();
       playerStore.markStageVisited('gacha');
       topTools.setActiveDistrict?.('gacha');
-      activeChar.setPosition(gachaScene.cx - 3.2, gachaScene.cz + 3.0);
-      activeChar.faceTowards(1, -1);
+      activeChar.setPosition(gachaScene.cx + 1.45, gachaScene.cz + 3.55);
+      activeChar.faceTowards(-.4, -1);
       const tgt = computeStageJumpTarget(activeChar.position, gachaScene.focusTarget, gachaCfg?.cam);
       if (fromOverview) setOverviewMode(false, { target: tgt, camPose: gachaCfg?.cam });
       else glideCameraTo({ target: tgt, camPose: gachaCfg?.cam });
-      if (AUTO_SHOW_ZONE_INFO_CARD) zoneInfoCard?.show?.('gacha');
       return;
     }
 
@@ -1535,7 +1645,6 @@ async function boot() {
       const tgt = computeStageJumpTarget(activeChar.position, focusVec, stadium2034Cfg?.cam);
       if (fromOverview) setOverviewMode(false, { target: tgt, camPose: stadium2034Cfg?.cam });
       else glideCameraTo({ target: tgt, camPose: stadium2034Cfg?.cam });
-      zoneInfoCard?.hide?.();
       return;
     }
 
@@ -1550,7 +1659,6 @@ async function boot() {
       const tgt = new THREE.Vector3(sp.x + 2.4, 0.45, sp.z + 1.4);
       if (fromOverview) setOverviewMode(false, { target: tgt });
       else glideCameraTo({ target: tgt });
-      if (AUTO_SHOW_ZONE_INFO_CARD) zoneInfoCard?.show?.('sea_bay');
       return;
     }
 
@@ -1589,8 +1697,6 @@ async function boot() {
         glideCameraTo({ target: tgt, camPose: entry.cfg?.cam });
       }
       // 窄屏给帐篷入口和水池留出完整视野。
-      if (!AUTO_SHOW_ZONE_INFO_CARD || EXHIBIT_IDS.includes(dest) || (dest === 'dream_space' && window.innerWidth < 1380)) zoneInfoCard?.hide?.();
-      else zoneInfoCard?.show?.(dest);
     }
   }
 
@@ -1655,7 +1761,7 @@ async function boot() {
   const onboardingGuide = createOnboardingGuide({
     playerStore,
     onComplete(res) {
-      if (overviewMode && !gachaUI.isOverlayOpen()) topTools.showTour();
+      if (!playerStore.hasGranted(FIRST_TOUR_TASK.id)) firstTour.start();
       if (res.granted) {
         bagUI.playTicketGain({
           count: res.count,
@@ -1678,13 +1784,14 @@ async function boot() {
     onJumpStage(stageId) {
       if (gachaUI?.isOverlayOpen?.()) gachaUI.closePackOverlay();
       if (inspectingGacha) exitGachaCloseup();
-      handleQuickJump(stageId,{plaza:stageId==='gacha'});
+      handleQuickJump(stageId);
     },
     onOpenOnboarding() {
       onboardingGuide.open(0);
     },
+    onOpenFirstTour: () => firstTour.start(),
     onGoGacha() {
-      if(!gachaUI.isOverlayOpen()) enterGachaCloseup();
+      if (!gachaUI.isOverlayOpen()) handleQuickJump('gacha');
     },
     onOpenShare() {
       shareModal?.open?.(() => questCenterUI.open());
@@ -1701,12 +1808,16 @@ async function boot() {
     },
   });
 
-  // 3D 抽卡机特写 HUD + 选包/虚线撕包/2D 脱卡射门演出/全息真卡与卡册系统
+  // 广场沿用乐园工具栏，选包、撕包和展示台共用二级页面。
   gachaUI = createGachaSystemUI({
     gachaScene,
     playerStore,
-    onExitCloseup: leaveGacha,
-    onGoPlaza: () => handleQuickJump('gacha',{plaza:true}),
+    onPackOpen: () => {
+      cancelWindowInput();
+      hasMoveTarget = false;
+      pendingLockerOpen = false;
+      topTools.setPanelOpen(false);
+    },
     onCollectionChanged: () => bagUI.refreshBagIcon(),
     onOpenQuestCenter: () => questCenterUI.open('all'),
     onCollectCardShowcase: ({ card, startScreenX, startScreenY, holdForever, onComplete }) => {
@@ -1733,14 +1844,17 @@ async function boot() {
           st.wanderTimer = 3.2;
         }
       });
-      bagUI.setVisible(true);
-      miniMap.setVisible(miniMapPopupOpen);
-      topTools.setVisible(true);
+      if (!firstTour?.active) {
+        bagUI.setVisible(true);
+        miniMap.setVisible(miniMapPopupOpen);
+        topTools.setVisible(true);
+      }
       const defCam = manifest.defaultCamera || { pitchDeg: 52, yawDeg: -32, zoom: 1.06 };
       camRig.goalPitch = defCam.pitchDeg;
       camRig.goalYaw = defCam.yawDeg;
       camRig.goalZoom = defCam.zoom ?? 1.06;
       camRig.goalTarget.set(pickedChar.position.x, 0.45, pickedChar.position.z);
+      firstTour?.picked();
     },
   });
   openStarterPickerRef = (opts = {}) => {
@@ -1756,9 +1870,11 @@ async function boot() {
     bagUI.setVisible(false);
     miniMap.setVisible(false);
     topTools.setVisible(false);
-    zoneInfoCard?.hide?.();
-    starterPicker.open({ defaultCharId: opts.defaultCharId || activeChar?.id });
+    starterPicker.open({ defaultCharId: opts.defaultCharId || activeChar?.id, guided: !!opts.guided });
+    syncHonestDogVisibility();
     if (opts.immediate) {
+      dollyTransition.active = false;
+      applyWorldDetailLevel(1);
       const goal = starterPicker.getCameraGoal();
       if (goal) {
         camRig.curPitch = camRig.goalPitch = goal.pitchDeg;
@@ -1772,6 +1888,7 @@ async function boot() {
       entranceScene.update(0.05, activeChar);
     }
   };
+  isPickerOpenFn = () => starterPicker.isActive();
   bagUI.setActiveCharacterIcon(activeChar.id);
 
   // 6 大功能区 + 十周年远征列车顺序生长导览控制器（慢速移镜 → 切最佳方位角 → 播放生长动画 → 停顿观赏）
@@ -1959,11 +2076,6 @@ async function boot() {
     }
   }
 
-  // 右侧手账贴纸风展区讲解卡片
-  const zoneInfoCard = createZoneInfoCardUI({
-    hasPier: !!seaBayScene, onNextZone: handleQuickJump,
-  });
-
   // 奶油玻璃手账风全园 HUD 工具组
   // 导览只展开当前场景的陈列，不把玩家传送到展项触发区。
   const tourPreview = createTourPreview(stages, districtGroundsRoot, starterPicker);
@@ -1993,11 +2105,11 @@ function showTourFrame(id, panel, shot, eventId) {
   if (tourPreview.update(step, tourLens.travel)) renderer.shadowMap.needsUpdate = true;
   topTools.tickTour(step, reading && tourLens.settled);
 }
-function finishParkTour() {
+function finishParkTour(immediate = false) {
     tourPreview.end();
   renderer.shadowMap.autoUpdate = previousShadowMode;
   renderer.shadowMap.needsUpdate = true;
-    tourLens.end();
+    tourLens.end(immediate ? perspCam : null);
   }
 
   function startParkTour() {
@@ -2022,6 +2134,230 @@ function finishParkTour() {
   resetTourClock = true;
   tourLens.start(perspCam, previousTarget, overviewZoom / curZoom);
   }
+
+  // First-tour guided walkway from South Gate entrance straight to the gacha station.
+  const TOUR_WALK_START = new THREE.Vector2(0.55, 19.2);
+  const TOUR_WALK_GOAL = new THREE.Vector2(0.0, 5.0);
+  const TOUR_WALK_VEC = new THREE.Vector2().subVectors(TOUR_WALK_GOAL, TOUR_WALK_START);
+  const TOUR_WALK_LEN = TOUR_WALK_VEC.length();
+  const TOUR_WALK_DIR = TOUR_WALK_VEC.clone().divideScalar(TOUR_WALK_LEN);
+  const TOUR_WALK_NORMAL = new THREE.Vector2(-TOUR_WALK_DIR.y, TOUR_WALK_DIR.x);
+  const TOUR_WALK_HALF_W = 1.15;
+  const TOUR_WALK_ARRIVE_R = 1.75;
+  function clampToTourWalk(x, z, latLimit = TOUR_WALK_HALF_W) {
+    const rx = x - TOUR_WALK_START.x;
+    const rz = z - TOUR_WALK_START.y;
+    const t = THREE.MathUtils.clamp((rx * TOUR_WALK_DIR.x + rz * TOUR_WALK_DIR.y) / TOUR_WALK_LEN, 0, 1);
+    const lat = THREE.MathUtils.clamp(rx * TOUR_WALK_NORMAL.x + rz * TOUR_WALK_NORMAL.y, -latLimit, latLimit);
+    return {
+      t,
+      x: TOUR_WALK_START.x + TOUR_WALK_DIR.x * (t * TOUR_WALK_LEN) + TOUR_WALK_NORMAL.x * lat,
+      z: TOUR_WALK_START.y + TOUR_WALK_DIR.y * (t * TOUR_WALK_LEN) + TOUR_WALK_NORMAL.y * lat,
+    };
+  }
+  const tourWalkGuide = new THREE.Group();
+  tourWalkGuide.name = 'FirstTourWalkGuide';
+  tourWalkGuide.visible = false;
+  scene.add(tourWalkGuide);
+  const walkBaseGeo = new THREE.PlaneGeometry(TOUR_WALK_HALF_W * 2.25, TOUR_WALK_LEN + 0.6);
+  const walkBaseMesh = new THREE.Mesh(
+    walkBaseGeo,
+    new THREE.MeshBasicMaterial({ color: 0xfff2c2, transparent: true, opacity: 0.24, depthWrite: false, toneMapped: false })
+  );
+  const walkAngle = Math.atan2(TOUR_WALK_DIR.x, TOUR_WALK_DIR.y);
+  walkBaseMesh.rotation.order = 'YXZ';
+  walkBaseMesh.rotation.set(-Math.PI / 2, walkAngle, 0);
+  walkBaseMesh.position.set(
+    (TOUR_WALK_START.x + TOUR_WALK_GOAL.x) * 0.5,
+    0.025,
+    (TOUR_WALK_START.y + TOUR_WALK_GOAL.y) * 0.5
+  );
+  walkBaseMesh.renderOrder = 4;
+  tourWalkGuide.add(walkBaseMesh);
+  for (const side of [-1, 1]) {
+    const rail = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.11, TOUR_WALK_LEN + 0.5),
+      new THREE.MeshBasicMaterial({ color: 0xf4c34f, transparent: true, opacity: 0.72, depthWrite: false, toneMapped: false })
+    );
+    rail.rotation.order = 'YXZ';
+    rail.rotation.set(-Math.PI / 2, walkAngle, 0);
+    rail.position.set(
+      walkBaseMesh.position.x + TOUR_WALK_NORMAL.x * side * (TOUR_WALK_HALF_W + 0.08),
+      0.032,
+      walkBaseMesh.position.z + TOUR_WALK_NORMAL.y * side * (TOUR_WALK_HALF_W + 0.08)
+    );
+    rail.renderOrder = 5;
+    tourWalkGuide.add(rail);
+  }
+  const walkChevrons = [];
+  const chevCanvas = document.createElement('canvas');
+  chevCanvas.width = 128; chevCanvas.height = 128;
+  const cctx = chevCanvas.getContext('2d');
+  cctx.strokeStyle = '#fff9df';
+  cctx.lineWidth = 22;
+  cctx.lineCap = 'round';
+  cctx.lineJoin = 'round';
+  cctx.beginPath(); cctx.moveTo(24, 80); cctx.lineTo(64, 34); cctx.lineTo(104, 80); cctx.stroke();
+  cctx.strokeStyle = '#ffb82e';
+  cctx.lineWidth = 12;
+  cctx.beginPath(); cctx.moveTo(24, 80); cctx.lineTo(64, 34); cctx.lineTo(104, 80); cctx.stroke();
+  const chevTex = new THREE.CanvasTexture(chevCanvas);
+  chevTex.colorSpace = THREE.SRGBColorSpace;
+  for (let i = 0; i < 7; i++) {
+    const frac = 0.14 + (i / 6) * 0.72;
+    const cm = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.1, 1.1),
+      new THREE.MeshBasicMaterial({ map: chevTex, transparent: true, opacity: 0.7, depthWrite: false, toneMapped: false })
+    );
+    cm.rotation.order = 'YXZ';
+    cm.rotation.set(-Math.PI / 2, walkAngle + Math.PI, 0);
+    cm.position.set(
+      TOUR_WALK_START.x + TOUR_WALK_DIR.x * (frac * TOUR_WALK_LEN),
+      0.045,
+      TOUR_WALK_START.y + TOUR_WALK_DIR.y * (frac * TOUR_WALK_LEN)
+    );
+    cm.renderOrder = 6;
+    tourWalkGuide.add(cm);
+    walkChevrons.push(cm);
+  }
+  const walkGoalGroup = new THREE.Group();
+  walkGoalGroup.position.set(TOUR_WALK_GOAL.x, 0, TOUR_WALK_GOAL.y);
+  tourWalkGuide.add(walkGoalGroup);
+  const walkGoalDisc = new THREE.Mesh(
+    new THREE.CircleGeometry(1.32, 48),
+    new THREE.MeshBasicMaterial({ color: 0xfff5c8, transparent: true, opacity: 0.56, depthWrite: false, toneMapped: false })
+  );
+  walkGoalDisc.rotation.x = -Math.PI / 2;
+  walkGoalDisc.position.y = 0.036;
+  walkGoalDisc.renderOrder = 6;
+  const walkGoalOuter = new THREE.Mesh(
+    new THREE.RingGeometry(1.26, 1.66, 48),
+    new THREE.MeshBasicMaterial({ color: 0xffc63d, transparent: true, opacity: 0.92, depthWrite: false, toneMapped: false })
+  );
+  walkGoalOuter.rotation.x = -Math.PI / 2;
+  walkGoalOuter.position.y = 0.048;
+  walkGoalOuter.renderOrder = 7;
+  const walkGoalInner = new THREE.Mesh(
+    new THREE.RingGeometry(0.84, 1.06, 48),
+    new THREE.MeshBasicMaterial({ color: 0x3db58f, transparent: true, opacity: 0.88, depthWrite: false, toneMapped: false })
+  );
+  walkGoalInner.rotation.x = -Math.PI / 2;
+  walkGoalInner.position.y = 0.052;
+  walkGoalInner.renderOrder = 7;
+  const goalBadgeCanvas = document.createElement('canvas');
+  goalBadgeCanvas.width = 512; goalBadgeCanvas.height = 160;
+  const gb = goalBadgeCanvas.getContext('2d');
+  gb.fillStyle = '#2d8267';
+  gb.strokeStyle = '#fff8df';
+  gb.lineWidth = 14;
+  gb.beginPath(); gb.roundRect(22, 14, 468, 102, 51); gb.fill(); gb.stroke();
+  gb.beginPath(); gb.moveTo(228, 112); gb.lineTo(256, 148); gb.lineTo(284, 112); gb.closePath(); gb.fill();
+  gb.fillStyle = '#fffef2';
+  gb.font = '800 50px "Microsoft YaHei UI","PingFang SC",sans-serif';
+  gb.textAlign = 'center'; gb.textBaseline = 'middle';
+  gb.fillText('走到这里 · 抽卡台', 256, 65);
+  const goalBadgeTex = new THREE.CanvasTexture(goalBadgeCanvas);
+  goalBadgeTex.colorSpace = THREE.SRGBColorSpace;
+  const walkGoalBadge = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: goalBadgeTex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false })
+  );
+  walkGoalBadge.scale.set(3.4, 1.06, 1);
+  walkGoalBadge.position.set(0, 2.05, 0);
+  walkGoalBadge.renderOrder = 40;
+  walkGoalGroup.add(walkGoalDisc, walkGoalOuter, walkGoalInner, walkGoalBadge);
+  let walkGuideTime = 0;
+  const walkReduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function updateTourWalkGuide(dt) {
+    if (!tourWalkGuide.visible) return;
+    walkGuideTime += dt;
+    const pulse = walkReduced ? 0 : Math.sin(walkGuideTime * 4.2);
+    walkGoalOuter.scale.setScalar(1 + 0.14 * (0.5 + 0.5 * pulse));
+    walkGoalOuter.material.opacity = 0.68 + 0.28 * (0.5 + 0.5 * pulse);
+    walkGoalInner.scale.setScalar(1 + 0.08 * (0.5 - 0.5 * pulse));
+    walkGoalBadge.position.y = 2.05 + (walkReduced ? 0 : Math.sin(walkGuideTime * 3.1) * 0.16);
+    walkChevrons.forEach((cm, i) => {
+      const wave = walkReduced ? 0.68 : 0.34 + 0.62 * Math.max(0, Math.sin(walkGuideTime * 4.0 - i * 0.72));
+      cm.material.opacity = wave;
+    });
+  }
+
+  firstTour = createFirstTour({
+    playerStore, expedition, hasPier: !!seaBayScene, canvas: renderer.domElement,
+    host: {
+      prepare() {
+        cancelWindowInput();
+        if (homeIslandScene.isActive()) exitHomeIsland({ immediate: true });
+        if (gachaUI.isOverlayOpen()) gachaUI.closePackOverlay();
+        topTools.setPanelOpen(false);
+      },
+      overview: () => setOverviewMode(true, { instant: true, force: true }),
+      beginPreview: startParkTour,
+      preview: showTourFrame,
+      endPreview: () => finishParkTour(true),
+      pick: () => openStarterPickerRef({ guided: true, immediate: true }),
+      closePicker: () => starterPicker.close(),
+      stepPicker: dir => starterPicker.step(dir),
+      beginWalk() {
+        cancelWindowInput();
+        overviewMode = false;
+        inspectingGacha = false;
+        focusedExhibitId = null;
+        dollyTransition.active = false;
+        appState = 'roam';
+        setHubWorldVisible(true);
+        parkSceneryRoot.revealAllProps?.(true);
+        applyWorldDetailLevel(1);
+        entranceScene.forceBuilt?.();
+        gachaScene.forceBuilt?.();
+        hasMoveTarget = false;
+        pendingLockerOpen = false;
+        suspendDribble();
+        activeChar.setPosition(TOUR_WALK_START.x, TOUR_WALK_START.y);
+        activeChar.faceTowards(TOUR_WALK_DIR.x, TOUR_WALK_DIR.y);
+        activeChar.heading = activeChar.targetHeading;
+        activeChar.root.visible = true;
+        activeChar.visibleScale = 1;
+        tourWalkGuide.visible = true;
+        walkGuideTime = 0;
+        const goalDist = Math.hypot(activeChar.position.x - TOUR_WALK_GOAL.x, activeChar.position.z - TOUR_WALK_GOAL.y);
+        firstTour.updateWalkDistance(goalDist);
+      },
+      endWalk() {
+        tourWalkGuide.visible = false;
+        hasMoveTarget = false;
+        keys.clear();
+      },
+      openPack(actions) {
+        enterGachaCloseup();
+        gachaUI.openPackOverlay(actions);
+      },
+      backPack: () => gachaUI.back(),
+      confirmPack: () => gachaUI.confirmPack(),
+      flipCard: () => gachaUI.flipCard(),
+      openPedestal: () => gachaUI.openCurrentPedestal(),
+      nextFromPack: () => gachaUI.nextFromPack(),
+      layoutPack: () => gachaUI.fitStage(),
+      visit(id) {
+        handleQuickJump(id);
+        if (id === 'dream_space') enterTentAfterZoom = true;
+      },
+      detailBusy: () => brandPlazaScene?.isModalBusy(),
+      leaveDetail() {
+        cancelWindowInput();
+        enterTentAfterZoom = false;
+        brandPlazaScene?.controller?.close();
+        getStoryDialogueUI().hideDialogue();
+      },
+      finish(granted) {
+        if (granted) {
+          sfx.treasure?.();
+          bagUI.playTicketGain({ count: FIRST_TOUR_TASK.reward, label: FIRST_TOUR_TASK.shortLabel });
+          gachaUI.syncStatsUI();
+          questCenterUI.refresh();
+        }
+      },
+    },
+  });
 
   let miniMapPopupOpen = false;
   topTools = createTopToolsAndLightingUI({
@@ -2057,16 +2393,12 @@ function finishParkTour() {
       portalBootIntro.play();
     },
     onQuickJump: navigateDistrict, hasPier: !!seaBayScene,
-    onPrepare: () => zoneInfoCard.hide(),
     onIntro: () => onboardingGuide.open(0),
+    onFirstTour: () => firstTour.start(),
+    offerFirstTour: () => !playerStore.hasGranted(FIRST_TOUR_TASK.id),
     onToggleMiniMap: value => { miniMapPopupOpen = value ?? !miniMapPopupOpen; },
 
     onOpenStarterPicker: () => openStarterPickerRef?.(),
-    onToggleZoneInfo: () => {
-      if (overviewMode) return;
-      if (zoneInfoCard.isOpen()) zoneInfoCard.hide();
-      else zoneInfoCard.show(infoZoneId);
-    },
     onOpenShare: () => shareModal?.open?.(),
     onOpenMailbox: () => mailboxModal?.open?.(),
   });
@@ -2296,7 +2628,8 @@ function finishParkTour() {
   const exhibitNav = createExhibitNavUI({
     onSelectStation: (id) => handleQuickJump(id),
     onExitFocus: () => {
-      setOverviewMode(true);
+      if (firstTour.exploring) firstTour.back();
+      else setOverviewMode(true);
     },
   });
 
@@ -2708,7 +3041,7 @@ function finishParkTour() {
       return;
     }
 
-    if (inspectingGacha && !gachaUI.isOverlayOpen()) {
+    if ((inspectingGacha || gachaDragging) && !gachaUI.isOverlayOpen()) {
       if (gachaDragging) {
         const dx = e.clientX - gachaDragX;
         const dy = e.clientY - gachaDragY;
@@ -2717,7 +3050,6 @@ function finishParkTour() {
         gachaDragY = e.clientY;
         gachaScene.spinBy(dx * 0.012);
         gachaPitchOffset = THREE.MathUtils.clamp(gachaPitchOffset + dy * 0.08, -9, 14);
-        gachaUI.syncStatsUI();
         renderer.domElement.style.cursor = 'grabbing';
       } else {
         setPointerNDC(e.clientX, e.clientY);
@@ -2742,14 +3074,17 @@ function finishParkTour() {
       const interactives = collectInteractives();
       const hits = interactives.length ? raycaster.intersectObjects(interactives, false) : [];
       const hitObj = hits.length > 0 ? hits[0].object : null;
+      const tutorialNow = Boolean(firstTour?.active || onboardingGuide?.isOpen());
       brandPlazaScene?.setHoverObject?.(hitObj);
       dreamSpaceScene?.setHoverObject(hitObj);
       trophyGalleryScene?.setHoverObject?.(hitObj);
-      renderer.domElement.style.cursor = hitObj ? 'pointer' : 'default';
+      entranceScene?.setHoverObject?.(tutorialNow ? null : hitObj);
+      renderer.domElement.style.cursor = (hitObj && !(tutorialNow && hitObj === entranceScene?.pickSign)) ? 'pointer' : 'default';
     }
   });
 
   renderer.domElement.addEventListener('pointerdown', (e) => {
+    if (onboardingGuide.isOpen() || (firstTour.active && !firstTour.exploring && !firstTour.picking && !firstTour.walking)) return;
     if (!e.isPrimary) {
       if (e.pointerType === 'touch') groundPress.cancel();
       return;
@@ -2765,7 +3100,7 @@ function finishParkTour() {
       return;
     }
     if (e.button !== 0) return;
-    if (!e.shiftKey && studioCtrl?.handlePointerDown?.(e)) {
+    if (!firstTour.active && !e.shiftKey && studioCtrl?.handlePointerDown?.(e)) {
       renderer.domElement.style.cursor = 'grabbing';
       return;
     }
@@ -2826,7 +3161,36 @@ function finishParkTour() {
       renderer.domElement.setPointerCapture(e.pointerId);
       return;
     }
+    if (firstTour.walking) {
+      if (intersectGround(e.clientX, e.clientY, groundPointerTarget)) {
+        const clamped = clampToTourWalk(groundPointerTarget.x, groundPointerTarget.z, 0.95);
+        moveTarget.set(clamped.x, 0, clamped.z);
+        hasMoveTarget = true;
+        spawnRipple(moveTarget.x, moveTarget.z);
+        sfx.tick();
+      }
+      return;
+    }
     if (!canRoam() || dribbleSystem.charging) return;
+
+    // On a detour only the current exhibit receives ray hits. Never fall through
+    // to the ground, a neighbouring island or another character.
+    if (firstTour.exploring) {
+      setPointerNDC(e.clientX, e.clientY);
+      raycaster.setFromCamera(pointerNDC, getActiveCamera());
+      if (firstTour.detail === 'stadium_2034') {
+        pressCup(e);
+      } else {
+        const inst = stages[firstTour.detail];
+        const hit = raycaster.intersectObjects(inst?.clickables || [], false)[0]?.object;
+        if (hit && !hit.userData?.onStageClick?.()) {
+          if (inst.handleClick?.(hit, activeChar) && inst === dreamSpaceScene) {
+            grantExplorationReward('exp_dream_space', dreamSpaceScene.focusTarget);
+          }
+        }
+      }
+      return;
+    }
 
     if (homeIslandScene.isActive()) {
       setPointerNDC(e.clientX, e.clientY);
@@ -2877,6 +3241,14 @@ function finishParkTour() {
     if (gachaScene.state === 'ready' && gachaScene.clickables.length) {
       const gHits = raycaster.intersectObjects(gachaScene.clickables, false);
       if (gHits.length > 0) {
+        // 只从塔身起拖时旋转抽卡机，地面仍归人物行走。
+        if (gHits[0].object === gachaScene.bodyHit && gachaUI.isPlazaVisible()) {
+          gachaDragging = true;
+          gachaDragX = e.clientX;
+          gachaDragY = e.clientY;
+          gachaDragMoved = 0;
+          return;
+        }
         gachaScene.handleClick(gHits[0].object);
         return;
       }
@@ -2943,16 +3315,18 @@ function finishParkTour() {
     }
 
     // 7b. 2034立体赛历翻页与展区交互
-    if (cup2034Scene?.root?.visible && cup2034Scene.state === 'ready') {
+    if (pressCup(e)) return;
+    function pressCup(e) {
+      if (!cup2034Scene?.root?.visible || cup2034Scene.state !== 'ready') return false;
       if (cup2034Scene.playingTap?.(raycaster)) {
         sfx.pop?.(1);
-        return;
+        return true;
       }
       if (cup2034Scene.clickables?.length) {
         const cHits = raycaster.intersectObjects(cup2034Scene.clickables, false);
         if (cHits.length > 0) {
           const hitObj = cHits[0].object;
-          if (hitObj.userData?.onStageClick?.()) return;
+          if (hitObj.userData?.onStageClick?.()) return true;
           const dKey = cup2034Scene.directKey?.(hitObj);
           if (dKey) {
             cup2034Scene.beginDrag?.(dKey);
@@ -2963,19 +3337,21 @@ function finishParkTour() {
             hasMoveTarget = false;
             renderer.domElement.setPointerCapture(e.pointerId);
             sfx.fabric?.();
-            return;
+            return true;
           }
           const cupAct = hitObj.userData?.cupAction;
           if (cupAct === 'nextPage' || cupAct === 'previousPage') {
             cup2034Scene.beginTurn(cupAct === 'nextPage' ? 1 : -1);
             if (cup2034Scene.turn) cup2034Scene.turn.held = false;
             sfx.fabric?.();
-            return;
+            return true;
           }
-          if (cup2034Scene.handleClick?.(hitObj)) return;
+          if (cup2034Scene.handleClick?.(hitObj)) return true;
         }
       }
     }
+    const inTutorialNow = Boolean(firstTour?.active || onboardingGuide?.isOpen());
+    entranceScene?.setTutorialMode?.(inTutorialNow);
     for (const inst of modularInteractives) {
       if (inst === cup2034Scene) continue;
       if ((inst.state === 'ready' || inst.state === 'dormant') && inst.clickables.length) {
@@ -3086,10 +3462,21 @@ function finishParkTour() {
       if (overviewMode && overviewDragMoved < 8) {
         setPointerNDC(e.clientX, e.clientY);
         raycaster.setFromCamera(pointerNDC, getActiveCamera());
+        if (entranceScene.pickSign?.visible && raycaster.intersectObject(entranceScene.pickSign, false).length) {
+          openStarterPickerRef({ immediate: true });
+          return;
+        }
         // 总览点中帐篷时先落到营地，再在营地视角打开展摊。
         if (dreamSpaceScene?.root.visible && dreamSpaceScene.bounceTargets.get('tent')?.visible
           && raycaster.intersectObjects(dreamSpaceScene.clickables, false)[0]?.object.userData.dreamAction === 'tent') {
           visitTentFromOverview();
+          return;
+        }
+        // 总览点中品牌馆缩略模型任意部位 -> 统一走进入品牌馆逻辑，禁止隔空误投
+        if (brandPlazaScene?.root?.visible && brandPlazaScene.clickables.length
+          && raycaster.intersectObjects(brandPlazaScene.clickables, false).length > 0) {
+          navigateDistrict('brand_reserved');
+          sfx.pop?.(2);
           return;
         }
         const thumbMeshes = ZONE04_IDS
@@ -3129,8 +3516,8 @@ function finishParkTour() {
     }
     if (gachaDragging) {
       gachaDragging = false;
-      renderer.domElement.style.cursor = 'grab';
-      if (inspectingGacha && !gachaUI.isOverlayOpen() && gachaDragMoved < 9) {
+      renderer.domElement.style.cursor = 'default';
+      if ((inspectingGacha || gachaUI.isPlazaVisible()) && !gachaUI.isOverlayOpen() && gachaDragMoved < 9) {
         setPointerNDC(e.clientX, e.clientY);
         raycaster.setFromCamera(pointerNDC, getActiveCamera());
         if (raycaster.intersectObjects(gachaScene.clickables, false).length > 0) {
@@ -3163,7 +3550,8 @@ function finishParkTour() {
   }
   window.addEventListener('blur', cancelWindowInput);
   document.addEventListener('visibilitychange', () => {
-  resetTourClock = true;
+    resetTourClock = true;
+    setAudioHidden(document.hidden);
     if (document.hidden) cancelWindowInput();
   });
 
@@ -3175,7 +3563,7 @@ function finishParkTour() {
       overviewZoom = THREE.MathUtils.clamp(overviewZoom * (e.deltaY > 0 ? 0.90 : 1.11), 0.12, 1.65);
       return;
     }
-    if (!inspectingGacha || gachaUI.isOverlayOpen()) return;
+    if ((!inspectingGacha && !gachaUI.isPlazaVisible()) || gachaUI.isOverlayOpen()) return;
     e.preventDefault();
     gachaZoomMul = THREE.MathUtils.clamp(gachaZoomMul - e.deltaY * 0.0008, 0.76, 1.42);
   }, { passive: false });
@@ -3193,20 +3581,39 @@ function finishParkTour() {
   ].join(';');
   document.body.appendChild(trainFPrompt);
 
-  // 漫游时更新左上角展区卡，门头和场景中央留给 3D 标牌。
-  const ROAM_ZONE_HINTS = [
-    { id: 'entrance', x: entranceCfg.x, z: entranceCfg.z, r: 8.5 },
-    { id: 'gacha', x: gachaCfg.x, z: gachaCfg.z, r: 8.5 },
-    { id: 'stadium_2034', x: stadium2034Cfg.x, z: stadium2034Cfg.z, r: 10.5 },
-    { id: 'locker', x: lockerCfg.x, z: lockerCfg.z, r: 5.5 },
-    { id: 'trophy_gallery', x: trophyCfg?.x ?? 9.8, z: trophyCfg?.z ?? -5.8, r: 8.6 },
-    { id: 'brand_reserved', x: brandCfg.x, z: brandCfg.z, r: 8.6 },
-    { id: 'dream_space', x: dreamCfg.x, z: dreamCfg.z, r: 8.6 },
-    ...(seaBayScene ? [{ id: 'sea_bay', x: seaBayScene.dockPosW.x, z: seaBayScene.dockPosW.z, r: 8.5 }] : []),
+  // 展项已有独立交互提示，普通建筑只点亮最近的一处。
+  const landmarks = [
+    { id: 'entrance', scene: entranceScene, radius: 7.6 },
+    { id: 'gacha', scene: gachaScene, radius: gachaCfg.focusRadius || 7.5 },
+    { id: 'stadium_2034', scene: stadium2034Scene, radius: 10.5 },
+    { id: 'locker', scene: lockerScene, radius: 5.5 },
+    { id: 'trophy_gallery', scene: trophyGalleryScene, radius: 8.6 },
+    { id: 'brand_reserved', scene: brandPlazaScene, radius: 8.6 },
+    { id: 'dream_space', scene: dreamSpaceScene, radius: 8.6 },
+    { id: 'sea_bay', scene: seaBayScene, center: seaBayScene?.dockPosW, radius: 8.5 },
   ];
-  let lastRoamZoneId = '';
+  const landmarkLight = createLandmarkLight();
+  let nearby = null;
 
   window.addEventListener('keydown', (e) => {
+    if (starterPicker.isActive() && !e.ctrlKey && !e.metaKey && !e.altKey &&
+        ['ArrowLeft', 'ArrowRight', 'KeyC'].includes(e.code)) {
+      e.preventDefault();
+      if (!e.repeat) starterPicker.step(e.code === 'ArrowLeft' ? -1 : 1);
+      return;
+    }
+    if (firstTour.active) {
+      if (firstTour.walking && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+        keys.add(e.code);
+        e.preventDefault();
+        return;
+      }
+      if (firstTour.exploring && !e.repeat && ZONE04_IDS.includes(firstTour.detail) && !isSceneModalBusy()) {
+        if (e.key === 'ArrowLeft') exhibitNav.step(-1);
+        if (e.key === 'ArrowRight') exhibitNav.step(1);
+      }
+      return;
+    }
     const tag = document.activeElement?.tagName;
     if (e.code!=='Escape' && ['INPUT','SELECT','TEXTAREA'].includes(tag)) return;
 
@@ -3224,10 +3631,10 @@ function finishParkTour() {
       if(e.code==='Escape') gachaUI.back();
       return;
     }
+    if(brandPlazaScene?.isModalBusy?.()) return;
     if(inspectingGacha && e.code!=='Escape')return;
     keys.add(e.code);
     if (e.code === 'Escape') {
-      if(zoneInfoCard.isOpen()){zoneInfoCard.hide();return;}
       if(inspectingGacha){
         leaveGacha();
         return;
@@ -3478,12 +3885,9 @@ function finishParkTour() {
         tutorialShown = true;
         appState = 'roam';
         setOverviewMode(true, { instant: true, force: true });
-        if (!qaModeParam && !playerStore.hasGranted('onboarding_guide')) {
-          setTimeout(() => {
-            if (overviewMode && !topTools.isPanelOpen() && ![onboardingGuide,questCenterUI,shareModal,mailboxModal].some(x=>x?.isOpen()) && !bagUI.isBusy()) {
-              onboardingGuide.open(0);
-            }
-          }, 550);
+        if (!qaModeParam) {
+          if (!playerStore.hasGranted(ONBOARDING_TASK.id)) onboardingGuide.open();
+          else if (playerStore.profile.firstTour) firstTour.start();
         }
       }
     }
@@ -3512,8 +3916,9 @@ function finishParkTour() {
       }
     }
 
-    const roamReady = canRoam();
-    if (roamReady && dribbleEnabled && !pendingLockerOpen && !homeIslandScene.isActive() && !seatedCustomSeat) {
+    const walkingToGacha = firstTour.walking;
+    const roamReady = (canRoam() && !firstTour.active) || walkingToGacha;
+    if (roamReady && !walkingToGacha && dribbleEnabled && !pendingLockerOpen && !homeIslandScene.isActive() && !seatedCustomSeat) {
       if (!dribbleSystem.active) dribbleSystem.enable(activeChar);
     } else if (dribbleSystem.active) {
       suspendDribble();
@@ -3595,7 +4000,12 @@ function finishParkTour() {
         const prevX = activeChar.position.x, prevZ = activeChar.position.z;
         activeChar.position.x = THREE.MathUtils.clamp(prevX + wantDir.x * step, -MAP_LIMIT_X, MAP_LIMIT_X);
         activeChar.position.z = THREE.MathUtils.clamp(prevZ + wantDir.z * step, -MAP_LIMIT_Z, MAP_LIMIT_Z);
-        if (homeIslandScene.isActive()) {
+        if (walkingToGacha) {
+          const clamped = clampToTourWalk(activeChar.position.x, activeChar.position.z);
+          activeChar.position.x = clamped.x;
+          activeChar.position.z = clamped.z;
+          world.resolve(activeChar.position, 0.32);
+        } else if (homeIslandScene.isActive()) {
           homeIslandScene.clampToIsland(activeChar.position);
         } else {
           clampToWalkableDisc(activeChar.position);
@@ -3629,8 +4039,20 @@ function finishParkTour() {
         }
       }
 
-      // 统一检测全部场景的「到场自动触发生长 (0→1)」与「离开自动收起 (1→0)」（家园小岛内跳过）
-      if (!homeIslandScene.isActive()) {
+      // 统一检测全部场景的「到场自动触发生长 (0→1)」与「离开自动收起 (1→0)」（家园小岛与新手走路指引内跳过）
+      if (walkingToGacha) {
+        updateTourWalkGuide(dt);
+        const goalDist = Math.hypot(activeChar.position.x - TOUR_WALK_GOAL.x, activeChar.position.z - TOUR_WALK_GOAL.y);
+        firstTour.updateWalkDistance(goalDist);
+        if (goalDist <= TOUR_WALK_ARRIVE_R) {
+          hasMoveTarget = false;
+          moving = false;
+          speedNorm = 0;
+          sfx.pop?.(2);
+          fxParticles.burst(TOUR_WALK_GOAL.x, 0.85, TOUR_WALK_GOAL.y, 18);
+          firstTour.arrivedGacha();
+        }
+      } else if (!homeIslandScene.isActive()) {
         for (const { cfg, inst } of allStageEntries) {
           const d = Math.hypot(activeChar.position.x - inst.cx, activeChar.position.z - inst.cz);
           const trigR = cfg.triggerRadius || 3.65;
@@ -3726,6 +4148,74 @@ function finishParkTour() {
       }
     }
 
+    // 4b. 老实狗自由漫游 NPC（仅在园区漫游态可见，选将及隔离场景自动隐藏）
+    syncHonestDogVisibility();
+    honestDogState.moving = false;
+    honestDogState.speedNorm = 0;
+    if (honestDog.root.visible && appState === 'roam' && !starterPicker.isActive() && !homeIslandScene.isActive()) {
+      honestDogState.greetCooldown = Math.max(0, honestDogState.greetCooldown - dt);
+      const dogDist = Math.hypot(
+        activeChar.position.x - honestDog.position.x,
+        activeChar.position.z - honestDog.position.z
+      );
+      if (dogDist < 2.6) {
+        honestDogState.goal = null;
+        honestDog.faceTowards(
+          activeChar.position.x - honestDog.position.x,
+          activeChar.position.z - honestDog.position.z
+        );
+        if (honestDogState.greetCooldown <= 0) {
+          honestDog.playHello(1.5);
+          honestDogState.greetCooldown = 4.8;
+        }
+        if (dogDist < 0.78 && dogDist > 1e-4) {
+          const push = (0.78 - dogDist) * 0.5;
+          honestDog.position.x += ((honestDog.position.x - activeChar.position.x) / dogDist) * push;
+          honestDog.position.z += ((honestDog.position.z - activeChar.position.z) / dogDist) * push;
+        }
+      } else {
+        honestDogState.wanderTimer -= dt;
+        if (honestDogState.wanderTimer <= 0 && !honestDogState.goal) {
+          honestDogState.wpIndex = (honestDogState.wpIndex + 1 + Math.floor(Math.random() * 2)) % HONEST_DOG_WAYPOINTS.length;
+          const wp = HONEST_DOG_WAYPOINTS[honestDogState.wpIndex];
+          honestDogState.goal = new THREE.Vector3(
+            wp.x + (Math.random() - 0.5) * 1.4,
+            0,
+            wp.y + (Math.random() - 0.5) * 1.4
+          );
+        }
+        if (honestDogState.goal) {
+          const ddx = honestDogState.goal.x - honestDog.position.x;
+          const ddz = honestDogState.goal.z - honestDog.position.z;
+          const dd = Math.hypot(ddx, ddz);
+          if (dd > 0.14) {
+            const dSpd = 1.45;
+            const prevDx = honestDog.position.x, prevDz = honestDog.position.z;
+            honestDog.position.x += (ddx / dd) * Math.min(dd, dSpd * dt);
+            honestDog.position.z += (ddz / dd) * Math.min(dd, dSpd * dt);
+            world.resolve(honestDog.position, 0.36);
+            // 避开南门选将区与海湾水域
+            honestDog.position.x = THREE.MathUtils.clamp(honestDog.position.x, -4.0, 12.0);
+            honestDog.position.z = THREE.MathUtils.clamp(honestDog.position.z, -6.5, 9.5);
+            const dMoved = Math.hypot(honestDog.position.x - prevDx, honestDog.position.z - prevDz);
+            if (dMoved > 0.0005) {
+              honestDogState.moving = true;
+              honestDogState.speedNorm = 0.52;
+              honestDog.faceTowards(ddx, ddz);
+              world.stepFootprints(honestDog.position, honestDog.heading, dMoved, honestDog.footprintKind, 0.34);
+            } else {
+              honestDogState.goal = null;
+              honestDogState.wanderTimer = 2.0 + Math.random() * 2.2;
+            }
+          } else {
+            honestDogState.goal = null;
+            honestDogState.wanderTimer = 2.0 + Math.random() * 2.4;
+          }
+        }
+      }
+      honestDog.update(dt, honestDogState.moving, honestDogState.speedNorm);
+    }
+
     // 检测踢出的自由足球是否命中中央扭蛋塔小球门
     if (dribbleSystem.projectiles && dribbleSystem.projectiles.length) {
       const gGoal = gachaScene.getGoalTargetWorld();
@@ -3779,7 +4269,7 @@ function finishParkTour() {
     }
     homeIslandScene.update(dt, now * 0.001);
 
-    const hudFree = canRoam() && !boatSailingNow && !overviewMode && !inspectingGacha && !gachaUI.isOverlayOpen() && !parkFlyover.isActive() && !portalBootIntro.isActive() && !getStoryDialogueUI().isOpen();
+    const hudFree = !firstTour.active && canRoam() && !boatSailingNow && !overviewMode && !inspectingGacha && !gachaUI.isOverlayOpen() && !parkFlyover.isActive() && !portalBootIntro.isActive() && !getStoryDialogueUI().isOpen();
     if (hudFree) {
       if (homeIslandScene.isActive()) {
         if (homeIslandScene.isNearExitPortal?.(activeChar.position)) {
@@ -3808,7 +4298,7 @@ function finishParkTour() {
     const homePortalPromptShown = homePortalPromptEl.style.display !== 'none';
 
     // 底部 E 键登船 / 落座悬浮提示
-    if (appState === 'roam' && !boatSailingNow && !overviewMode && !inspectingGacha && !gachaUI.isOverlayOpen() && !parkFlyover.isActive() && !portalBootIntro.isActive() && !getStoryDialogueUI().isOpen() && !homePortalPromptShown) {
+    if (!firstTour.active && appState === 'roam' && !boatSailingNow && !overviewMode && !inspectingGacha && !gachaUI.isOverlayOpen() && !parkFlyover.isActive() && !portalBootIntro.isActive() && !getStoryDialogueUI().isOpen() && !homePortalPromptShown) {
       if (seatedCustomSeat) {
         trainFPrompt.textContent = `🪑 ${seatedCustomSeat.label || '已落座打卡'} · 按 WASD / E / 点击地面起身`;
         trainFPrompt.style.display = 'inline-flex';
@@ -3834,28 +4324,25 @@ function finishParkTour() {
     }
 
     // 活跃展项优先，其余区域按漫游半径识别。
-    const nearAnyExhibit = exhibitStageEntries.some(({ cfg, inst }) => (
-      inst.state !== 'dormant' &&
+    const nearAnyExhibit = hudFree && exhibitStageEntries.some(({ cfg, inst }) => (
+      inst.root?.visible && inst.state !== 'dormant' && inst.state !== 'collapsing' &&
       Math.hypot(activeChar.position.x - inst.cx, activeChar.position.z - inst.cz) < (cfg.id === 'cup2034' ? 10.5 : (cfg.focusRadius || 5.8))
     ));
-    if (canRoam() && !nearAnyExhibit && !homeIslandScene.isActive() && !boatSailingNow && !overviewMode && !inspectingGacha && !parkFlyover.isActive() && !portalBootIntro.isActive() && !getStoryDialogueUI().isOpen() && homeToastTimer <= 0) {
-      let curZ = null;
-      for (const zDef of ROAM_ZONE_HINTS) {
-        if (Math.hypot(activeChar.position.x - zDef.x, activeChar.position.z - zDef.z) < zDef.r) {
-          curZ = zDef;
-          break;
-        }
-      }
-      if (curZ && curZ.id !== lastRoamZoneId) {
-        lastRoamZoneId = curZ.id;
-        if(!focusedExhibitId && activeZoneId!==curZ.id){
-          zoneInfoCard.hide();
-          activeZoneId=curZ.id;
-          topTools.setActiveDistrict(activeZoneId);
-        }
-      } else if (!curZ) {
-        lastRoamZoneId = '';
-      }
+    const guideNearby = hudFree && !nearAnyExhibit && !focusedExhibitId && !homeIslandScene.isActive()
+      && hubWorldRevealed && !window.__STUDIO_OPEN__?.() && !tourLens.active
+      && !topTools.isPanelOpen() && !miniMapPopupOpen && !seatedCustomSeat && !customPropFocus
+      && !homePortalPromptShown && homeToastTimer <= 0 && trainFPrompt.style.display === 'none';
+    nearby = guideNearby ? nearestLandmark(landmarks, activeChar.position, nearby) : null;
+    if (nearby && nearby.id !== activeZoneId) {
+      activeZoneId = nearby.id;
+      topTools.setActiveDistrict(activeZoneId);
+    }
+    const atTower = nearby?.id === 'gacha';
+    gachaUI.setPlazaVisible(atTower || (inspectingGacha && !firstTour.active && !gachaUI.isOverlayOpen()));
+    landmarkLight.update(nearby, dt);
+    if (!atTower && !inspectingGacha && !gachaUI.isOverlayOpen()) {
+      gachaZoomMul = 1;
+      gachaPitchOffset = 0;
     }
     if (appState === 'roam') {
       activeChar.root.visible = !tourPreview.active && ((cameraMode !== 'first_person' && !isBoatFPCam()) || overviewMode || inspectingGacha);
@@ -3864,6 +4351,8 @@ function finishParkTour() {
     const nearLocker = Math.hypot(activeChar.position.x - lockerScene.cx, activeChar.position.z - lockerScene.cz) < (lockerCfg.focusRadius || 5.2);
     lockerScene.update(dt, nearLocker);
     let seaBayCam = null;
+    const inTutorialNow = Boolean(firstTour?.active || onboardingGuide?.isOpen());
+    entranceScene?.setTutorialMode?.(inTutorialNow);
     for (const inst of modularInteractives) {
       const resCam = inst.update(dt, appState === 'roam' && !tourPreview.active ? activeChar : null);
       if (inst === seaBayScene && resCam) seaBayCam = resCam;
@@ -3873,7 +4362,7 @@ function finishParkTour() {
     // 同步奶油玻璃全园 HUD 与按需展开的导览图
     const pickingNow = starterPicker.isActive();
     const inHome = homeIslandScene.isActive();
-    const showTopTools = !boatSailingNow && appState === 'roam' && !inHome && !pickingNow && !inspectingGacha && !gachaUI.isOverlayOpen() && !portalBootIntro.isActive() && !parkFlyover.isActive();
+    const showTopTools = !firstTour.active && !onboardingGuide.isOpen() && !boatSailingNow && appState === 'roam' && !inHome && !pickingNow && !inspectingGacha && !gachaUI.isOverlayOpen() && !portalBootIntro.isActive() && !parkFlyover.isActive();
     topTools.setVisible(showTopTools);
     if (showTopTools) {
       const visitedCount = (playerStore.profile?.visitedStages || []).length;
@@ -3992,7 +4481,27 @@ function finishParkTour() {
         camRig.goalZoom = ccam.zoom;
         camRig.goalTarget.copy(ccam.target);
         damp = ccam.damp || 6.5;
+      } else if (firstTour.walking) {
+        const portrait = window.innerWidth < window.innerHeight;
+        camRig.goalPitch = portrait ? 36 : 36;
+        camRig.goalYaw = portrait ? -4 : -5;
+        camRig.goalZoom = portrait ? 0.56 : 0.52;
+        camRig.goalTarget.lerpVectors(
+          new THREE.Vector3(activeChar.position.x, 0.45, activeChar.position.z),
+          new THREE.Vector3(TOUR_WALK_GOAL.x, 0.45, TOUR_WALK_GOAL.y),
+          portrait ? 0.48 : 0.30
+        );
+        camRig.goalTarget.z += portrait ? 0.6 : 1.0;
+        damp = 5.4;
       } else if (appState === 'roam') {
+        const brandCloseupCam = brandPavilionActive ? brandPlazaScene?.getCameraOverride?.() : null;
+        if (brandCloseupCam) {
+          camRig.goalPitch = brandCloseupCam.pitchDeg;
+          camRig.goalYaw = brandCloseupCam.yawDeg;
+          camRig.goalZoom = brandCloseupCam.zoom;
+          camRig.goalTarget.copy(brandCloseupCam.target);
+          damp = brandCloseupCam.damp || 7.2;
+        } else {
         let activeStageEntry = null;
         if (focusedExhibitId) {
           if (focusedExhibitId === 'cup2034' && cup2034Scene) {
@@ -4019,10 +4528,21 @@ function finishParkTour() {
           camRig.goalPitch = cfg.cam.pitchDeg;
           camRig.goalYaw = cfg.cam.yawDeg;
           camRig.goalZoom = cfg.cam.zoom;
+          let followBlend = cfg.cam.blend ?? 0.64;
+          if (inst === gachaScene) {
+            camRig.goalZoom *= gachaZoomMul;
+            camRig.goalPitch += gachaPitchOffset;
+            // 离开机器时逐渐把取景中心交还给小将，避免走到画面外。
+            const distance = Math.hypot(activeChar.position.x - inst.cx, activeChar.position.z - inst.cz);
+            followBlend *= 1 - THREE.MathUtils.smoothstep(distance, 4, cfg.focusRadius || 7.5);
+          }
+          if (firstTour.detail === 'stadium_2034' && window.innerWidth < window.innerHeight) {
+            camRig.goalZoom *= .80;
+          }
           camRig.goalTarget.lerpVectors(
             new THREE.Vector3(activeChar.position.x, 0.45, activeChar.position.z),
             inst.focusTarget,
-            cfg.cam.blend ?? 0.64
+            followBlend
           );
           damp = 3.8;
         } else if (!activeStageEntry) {
@@ -4039,6 +4559,18 @@ function finishParkTour() {
             camRig.goalTarget.set(activeChar.position.x, 0.45, activeChar.position.z);
           }
           damp = 8.2;
+        }
+        // 抽卡广场南侧经过拱门背面时，稍微抬高视角，让小将留在门头上方。
+        // 仅对默认行走镜头生效，靠近闸机、进入选将或手动导览后恢复原取景。
+        if (!firstTour.active && !focusedExhibitId && !window.__STUDIO_OPEN__?.() && entranceScene.root.visible) {
+          const ahead = entranceScene.cz - activeChar.position.z;
+          const across = Math.abs(activeChar.position.x - entranceScene.cx);
+          const weight = THREE.MathUtils.smoothstep(ahead, 2, 4.8)
+            * (1 - THREE.MathUtils.smoothstep(ahead, 7, 10.5))
+            * (1 - THREE.MathUtils.smoothstep(across, 3.3, 5.4));
+          const gatePitch = THREE.MathUtils.lerp(62, 51, THREE.MathUtils.smoothstep(ahead, 4.8, 7.4));
+          camRig.goalPitch = THREE.MathUtils.lerp(camRig.goalPitch, gatePitch, weight);
+        }
         }
       }
 
@@ -4238,6 +4770,37 @@ function finishParkTour() {
       }
 
       const uiClear = appState === 'roam' && !inHome && !pickingNow && !inspectingGacha && !gachaUI.isOverlayOpen() && !portalBootIntro.isActive() && !parkFlyover.isActive() && !getStoryDialogueUI().isOpen();
+      if (brandPlazaScene) {
+        const brandDist = Math.hypot(activeChar.position.x - brandPlazaScene.cx, activeChar.position.z - brandPlazaScene.cz);
+        if (!brandPavilionActive && uiClear && !overviewMode && !dollyTransition.active && !focusedExhibitId && !seaBayScene?.isSailing?.() && brandDist < 6.3) {
+          capturePreBrandState();
+          brandPavilionActive = true;
+        } else if (brandPavilionActive && !dollyTransition.active && !brandPlazaScene.isCloseup() && !brandPlazaScene.isModalBusy() && (overviewMode || focusedExhibitId || brandDist > 8.6)) {
+          brandPavilionActive = false;
+        }
+        const otherHostModalBusy =
+          claimingJersey ||
+          bagUI.isBusy() ||
+          getStoryDialogueUI().isOpen() ||
+          gachaUI.isOverlayOpen() ||
+          starterPicker?.isActive?.() ||
+          onboardingGuide?.isOpen?.() ||
+          questCenterUI?.isOpen?.() ||
+          shareModal?.isOpen?.() ||
+          mailboxModal?.isOpen?.() ||
+          topTools?.isPanelOpen?.();
+        const brandReady =
+          brandPavilionActive &&
+          uiClear &&
+          hubWorldRevealed &&
+          !overviewMode &&
+          !dollyTransition.active &&
+          !seaBayScene?.isSailing?.() &&
+          !focusedExhibitId &&
+          Boolean(brandPlazaScene.root?.visible) &&
+          !otherHostModalBusy;
+        brandPlazaScene.notifyHostActive(brandReady);
+      }
       exhibitNav.update({
         visible: uiClear && !overviewMode && !isSceneModalBusy(),
         focusedId: (!overviewMode && !homeIslandScene.isActive() && !inspectingGacha) ? focusedExhibitId : null,
@@ -4306,13 +4869,44 @@ function finishParkTour() {
         if (nearTent) visitTent();
       }
       dreamSpaceScene?.tentShop?.project(activeCam, nearTent && !dreamSpaceScene.isAlbumOpen);
-      // 站名、说明入口和互动奖励跟随同一展项。只在换站时更新文字。
-      const currentInfo = hudStageId || activeZoneId;
-      if (currentInfo !== infoZoneId) {
-        if (zoneInfoCard.isOpen()) zoneInfoCard.hide();
-        infoZoneId = currentInfo;
-        topTools.setZoneInfo(ZONE04_IDS.includes(infoZoneId) ? 'recruit' : infoZoneId);
-      }
+      const musicZone = inHome
+        ? 'home'
+        : (boatSailingNow || seaBayScene?.isSailing?.())
+          ? 'sea_bay'
+          : inspectingGacha
+            ? 'gacha'
+            : brandPavilionActive
+              ? 'brand_reserved'
+              : overviewMode
+                ? 'overview'
+                : (hudStageId || activeZoneId || 'entrance');
+      const musicLocked = Boolean(
+        appState !== 'roam' ||
+        portalBootIntro.isActive() ||
+        parkFlyover.isActive() ||
+        starterPicker?.isActive?.() ||
+        onboardingGuide?.isOpen?.() ||
+        firstTour?.active ||
+        tourLens.active
+      );
+      const musicModal = Boolean(
+        claimingJersey ||
+        bagUI.isBusy() ||
+        getStoryDialogueUI().isOpen() ||
+        gachaUI.isOverlayOpen() ||
+        questCenterUI?.isOpen?.() ||
+        shareModal?.isOpen?.() ||
+        mailboxModal?.isOpen?.() ||
+        brandPlazaScene?.isModalBusy?.() ||
+        allStageEntries.some(({ inst }) => inst?.story?.isOpen || inst?.isAlbumOpen)
+      );
+      syncMusicContext({
+        zoneId: musicZone,
+        locked: musicLocked,
+        modalOpen: musicModal,
+        immediate: inHome !== lastMusicHome,
+      });
+      lastMusicHome = inHome;
       exhibitRewardHUD.sync({
         stageId: hudStageId,
         visible: uiClear && !overviewMode && !isSceneModalBusy() && Boolean(hudStageId),
@@ -4328,7 +4922,12 @@ function finishParkTour() {
     skyAtmosphere.update(dt);
     f3Debug.update();
     const inUnifiedClose = appState === 'roam' && hubWorldRevealed && !overviewMode && !homeIslandScene.isActive() && !inspectingGacha && clayPostPass.isUnifiedExhibit(focusedExhibitId);
-    clayPostPass.render(cameraForRender(), { focusedId: focusedExhibitId, enabled: inUnifiedClose });
+    landmarkLight.illuminate();
+    try {
+      clayPostPass.render(cameraForRender(), { focusedId: focusedExhibitId, enabled: inUnifiedClose });
+    } finally {
+      landmarkLight.restore();
+    }
   }
 
   window.__LR_BOOT_DONE__ = true;

@@ -1,47 +1,50 @@
 // ============================================================================
-// 05 品牌 VI 共创广场
-// 徽章打开原始 PNG。独立红色开关提交共享投票，前排计数牌显示累计票数。
-// 保留原有 GLB 节点、六段动画与场景加载接口。
+// 05 小将品牌馆 · 2027 新队徽投票广场（初审版整园真实搭载版）
+// - 单一场景比例控制（fitScale），不再叠加旧 makeBrandGarden / makeBrandVotingStations
+// - 2027 五选一，选择和投票礼只在本地保存，不接入旧四选项票池
+// - 进场镜头稳定后展开参考图 3 蓝金两行悬浮标题，退场/切区/总览/弹窗自动收起
+// - 复用原宿主渲染器、相机、灯光与漫游帧循环，绝不创建第二个全屏 Canvas
 // ============================================================================
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { makePortalArrow } from './clayHelpers.js';
 import { sfx } from '../audio.js';
-import { getStoryDialogueUI } from '../ui/dialogueBox.js';
-import { createBrandVoteService } from '../services/brandVoteService.js';
-import { createBrandLogoPreview } from '../ui/brandLogoPreview.js';
-import { makeBrandVotingStations } from './brand/brandVotingStations.js';
-import { makeBrandGarden } from './brand/brandGarden.js';
+import { createBrandVotePool5 } from './brand2027/votePool5.js';
+import { PLAZA_DB, buildGalleryUrlList } from './brand2027/plazaData.js';
+import { bindPlazaRig, parsePicturesFromGLB } from './brand2027/jerseyRig.js';
+import { buildPlazaDOM, createPlazaController } from './brand2027/plazaOverlay.js';
+import './brand2027/brand2027.css';
 
-const BRAND_VI_URL = './models/brand_vi_voting.glb';
+const BRAND_2027_GLB_URL = './models/CFJ_2027_A.glb';
+const BRAND_2027_GALLERY = buildGalleryUrlList('./assets/brand-2027');
 
-const OVERVIEW_KEEP_PREFIXES = [
-  'Terrain_Base',
-  'Hero_MascotStatue',
-  'GrandStadiumArch',
-  'CrescentConsole_Base',
-  'LogoVoteStand_',
-];
-
-const VOTE_BINDINGS = [0, 1, 2, 3].map(index => ({
-  match: new RegExp('^LogoVoteStand_0' + (index + 1)),
-  kind: 'preview', index,
-}));
+// Default scale tier (0.345 => 11.70u x 7.19u first-review CFJ_2027_A stadium base, full bounds 11.74u x 7.40u x 3.56u).
+// Supports ?brandScale=0.335 (Tier 1) or ?brandScale=0.365 (Tier 2) for identical-overview scale comparison.
+function resolveInitialFitScale() {
+  if (typeof window !== 'undefined') {
+    const q = Number(new URLSearchParams(window.location.search).get('brandScale'));
+    if (Number.isFinite(q) && q >= 0.24 && q <= 0.48) return q;
+  }
+  return 0.345;
+}
 
 export class BrandPlazaScene {
-  constructor(scene, world, cx = 13.4, cz = 9.8, { rotDeg = 10, scale = 1.0, buildSpeed = 1.0 } = {}) {
+  constructor(scene, world, cx = 13.1, cz = 10.1, { rotDeg = 10, scale = 1.0, buildSpeed = 1.0 } = {}, playerStore) {
     this.scene = scene;
     this.world = world;
     this.cx = cx;
     this.cz = cz;
+    this.rotDeg = rotDeg;
     this.rotY = THREE.MathUtils.degToRad(-rotDeg);
-    this.scale = scale;
+    this.scale = scale; // kept at 1.0; fitScale is the single scale control
+    this.fitScale = resolveInitialFitScale();
     this.buildSpeed = buildSpeed;
     this.state = 'ready';
     this.time = 0;
 
     this.root = new THREE.Group();
+    this.root.name = 'BrandPlaza2027_Root';
     this.root.position.set(cx, 0, cz);
     this.root.rotation.y = this.rotY;
     this.house = new THREE.Group();
@@ -49,44 +52,102 @@ export class BrandPlazaScene {
     this.root.add(this.house);
     this.scene.add(this.root);
 
-    this.detailNodes = [];
-    this.studioSubProps = [];
-    this.detailFactor = 1;
-    this.mixer = null;
-    this.clipsByName = new Map();
-    this.idleAction = null;
-    this.currentOneShot = null;
+    this.wrap = new THREE.Group();
+    this.house.add(this.wrap);
+
+    this.raw = null;
+    this.rig = null;
+    this.pictures = {};
+    this.revokePictures = null;
+    this.votePool = createBrandVotePool5(playerStore);
+    this.uiRoot = null;
+    this.controller = null;
+
     this.clickables = [];
     this.portalArrow = null;
     this.mascotGroup = null;
     this.mascotBaseY = 0;
+    this.treesBaseScaleY = 1;
     this.celebT = 0;
-    this.votes = createBrandVoteService();
-    this.votePreview = createBrandLogoPreview({ votes: this.votes, onVote: i => this.submitVote(i) });
-    this.votePollAt = 0;
+    this.detailFactor = 1;
+    this.hostActive = false;
+    this.closeupActive = false;
+    this.viewYawOffset = 0;
+    this.viewPitchOffset = 0;
 
-    this.colliders = [
-      { x: cx, z: cz, r: 2.1 * scale, enabled: true, lx: 0, lz: 0 },
+    this.hostCtx = {
+      getCamera: null,
+      canvas: null,
+      onRequestEnter: null,
+      onExitPlaza: null,
+      onMascotReward: null,
+      onResetCamera: null,
+    };
+
+    // Accurate colliders in local unscaled FIRST_REVIEW CFJ_2027_A space:
+    // 1) Central Kit_Dais (0, -1.12), 2) Side Mascot Lion (-6.97, -0.75), 3) Training Ball (6.91, -0.77),
+    // 4..8) Front 5-Crest Crescent Console (LogoVoteStand_01..05 + ButtonBody_01..05)
+    this.localColliderSpecs = [
+      { lx: 0, lz: -1.12, lr: 3.15 },
+      { lx: -6.97, lz: -0.75, lr: 1.2 },
+      { lx: 6.91, lz: -0.77, lr: 0.85 },
+      { lx: -5.02, lz: 6.25, lr: 1.65 },
+      { lx: -2.51, lz: 6.45, lr: 1.65 },
+      { lx: 0, lz: 6.54, lr: 1.65 },
+      { lx: 2.51, lz: 6.45, lr: 1.65 },
+      { lx: 5.02, lz: 6.25, lr: 1.65 },
     ];
+    this.colliders = this.localColliderSpecs.map(() => ({ x: cx, z: cz, r: 0.8, enabled: true }));
     this.colliders.forEach((c) => world?.circles?.push(c));
+    this.syncColliders(true);
+  }
+
+  localToWorldXZ(lx, lz) {
+    const s = this.fitScale * this.scale;
+    const x = lx * s;
+    const z = lz * s;
+    const c = Math.cos(this.rotY);
+    const sn = Math.sin(this.rotY);
+    return {
+      x: this.cx + x * c + z * sn,
+      z: this.cz - x * sn + z * c,
+    };
   }
 
   get standSpot() {
-    const local = new THREE.Vector3(0, 0, 4.9 * this.scale).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.rotY);
-    return new THREE.Vector3(this.cx + local.x, 0, this.cz + local.z);
+    // Player stands cleanly on the park path right in front of the stadium front apron (+14.0 local => ~4.83u world)
+    const p = this.localToWorldXZ(0, 14.0);
+    return new THREE.Vector3(p.x, 0, p.z);
   }
 
   get focusTarget() {
-    return new THREE.Vector3(this.cx, 1.25 * this.scale, this.cz);
+    const s = this.fitScale * this.scale;
+    const p = this.localToWorldXZ(0, 0.25);
+    return new THREE.Vector3(p.x, 2.35 * s, p.z);
   }
 
-  syncColliders(enabled) {
-    this.colliders.forEach((c) => {
-      c.x = this.cx;
-      c.z = this.cz;
-      c.r = 2.1 * this.scale;
-      c.enabled = enabled;
+  syncColliders(enabled = true) {
+    const s = this.fitScale * this.scale;
+    this.localColliderSpecs.forEach((spec, idx) => {
+      const col = this.colliders[idx];
+      if (!col) return;
+      const p = this.localToWorldXZ(spec.lx, spec.lz);
+      col.x = p.x;
+      col.z = p.z;
+      col.r = spec.lr * s;
+      col.enabled = enabled;
     });
+  }
+
+  setFitScale(nextFitScale) {
+    if (!Number.isFinite(nextFitScale) || nextFitScale <= 0.1) return;
+    this.fitScale = nextFitScale;
+    if (this.raw) this.raw.scale.setScalar(this.fitScale);
+    this.syncColliders(true);
+  }
+
+  bindHostContext(ctx = {}) {
+    Object.assign(this.hostCtx, ctx);
   }
 
   async init() {
@@ -95,243 +156,186 @@ export class BrandPlazaScene {
     this.root.add(this.portalArrow);
 
     try {
+      const resp = await fetch(BRAND_2027_GLB_URL);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status} loading ${BRAND_2027_GLB_URL}`);
+      const arrayBuffer = await resp.arrayBuffer();
+
+      const parsedPics = parsePicturesFromGLB(arrayBuffer);
+      this.pictures = parsedPics.pictures;
+      this.revokePictures = parsedPics.revoke;
+
       const loader = new GLTFLoader();
       loader.setMeshoptDecoder(MeshoptDecoder);
-      const gltf = await loader.loadAsync(BRAND_VI_URL);
+      const gltf = await loader.parseAsync(arrayBuffer, './models/');
       const raw = gltf.scene;
+      this.raw = raw;
+      this.rig = bindPlazaRig(raw);
 
       raw.traverse((obj) => {
         if (!obj.isMesh) return;
-        const old = obj.material;
-        const mats = Array.isArray(old) ? old : [old];
-        const nextMats = mats.map((m) => {
-          if (!m) return m;
-          const mName = (m.name || '').toLowerCase();
-          if (m.map) {
-            m.map.colorSpace = THREE.SRGBColorSpace;
-            m.map.anisotropy = 8;
-          }
-          // 隐藏原地面残留的旧白色虚线/圆点（由新的嵌地拉丝细金弧线统一替换）
-          if (mName === 't_line') {
-            return new THREE.MeshBasicMaterial({ visible: false });
-          }
-          // 统一铺地外圈底色为园区暖砂色，内圈大圆台改为温润暖米砂石色告别刺眼白底
-          if (mName === 't_lawn') {
-            return new THREE.MeshStandardMaterial({
-              color: new THREE.Color(0xF0DCA4),
-              roughness: 0.94,
-              metalness: 0.0,
-              emissive: new THREE.Color(0xfff4d0),
-              emissiveIntensity: 0.02,
-              side: m.side ?? THREE.FrontSide,
-            });
-          }
-          if (mName === 't_dais' || mName === 't_cream' || mName === 'cr_cream') {
-            return new THREE.MeshStandardMaterial({
-              color: new THREE.Color(0xE9DAB4),
-              roughness: 0.90,
-              metalness: 0.0,
-              emissive: new THREE.Color(0xfff5db),
-              emissiveIntensity: 0.02,
-              side: m.side ?? THREE.FrontSide,
-            });
-          }
-          const hasVC = Boolean(m.vertexColors || obj.geometry?.attributes?.color);
-          return new THREE.MeshStandardMaterial({
-            name: m.name,
-            color: m.color ? m.color.clone() : new THREE.Color(0xffffff),
-            map: m.map || null,
-            vertexColors: hasVC,
-            roughness: THREE.MathUtils.clamp(m.roughness ?? 0.84, 0.56, 0.90),
-            metalness: m.metalness ? Math.min(m.metalness, 0.32) : 0.0,
-            emissive: m.emissive ? m.emissive.clone() : new THREE.Color(0xfffaf0),
-            emissiveMap: m.map || null,
-            emissiveIntensity: m.map ? 0.14 : 0.03,
-            transparent: Boolean(m.transparent),
-            opacity: m.opacity ?? 1,
-            side: m.side ?? THREE.FrontSide,
-          });
-        });
-        obj.material = Array.isArray(old) ? nextMats : nextMats[0];
-        obj.castShadow = true;
-        obj.receiveShadow = true;
         obj.frustumCulled = false;
+        this.clickables.push(obj);
       });
 
-      const fitScale = 0.34;
-      const wrap = new THREE.Group();
-      raw.scale.setScalar(fitScale);
-      raw.position.set(0, 0.01, 0);
-      wrap.add(raw);
-      this.house.add(wrap);
+      this.mascotGroup = this.rig.find('Hero_MascotStatue');
+      if (this.mascotGroup) this.mascotBaseY = this.mascotGroup.position.y;
+      const trees = this.rig.find('Garden_Trees');
+      if (trees) this.treesBaseScaleY = trees.scale.y;
 
-      // 两侧花境取代旧盆栽、细灯柱和小树，原 GLB 仍完整保留。
-      for (const ch of raw.children) {
-        const name = ch.name || '';
-        if (/^(OliveTree_|Planter_|Lamp_)/.test(name)) {
-          ch.visible = false;
-          continue;
-        }
-        const keep = OVERVIEW_KEEP_PREFIXES.some((p) => name.startsWith(p));
-        if (!keep) {
-          this.detailNodes.push(ch);
-        }
-      }
+      raw.scale.setScalar(this.fitScale);
+      // First-review Terrain_Base (Clay_f5dfad) minY is 0.000 local; seat base flush at y=0.000
+      raw.position.set(0, 0, 0);
+      this.wrap.add(raw);
 
-      raw.traverse((obj) => {
-        const name = obj.name || '';
-        if (name.startsWith('Hero_MascotStatue') && !this.mascotGroup) {
-          this.mascotGroup = obj;
-          this.mascotBaseY = obj.position.y;
-          obj.traverse((m) => {
-            if (m.isMesh) {
-              m.userData.brandAction = 'mascot_jump';
-              this.clickables.push(m);
-            }
-          });
-        }
-        const voteBind = VOTE_BINDINGS.find((b) => b.match.test(name));
-        if (voteBind) {
-          obj.traverse((m) => {
-            if (m.isMesh) {
-              m.userData.brandAction = voteBind;
-              this.clickables.push(m);
-            }
-          });
-        }
-      });
-
-      // Physical switches and totals remain separate from the artwork preview targets.
-      raw.traverse(obj => { if (/^Number_0[1-4]$/.test(obj.name)) obj.visible = false; });
-      this.voteStations = makeBrandVotingStations(raw, this.clickables);
-      this.detailNodes.push(this.voteStations.group);
-      this.garden = makeBrandGarden(raw);
-      this.votes.subscribe(s => this.voteStations.render(s));
-      void this.votes.refresh();
-
-      if (gltf.animations && gltf.animations.length > 0) {
-        this.mixer = new THREE.AnimationMixer(raw);
-        gltf.animations.forEach((c) => this.clipsByName.set(c.name, c));
-        const idleClip = this.clipsByName.get('idle') || gltf.animations[0];
-        this.idleAction = this.mixer.clipAction(idleClip);
-        this.idleAction.setLoop(THREE.LoopRepeat, Infinity);
-        this.idleAction.play();
-        this.mixer.addEventListener('finished', (ev) => {
-          if (ev.action === this.currentOneShot && this.idleAction) {
-            ev.action.fadeOut(0.24);
-            this.idleAction.reset().fadeIn(0.24).play();
-            this.currentOneShot = null;
-          }
-        });
-      }
+      this._mountController();
     } catch (err) {
-      console.warn('BrandVI GLB load error:', err);
+      console.error('BrandPlazaScene 2027 GLB load error:', err);
     }
-
-    const mascotHit = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.4, 1.4, 3.2, 12),
-      new THREE.MeshBasicMaterial({ visible: false }),
-    );
-    mascotHit.position.set(0, 1.6, 0.2);
-    mascotHit.userData.brandAction = 'mascot_jump';
-    this.house.add(mascotHit);
-    this.clickables.push(mascotHit);
 
     this.setDetailLevel(this.detailFactor);
     this.syncColliders(true);
     return this;
   }
 
-  _playClip(clipName) {
-    if (!this.mixer) return;
-    const clip = this.clipsByName.get(clipName);
-    if (!clip) return;
-    if (this.currentOneShot) this.currentOneShot.stop();
-    const act = this.mixer.clipAction(clip);
-    act.reset().setLoop(THREE.LoopOnce, 1);
-    act.clampWhenFinished = false;
-    act.fadeIn(0.14).play();
-    this.currentOneShot = act;
-  }
+  _mountController() {
+    if (!this.raw || !this.rig || typeof document === 'undefined') return;
+    this.uiRoot = buildPlazaDOM(document.body, { hosted: true, db: PLAZA_DB });
 
-  playMascotJump() {
-    this.celebT = 1.6;
-    sfx.cheer?.();
-    this._playClip('mascot_bounce');
-    getStoryDialogueUI().showDialogue({
-      speaker: '小将品牌馆',
-      speakerColor: '#5B9A8B',
-      html: '点击红色按钮，为你心仪的小将新logo投票吧，每个账号限投一次哦～',
-      hint: '点击继续漫步 ▼',
+    const viewAdapter = {
+      get: () => [this.closeupActive ? 1 : 0, this.viewYawOffset, this.closeupActive ? 2.15 : 1, 0, 0, 0],
+      set: () => {},
+      resetHome: () => {
+        this.closeupActive = false;
+        this.viewYawOffset = 0;
+        this.viewPitchOffset = 0;
+        this.hostCtx.onResetCamera?.();
+      },
+      setCloseup: (yes) => {
+        this.closeupActive = Boolean(yes);
+        if (!yes) {
+          this.viewYawOffset = 0;
+          this.viewPitchOffset = 0;
+        }
+      },
+    };
+
+    this.controller = createPlazaController({
+      root: this.uiRoot,
+      canvas: this.hostCtx.canvas || document.querySelector('#app canvas'),
+      getCamera: () => this.hostCtx.getCamera?.() || null,
+      raw: this.raw,
+      rig: this.rig,
+      votePool: this.votePool,
+      pictures: this.pictures,
+      gallery: BRAND_2027_GALLERY,
+      db: PLAZA_DB,
+      hosted: true,
+      initialEntered: this.hostActive,
+      viewAdapter,
+      onModalChange: (open) => {
+        if (open) sfx.pop?.(1);
+      },
+      onExitPlaza: () => {
+        this.closeupActive = false;
+        this.hostCtx.onExitPlaza?.();
+      },
+      onMascotCelebrate: () => {
+        this.hostCtx.onVoteReward?.();
+        this.celebT = 1.45;
+        sfx.cheer?.();
+      },
     });
   }
 
+  notifyHostActive(active) {
+    const next = Boolean(active);
+    if (this.hostActive === next) return;
+    this.hostActive = next;
+    if (!next) {
+      this.closeupActive = false;
+    }
+    this.controller?.setEntered(next, { immediate: false, delayMs: next ? 60 : 0 });
+  }
+
+  isModalBusy() {
+    return Boolean(this.controller?.isModalOpen?.());
+  }
+
+  isCloseup() {
+    return Boolean(this.hostActive && this.closeupActive);
+  }
+
+  getCameraOverride() {
+    if (!this.hostActive || !this.closeupActive) return null;
+    const s = this.fitScale * this.scale;
+    const p = this.localToWorldXZ(0, -1.05);
+    return {
+      pitchDeg: 23,
+      yawDeg: -this.rotDeg,
+      zoom: 2.18,
+      target: new THREE.Vector3(p.x, 4.10 * s, p.z),
+      damp: 7.5,
+    };
+  }
+
   handleClick(hitObj) {
-    const act = hitObj?.userData?.brandAction;
+    if (!this.root.visible || !this.rig || !this.controller) return false;
+    if (this.isModalBusy()) return true;
+
+    // Far-away / un-entered click in roam or thumbnail mode -> smoothly enter Brand Pavilion first (no accidental remote vote!)
+    if (!this.hostActive) {
+      if (this.hostCtx.onRequestEnter) {
+        sfx.pop?.(2);
+        this.hostCtx.onRequestEnter();
+        return true;
+      }
+      return false;
+    }
+
+    const act = this.rig.resolveActionFromHit(hitObj);
     if (!act) return false;
-    // Raycaster 能命中隐藏组中的子物体，转场时不要误投。
-    if (act.kind === 'vote' && !this.voteStations?.group.visible) return false;
-    if (act === 'mascot_jump') {
-      this.playMascotJump();
-      return true;
+    sfx.pop?.(1);
+    if (act.action === 'ip') {
+      this.celebT = 1.4;
+      this.hostCtx.onMascotReward?.(this.focusTarget);
     }
-    if (act.kind === 'preview') {
-      sfx.pop?.(1);
-      this.votePreview.open(act.index);
-      return true;
-    }
-    if (act.kind === 'vote') {
-      this.voteStations?.press(act.index);
-      void this.submitVote(act.index);
-      return true;
-    }
-    return false;
+    return this.controller.handleAction(act);
   }
 
   setHoverObject(hitObj) {
-    const act = hitObj?.userData?.brandAction;
-    if (act && (act.kind === 'vote' || act.kind === 'preview') && Number.isInteger(act.index)) {
-      this.voteStations?.setHover?.(act.index);
-    } else {
-      this.voteStations?.setHover?.(-1);
-    }
+    if (!this.hostActive || !this.controller) return;
+    this.controller.setHover(hitObj);
   }
 
-  async submitVote(index) {
-    if (this.votes.state.busy) return;
-    if (!this.votes.state.ready) {
-      await this.votes.refresh();
-      if (!this.votes.state.ready) { this.votePreview.notify(this.votes.state.error || '票数连接中，请稍后再试'); return; }
-    }
-    try {
-      const result = await this.votes.vote(index);
-      if (!result) return;
-      if (result.added) { sfx.pop?.(2); this._playClip('vote_stand_0' + (index + 1)); }
-      this.votePreview.notify(result.added ? '投票成功，谢谢参与！' : '你已投给 0' + (result.myVote + 1) + ' 号，本次投票已完成。');
-    } catch (e) { this.votePreview.notify(e.message || '投票暂未确认，请稍后重试'); }
+  triggerBuild() {
+    this.state = 'ready';
+    this.syncColliders(true);
   }
-
-  triggerBuild() { this.state = 'ready'; this.syncColliders(true); }
   triggerCollapse() {}
-  replayBuild(speed = this.buildSpeed) { this.buildSpeed = speed; this.triggerBuild(); }
-  forceBuilt() { this.state = 'ready'; this.syncColliders(true); }
+  replayBuild(speed = this.buildSpeed) {
+    this.buildSpeed = speed;
+    this.triggerBuild();
+  }
+  forceBuilt() {
+    this.state = 'ready';
+    this.syncColliders(true);
+  }
 
   update(dt) {
     this.time += dt;
-    this.voteStations?.update(dt);
-    if (this.time > this.votePollAt && this.detailFactor > .25 && this.root.visible && !document.hidden) {
-      this.votePollAt = this.time + 8;
-      this.votes.poll();
-    }
     this.root.position.set(this.cx, 0, this.cz);
     this.root.rotation.y = this.rotY;
     this.house.scale.setScalar(this.scale);
+    if (this.raw) {
+      this.raw.scale.setScalar(this.fitScale);
+      this.raw.position.y = 0;
+    }
     this.syncColliders(this.state === 'building' || this.state === 'ready');
-    if (this.mixer) this.mixer.update(dt);
+
     if (this.celebT > 0) {
       this.celebT = Math.max(0, this.celebT - dt);
       if (this.mascotGroup) {
-        const jump = Math.abs(Math.sin((1.6 - this.celebT) * Math.PI * 2.2)) * 0.25;
+        const jump = Math.abs(Math.sin((1.45 - this.celebT) * Math.PI * 2.4)) * 0.28;
         this.mascotGroup.position.y = this.mascotBaseY + jump;
       }
     } else if (this.mascotGroup && this.mascotGroup.position.y !== this.mascotBaseY) {
@@ -343,10 +347,15 @@ export class BrandPlazaScene {
   setDetailLevel(factor = 1) {
     const f = THREE.MathUtils.clamp(factor, 0, 1);
     this.detailFactor = f;
-    const showDetails = f > 0.25;
-    for (const node of this.detailNodes) {
-      if (node) node.visible = showDetails;
+    // In overview thumbnail (f <= 0.25), slightly soften background tree height while keeping pitch, jersey, wall & 5 plaques clean
+    const trees = this.rig?.find?.('Garden_Trees');
+    if (trees) {
+      trees.scale.y = this.treesBaseScaleY * (0.86 + 0.14 * f);
     }
-    this.garden?.setExpanded(showDetails, f);
+  }
+
+  dispose() {
+    this.controller?.dispose?.();
+    this.revokePictures?.();
   }
 }

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { ACTIVE_DISPLAY_FONT } from '../config/fontTheme.js';
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { canvasTexture, rng } from "../textures.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -250,7 +251,7 @@ function lettering(text, ink, paper, size = 56) {
 		ctx.textAlign = "center";
 		ctx.textBaseline = "middle";
 		ctx.fillStyle = ink;
-		ctx.font = "bold " + size + "px \"Microsoft YaHei\", sans-serif";
+		ctx.font = "bold " + size + "px " + ACTIVE_DISPLAY_FONT;
 		ctx.fillText(text, w / 2, h / 2, w - 32);
 	});
 }

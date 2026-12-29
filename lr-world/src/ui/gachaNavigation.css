@@ -1,0 +1,189 @@
+/* 广场在普通游戏界面中只增加一项操作，周围的场地继续接受移动输入。 */
+#gc-open-packs[hidden], #gc-ov-quests[hidden] {display:none!important}
+#gc-open-packs, #gacha-overlay #gc-pack-confirm {
+  display:inline-flex; justify-content:center; align-items:center;
+  gap:.46em; min-height:2.58em; margin:0; padding:.32em 1.22em;
+  background:var(--pk-grain),linear-gradient(#4fcaa6,#168566 75%,#18795e)!important;
+  background-blend-mode:soft-light!important;
+  color:#fffce6!important; border-radius:4em!important; border:3px solid #fff3c9!important;
+  box-shadow:inset 0 2px 3px #ffffff85,inset 0 -3px 2px #17654755,0 2px 0 1px #307057,0 5px 0 1px #205943,0 9px 14px #44260756!important;
+  text-shadow:0 2px 2px #145943cc!important; line-height:1;
+  font-size:clamp(21px,3.3vh,34px); font-weight:850; cursor:pointer;
+  white-space:nowrap; transition:transform .16s, filter .16s;
+}
+#gc-open-packs {
+  position:fixed; z-index:34; left:50%; translate:-50% 0;
+  bottom:max(5.2vh,calc(env(safe-area-inset-bottom) + 18px));
+  min-width:8.35em; padding-left:.72em; padding-right:1em;
+  letter-spacing:.05em; font-size:clamp(24px,3.75vh,40px);
+}
+#gc-open-packs img {
+  height:2.14em; width:2.14em; object-fit:contain; margin:-.26em 0;
+  filter:drop-shadow(0 2px 2px #2345278c);
+}
+#gc-open-packs i {
+  width:.39em; height:.39em; border:solid #ffedac; border-width:.13em .13em 0 0;
+  transform:rotate(45deg); border-radius:.06em;
+}
+#gc-open-packs:hover, #gacha-overlay #gc-pack-confirm:hover {transform:translateY(-2px);filter:brightness(1.06)}
+#gc-open-packs:active, #gacha-overlay #gc-pack-confirm:active {transform:translateY(2px)}
+@media (prefers-reduced-motion:no-preference) {
+  #gc-open-packs img {animation:gc-prompt 2.56s ease-in-out infinite}
+  @keyframes gc-prompt {
+    0%,48%,100% {transform:rotate(-7deg)}
+    25% {transform:translateY(-9%) rotate(4deg)}
+  }
+}
+
+/* 二级页面有独立的状态栏和返回操作。新手任务继续使用导览专属控件。 */
+.gc-balance,.gc-exits {display:flex;align-items:center;gap:10px}
+.gc-wallet .gc-totals {border-left:1px solid #bea379;padding-left:.7em;font-size:.85em;color:#755735}
+.gc-wallet img,#gc-ov-pedestal img,#gc-pack-confirm img {
+  width:1.72em; height:1.6em; object-fit:contain; filter:drop-shadow(0 1px 1px #6a391447);
+}
+#gc-close-ov:before {
+  content:''; width:.46em; height:.46em; transform:rotate(-45deg);
+  border:solid currentColor; border-width:.17em 0 0 .17em; border-radius:2px;
+}
+body:not([data-first-tour=packs]) #gacha-overlay .gc-ov-top {
+  top:var(--pk-top); left:var(--pk-edge); right:var(--pk-right);
+}
+#gacha-overlay .gc-ov-top .gc-glass-pill {
+  font-size:clamp(15px,2.05vh,20px); padding:0 .95em; gap:.44em;
+  min-height:var(--pk-tool); border-radius:3em!important;
+}
+#gacha-overlay .gc-wallet {cursor:default}
+#gacha-overlay .gc-wallet b {color:#a54918}
+#gacha-overlay .gc-wallet #gc-ov-tickets {font-size:1.32em}
+#gacha-overlay #gc-ov-pedestal {padding-left:.62em}
+#gacha-overlay #gc-close-ov, #gc-pedestal-modal #ped-close-btn {
+  font-size:clamp(17px,2.35vh,23px);
+  width:auto; min-height:var(--pk-tool); padding:0 1.1em; white-space:nowrap;
+  border-radius:3em!important; color:#573110!important;
+  background:linear-gradient(#ffefb4,#ffc55d)!important; border:2px solid #fff2cd!important;
+  box-shadow:inset 0 2px 3px #fff8d5,0 0 0 1px #a66826,0 4px 0 #a66a2c,0 6px 10px #65380f3d!important;
+}
+#gacha-overlay:not([data-phase=select]) .gc-wallet .gc-totals,
+#gacha-overlay:not([data-phase=select]) #gc-ov-quests,
+#gacha-overlay[data-phase=reveal] #gc-ov-pedestal {display:none}
+body:not([data-first-tour=packs]) #gc-select-header {
+  top:max(calc(var(--pk-top) + var(--pk-tool) + 12px),8vh);
+  padding:9px 24px 11px; gap:4px; max-width:92vw;
+  border:2px solid #fff7da; border-radius:28px;
+}
+#gc-select-title {font-size:clamp(19px,2.65vh,30px);letter-spacing:.025em}
+#gc-select-sub {font-size:clamp(13px,1.75vh,18px);line-height:1.4}
+body:not([data-first-tour=packs]) #gacha-overlay .gc-bottom-dock {bottom:max(3.6vh,calc(env(safe-area-inset-bottom) + 14px));width:96vw}
+body:not([data-first-tour=packs]) #gc-select-panel {gap:clamp(10px,1.7vh,19px);max-width:100%}
+body:not([data-first-tour=packs]) #gc-pack-dots {
+  display:flex; gap:6px; padding:5px; border-radius:30px;
+  background:#81572c3d; max-width:96vw; overflow:visible;
+}
+body:not([data-first-tour=packs]) #gc-pack-dots button {
+  font-size:clamp(13px,1.76vh,18px); padding:.52em 1em; line-height:1.12;
+}
+#gacha-overlay #gc-pack-confirm span {
+  font-size:.69em; display:flex; align-items:center; gap:.32em;
+  padding-left:.72em; border-left:2px solid #fff5c880;
+}
+#gacha-overlay #gc-pack-confirm {min-width:10em}
+#gacha-overlay .gc-select-arrows .gc-arrow-btn {height:clamp(44px,6vh,65px);width:clamp(44px,6vh,65px);font-size:30px}
+.gacha-root button:focus-visible {outline:3px solid #2459a0;outline-offset:4px}
+#gacha-overlay #gc-tear-hint-bar {white-space:normal;text-wrap:balance;align-items:center}
+#gacha-overlay #gc-skip-btn {
+  border:1px solid #106554; background:linear-gradient(#21886c,#12614c);
+  color:#fffbe9; flex-shrink:0; white-space:nowrap; min-height:34px;
+  font-weight:700; font-size:clamp(12px,1.7vh,16px); padding:5px 12px;
+}
+#gacha-overlay #gc-skip-btn:hover {filter:brightness(1.1)}
+#gacha-overlay .gc-star-tip {text-wrap:balance;text-align:center}
+
+@media (max-width:820px), (max-height:520px) {
+  #gacha-overlay .gc-ov-top .gc-glass-pill, #gc-pedestal-modal #ped-close-btn {font-size:14px; padding:0 12px}
+  #gacha-overlay .gc-ov-top #gc-close-ov {font-size:16px}
+  #gacha-overlay .gc-wallet .gc-totals {display:none}
+  body:not([data-first-tour=packs]) #gc-select-header {padding:6px 15px;gap:1px}
+  body:not([data-first-tour=packs]) #gc-pack-dots button {font-size:12px; padding:7px 10px}
+  #gacha-overlay #gc-pack-confirm {font-size:21px}
+}
+@media (max-width:580px) {
+  /* 给两侧常驻的背包、任务和带球键留出触摸区。 */
+  #gc-open-packs {font-size:20px;min-width:7.2em;bottom:calc(var(--pk-bottom) + var(--pk-object) + 19px)}
+  #gacha-overlay .gc-ov-top .gc-glass-pill, #gacha-overlay .gc-ov-top #gc-close-ov {font-size:14px;gap:4px;padding:0 9px}
+  #gacha-overlay .gc-ov-top .gc-wallet {padding:0 9px;font-size:13px}
+  .gc-balance,.gc-exits {gap:6px}
+  #gc-ov-pedestal img {display:none}
+  body:not([data-first-tour=packs]) #gc-select-header {top:calc(var(--pk-top) + var(--pk-tool) + 17px)}
+  body:not([data-first-tour=packs]) #gc-select-header #gc-select-sub {display:block;font-size:12px;text-wrap:balance}
+  body:not([data-first-tour=packs]) #gc-pack-dots {width:94vw;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-radius:22px;gap:4px}
+  body:not([data-first-tour=packs]) #gc-pack-dots button {white-space:normal;text-wrap:balance;padding:6px 3px;min-height:42px}
+  #gacha-overlay:not([data-phase=select]) #gc-ov-pedestal {display:none}
+  #gacha-overlay .gc-ov-top:has(#gc-ov-quests:not([hidden])) .gc-wallet img {display:none}
+  #gc-pedestal-modal .ped-title {font-size:16px}
+}
+@media (max-width:720px) and (orientation:portrait) {
+  /* 导览的卡包信息还包含张数，三列并排给卡包本体和对话框让出空间。 */
+  body[data-first-tour=packs] .gc-select-panel #gc-pack-dots {
+    width:93vw; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px;
+    border-radius:22px; box-sizing:border-box;
+  }
+  body[data-first-tour=packs] #gc-pack-dots .gc-pack-dot {
+    font-size:11px; line-height:1.25; padding:6px 3px; min-height:42px;
+    white-space:normal; text-wrap:balance;
+  }
+}
+@media (max-height:520px) and (orientation:landscape) {
+  #gc-open-packs {font-size:19px;bottom:max(4.2vh,calc(env(safe-area-inset-bottom) + 10px))}
+  body:not([data-first-tour=packs]) #gc-select-header {top:calc(var(--pk-top) + var(--pk-tool) + 6px);padding:4px 12px}
+  #gc-select-title {font-size:15px}
+  body:not([data-first-tour=packs]) #gc-select-sub {font-size:11px;display:block}
+  body:not([data-first-tour=packs]) #gc-select-panel {flex-direction:row;gap:12px}
+  body:not([data-first-tour=packs]) #gc-pack-dots {flex-wrap:nowrap;max-width:none}
+  body:not([data-first-tour=packs]) #gc-pack-dots button {font-size:11px;padding:6px 8px}
+  #gacha-overlay #gc-pack-confirm {font-size:16px;min-width:0;padding:8px 14px}
+}
+@media (max-width:680px) and (orientation:landscape) {
+  body:not([data-first-tour=packs]) #gc-pack-dots button {white-space:normal;max-width:17vw;min-height:34px;padding:4px}
+  body:not([data-first-tour=packs]) #gc-pack-dots {width:auto}
+}
+@media (max-width:355px) {
+  #gacha-overlay .gc-ov-top .gc-glass-pill,#gacha-overlay .gc-ov-top #gc-close-ov,
+  #gacha-overlay .gc-ov-top .gc-wallet {padding:0 7px;font-size:12px}
+  #gacha-overlay .gc-wallet img {display:none}
+}
+
+/* 展示台把滚动留给卡册，标题和返回键始终可见。 */
+#gc-pedestal-modal .ped-series-tabs {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); align-items:stretch; gap:5px;
+}
+#gc-pedestal-modal .ped-series-tab {
+  padding:6px 5px; font-size:12px; border-radius:15px; line-height:1.3;
+  white-space:normal; text-wrap:balance;
+}
+#gc-pedestal-modal .ped-series-tab.active {
+  background:linear-gradient(#25866d,#156c56)!important;color:#fff8de!important;
+  border-color:#155f4a!important;
+}
+#gc-pedestal-modal .ped-main-grid {min-height:0;overflow:auto}
+#gc-pedestal-modal .ped-gallery-col {min-height:0}
+@media (max-width:580px) and (orientation:portrait) {
+  #gc-pedestal-modal .pedestal-sheet {padding:12px;gap:10px}
+  #gc-pedestal-modal .ped-title {gap:4px;font-size:15px}
+  #gc-pedestal-modal .ped-main-grid {gap:10px;grid-template-rows:max-content minmax(225px,1fr)}
+  #gc-pedestal-modal .ped-stage-box {min-height:0;padding:10px}
+  #gc-pedestal-modal .ped-card-hero {flex:none;height:min(26dvh,245px);width:auto;aspect-ratio:244/344}
+  #gc-pedestal-modal .ped-gallery-col {gap:8px}
+  #gc-pedestal-modal .ped-series-tab {font-size:11px;padding:5px 3px}
+}
+@media (max-height:650px) and (orientation:landscape) {
+  #gc-pedestal-modal .pedestal-sheet {padding:9px 14px;gap:9px;height:92dvh}
+  #gc-pedestal-modal .ped-title {font-size:16px}
+  #gc-pedestal-modal .ped-main-grid {flex:1;grid-template-columns:38% 1fr;grid-template-rows:minmax(0,1fr);gap:10px}
+  #gc-pedestal-modal .ped-stage-box {min-height:0;padding:6px}
+  #gc-pedestal-modal .ped-card-hero {height:clamp(80px,calc(92dvh - 208px),330px);width:auto;aspect-ratio:244/344;margin:2px 0}
+  #gc-pedestal-modal .ped-plinth-bar {padding:3px 8px}
+  #gc-pedestal-modal .ped-plinth-name {font-size:13px}
+  #gc-pedestal-modal .ped-gallery-col {gap:7px}
+  #gc-pedestal-modal .ped-shelf {padding:8px;gap:7px;grid-template-columns:repeat(4,minmax(0,1fr))}
+  #gc-pedestal-modal .ped-series-tab,#gc-pedestal-modal .ped-footer-note {font-size:11px}
+}

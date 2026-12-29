@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ACTIVE_DISPLAY_FONT } from '../config/fontTheme.js';
 import { RedPlayer } from '../character.js';
 import { blobShadowTexture, downArrowTexture, canvasTexture, roughLine, subdivide } from '../textures.js';
 import { sfx } from '../audio.js';
@@ -82,10 +83,10 @@ function makeChampionsBannerTexture() {
   ctx.fillStyle = '#FFFFFF';
   const label = 'Sigismondi Cup';
   let fs = 56;
-  ctx.font = `800 ${fs}px "Arial Rounded MT Bold", "Trebuchet MS", "Microsoft YaHei UI", sans-serif`;
+  ctx.font = `800 ${fs}px ${ACTIVE_DISPLAY_FONT}`;
   while (fs > 28 && ctx.measureText(label).width > 456) {
     fs -= 2;
-    ctx.font = `800 ${fs}px "Arial Rounded MT Bold", "Trebuchet MS", "Microsoft YaHei UI", sans-serif`;
+    ctx.font = `800 ${fs}px ${ACTIVE_DISPLAY_FONT}`;
   }
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';

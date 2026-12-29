@@ -14,7 +14,7 @@ const STEPS = [
   {
     tag: '入园欢迎',
     title: '欢迎来到小将十周年探索乐园！',
-    desc: '点地图上的路牌进入展区，也可以从左上角「导览」找到每一站。',
+    desc: '这里藏着许多属于我们的共同回忆，点击、探索、开启这场十周年回忆之旅吧！',
   },
   {
     tag: '逛展集券',
@@ -24,7 +24,7 @@ const STEPS = [
   {
     tag: '入园见面礼',
     title: '您的入园见面礼已送达！',
-    desc: '领取后，点左下角「抽卡与任务」前往抽卡台。',
+    desc: '5张抽卡券已经为你准备好啦！',
   },
 ];
 
@@ -226,10 +226,12 @@ export function createOnboardingGuide({ playerStore, onComplete } = {}) {
   }
 
   function close() {
+    if (!playerStore.hasGranted(ONBOARDING_TASK.id)) return;
     root.classList.remove('open');
   }
 
   function open(startStep = 0) {
+    root.querySelector('#ob-close-btn').style.display = playerStore.hasGranted(ONBOARDING_TASK.id) ? '' : 'none';
     stepIdx = Math.max(0, Math.min(STEPS.length - 1, startStep));
     render();
     root.classList.add('open');

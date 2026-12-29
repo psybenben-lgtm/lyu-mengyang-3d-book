@@ -9,6 +9,7 @@
 import { sfx } from '../audio.js';
 import {
   ONBOARDING_TASK,
+  FIRST_TOUR_TASK,
   CUP2034_YEAR_TASKS,
   ZONE04_EVENT_TASKS,
   PARK_SPOT_TASKS,
@@ -21,6 +22,7 @@ export function createQuestCenterUI({
   onClaimReward,
   onJumpStage,
   onOpenOnboarding,
+  onOpenFirstTour,
   onGoGacha,
   onOpenShare,
   onOpenMailbox,
@@ -350,6 +352,7 @@ export function createQuestCenterUI({
     const z04All = s.z04Done >= s.z04Total;
     const parkAll = s.parkDone >= s.parkTotal;
     const obDone = s.onboardingDone;
+    const tourDone = playerStore.hasGranted(FIRST_TOUR_TASK.id);
 
     const scroll = root.querySelector('#qc-scroll');
     const offset=scroll.scrollTop;
@@ -431,6 +434,14 @@ export function createQuestCenterUI({
           </div>
         </div>
 
+        <div class="qc-row ${tourDone ? 'done' : ''}">
+          <span class="qc-row-name">新手游园完成礼</span>
+          <div class="qc-row-right">
+            <span class="qc-reward-tag">+${FIRST_TOUR_TASK.reward} 张</span>
+            <button type="button" class="qc-act-btn ${tourDone ? 'done-tag' : 'secondary'}" data-first-tour-task ${tourDone ? 'disabled' : ''}>${tourDone ? '已领取' : '去导览'}</button>
+          </div>
+        </div>
+
         <div class="qc-row ${obDone ? 'done' : ''}">
           <span class="qc-row-name">首次入园指引</span>
           <div class="qc-row-right">
@@ -471,6 +482,16 @@ export function createQuestCenterUI({
         }
         } catch {flashTip('领取失败，请稍后重试');}
         finally {btn.disabled=false;}
+      });
+    });
+
+    scroll.querySelectorAll('[data-first-tour-task]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (tourDone) return;
+        close();
+        if (obDone) onOpenFirstTour?.();
+        else onOpenOnboarding?.();
       });
     });
 

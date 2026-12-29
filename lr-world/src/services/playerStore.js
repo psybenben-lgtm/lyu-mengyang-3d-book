@@ -5,7 +5,7 @@
 // ============================================================================
 
 import { STARTER_UNLOCKED_HOME_PROPS, STARTER_HOME_ITEMS, HOME_PROPS_CATALOG } from '../home/homeCatalog.js';
-import { ONBOARDING_TASK, CUP2034_YEAR_TASKS, ZONE04_EVENT_TASKS, PARK_SPOT_TASKS } from './rewardTasks.js';
+import { ONBOARDING_TASK, FIRST_TOUR_TASK, CREST_VOTE_TASK, CUP2034_YEAR_TASKS, ZONE04_EVENT_TASKS, PARK_SPOT_TASKS } from './rewardTasks.js';
 
 const PROFILE_KEY = 'lyu_player_profile_v1';
 export const INITIAL_GACHA_TICKETS = 0;
@@ -301,17 +301,43 @@ export class PlayerStore {
   }
 
   // 发放抽卡兑换券（带幂等里程碑键 reasonKey）
-  async grantGachaTicket(count = 1, reasonKey = null) {
+  async grantGachaTicket(count = 1, reasonKey = null, extra = {}) {
     if (!this.profile) await this.init();
-    if (reasonKey) {
-      this.profile.rewardGrants = this.profile.rewardGrants || [];
-      if (this.profile.rewardGrants.includes(reasonKey)) return false;
-      this.profile.rewardGrants.push(reasonKey);
+    if (this.hasGranted(reasonKey)) return false;
+    const p = this.profile;
+    const previous = { ...p };
+    if (reasonKey) p.rewardGrants = [...p.rewardGrants, reasonKey];
+    p.stats = { ...p.stats, gachaTickets: this.getGachaTickets() + count };
+    Object.assign(p, extra);
+    try {
+      await this.adapter.saveProfile(p, true);
+    } catch (err) {
+      for (const k of Object.keys(extra)) if (!(k in previous)) delete p[k];
+      Object.assign(p, previous);
+      throw err;
     }
-    this.profile.stats.gachaTickets = (this.profile.stats.gachaTickets || 0) + count;
-    await this.adapter.saveProfile(this.profile);
     this.emit();
     return true;
+  }
+
+  async saveTourStep(stop, eventId = null) {
+    if (this.hasGranted(FIRST_TOUR_TASK.id)) return;
+    const tour = { ...this.profile.firstTour, stop, eventId };
+    if (stop === 'stadium_2034' && tour.draw) tour.received = true;
+    this.profile.firstTour = tour;
+    await this.adapter.saveProfile(this.profile);
+  }
+
+  async claimTourGift() {
+    const { id, reward } = FIRST_TOUR_TASK;
+    const tour = this.profile.firstTour;
+    if (tour?.stop !== 'gift' || !tour.received || !tour.draw || !this.getStarterCharacter()) return false;
+    return this.grantGachaTicket(reward, id, { firstTour: null });
+  }
+
+  async voteForCrest(index) {
+    if (!Number.isInteger(index) || index < 0 || index >= 5) return false;
+    return this.grantGachaTicket(CREST_VOTE_TASK.reward, CREST_VOTE_TASK.id, { crestVote2027: index });
   }
 
   hasGranted(reasonKey) {
@@ -330,7 +356,8 @@ export class PlayerStore {
 
   async grantExplorationTask(taskId, count = 1) {
     if (!this.profile) await this.init();
-    const granted = await this.grantGachaTicket(count, taskId);
+    const extra = taskId === ONBOARDING_TASK.id ? { firstTour: { stop: 'entrance' } } : {};
+    const granted = await this.grantGachaTicket(count, taskId, extra);
     return {
       granted,
       count: granted ? count : 0,
@@ -427,10 +454,22 @@ export class PlayerStore {
   }
 
   // 一次抽卡只提交一次存档。体验拆包不计入抽数或收藏。
-  async drawPack(card, finish) {
+  async drawPack(card, finish, { guided = false } = {}) {
     if (!this.profile) await this.init();
     if (this.drawing) throw new Error('Draw in progress');
-    if (this.getGachaTickets() < 1) return 'preview';
+    if (guided && (this.profile.firstTour?.stop !== 'gacha' || this.profile.firstTour.draw)) {
+      throw new Error('Invalid tutorial draw');
+    }
+    if (this.getGachaTickets() < 1) {
+      // A returning player can elect to try the tour after using all their tickets.
+      if (guided) {
+        const draw = { cardId: card.id, finish: finish.key, outcome: 'preview' };
+        const firstTour = { ...this.profile.firstTour, draw };
+        await this.adapter.saveProfile({ ...this.profile, firstTour }, true);
+        this.profile.firstTour = firstTour;
+      }
+      return 'preview';
+    }
     this.drawing=true;
     try {
       const p=this.profile;
@@ -452,10 +491,14 @@ export class PlayerStore {
           stats.gachaTickets++;
         }
       }
-      await this.adapter.saveProfile({...p,stats,inventory},true);
-      Object.assign(p,{stats,inventory});
+      const outcome = idx < 0 ? 'new' : 'repeat';
+      const changes = { stats, inventory };
+      // 结果与扣券一起落盘。撕包动画中刷新也能重新展示同一张卡。
+      if (guided) changes.firstTour = { ...p.firstTour, draw: { cardId: card.id, finish: finish.key, outcome } };
+      await this.adapter.saveProfile({...p,...changes},true);
+      Object.assign(p,changes);
       this.emit();
-      return idx<0?'new':'repeat';
+      return outcome;
     }finally{ this.drawing=false; }
   }
 

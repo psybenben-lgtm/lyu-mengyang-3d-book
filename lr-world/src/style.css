@@ -7,6 +7,16 @@
   --font-display: "Microsoft YaHei UI", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", system-ui, sans-serif;
 }
 
+:root[data-font-preset="rounded"] {
+  --font-display: "975Maru SC", "YouYuan", "Microsoft YaHei UI", "PingFang SC", sans-serif;
+}
+
+/* 旧展区的组件中仍有独立字体声明，文字控件也跟随园区字体。 */
+html[data-font-preset="rounded"] body
+:is(button, input, select, textarea, label, p, span, div, a, h1, h2, h3, h4, strong, b, small, li, text):not(:where(#lr-studio-panel, #lr-studio-panel *)) {
+  font-family: var(--font-display) !important;
+}
+
 :root[data-font-preset="zcool"] {
   --font-display: "ZCOOL KuaiLe", "YouYuan", "Microsoft YaHei UI", sans-serif;
 }
@@ -58,6 +68,8 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: center;
+  opacity: 1;
+  pointer-events: auto;
   transition: transform 0.16s ease;
   filter: url(#crayon-edge);
 }

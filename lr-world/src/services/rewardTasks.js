@@ -7,6 +7,10 @@
 
 export const EXPLORATION_SLOT_TARGET = 30;
 
+// 与原入园见面礼分开结算，不占用展区互动的 30 个点位。
+export const FIRST_TOUR_TASK = { id: 'first_tour_complete', reward: 5, shortLabel: '游园完成礼' };
+export const CREST_VOTE_TASK = { id: 'crest_vote_2027', reward: 1, shortLabel: '队徽投票礼' };
+
 export const ONBOARDING_TASK = {
   id: 'onboarding_guide',
   title: '首次入园 · 阅读园区指引',

@@ -5,11 +5,11 @@ export const icon = name => icons[`./${name}.webp`];
 export const districts = [
  ['entrance','入园站','入园欢迎站','gate','在欢迎站挑选一位小将，和他一起逛乐园。'],
  ['gacha','抽卡','星光抽卡台','packs','选一包喜欢的球星卡，沿虚线撕开。抽卡券可以从任务里领。'],
- ['stadium_2034','2034杯','2034杯 · 成长看台','football','切换年份，在球场旁翻开相册，看看每一届的故事。'],
+ ['stadium_2034','2034杯','2034杯 · 成长看台','football','目前收录了 2021 首届与 2026 第六届，切换年份翻开相册看故事。'],
  ['recruit','远征','远征列车','train','从首次招募出发，左右切换八个站点，点开故事册看比赛。'],
- ['trophy_gallery','荣耀台','荣耀纪念台','cup','走近纪念台，看看一路收集的荣誉。'],
- ['brand_reserved','品牌馆','小将品牌馆','ballot','看看小将的标志，选出你喜欢的设计。'],
- ['sea_bay','码头','出海码头','light','在栈桥边登船，从水上看看乐园。'],
+ ['trophy_gallery','荣耀台','荣耀纪念台','cup','记录了小将夺冠时刻获得的奖杯，走近欣赏吧。'],
+ ['brand_reserved','品牌馆','小将品牌馆','ballot','这里有并肩战斗的伙伴，也能为新 logo 投出宝贵一票。'],
+ ['sea_bay','码头','出海码头','light','放空发呆的好地方，象征小将要驶向的前方。'],
  ['dream_space','军工营','军工造梦营','tent','走近帐篷，逛逛联名货架。点商品就能看细节。'],
 ].map(([id,short,name,art,tip],i)=>({id,short,name,art,tip,num:String(i+1).padStart(2,'0')}));
 export function guideMarkup(list){
@@ -134,13 +134,22 @@ export function bindGuide(hud,list,actions){
    else actions.jump(dest);
  }
  const open=()=>!menu.hidden||!tour.hidden||map;
- trigger.onclick=()=>{const was=open();close();actions.prepare();menu.hidden=was;trigger.setAttribute('aria-expanded',String(!was));};
+ trigger.onclick=()=>{
+   const was=open();
+   close();
+   actions.prepare();
+   menu.querySelector('[data-guide=tour]').textContent = actions.offerFirstTour?.() ? '新手导览' : '逐站介绍';
+   menu.hidden=was;
+   trigger.setAttribute('aria-expanded',String(!was));
+ };
  const commands={
    close,go,
    next:()=>{setPaused(false);next();},
    prev:()=>{setPaused(false);visit(index-1);},
    pause:()=>setPaused(!paused),
-   pick:()=>{close();actions.pick()},tour:()=>visit(0),intro:()=>{close();actions.intro()},
+   pick:()=>{close();actions.pick()},
+   tour:()=>{ if(actions.offerFirstTour?.()){close();actions.onFirstTour();} else visit(0); },
+   intro:()=>{close();actions.intro()},
    map:()=>{close();map=true;actions.map(true)}
  };
  hud.querySelectorAll('[data-guide]').forEach(b=>b.onclick=()=>commands[b.dataset.guide]());

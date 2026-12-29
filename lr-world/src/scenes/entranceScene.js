@@ -111,16 +111,22 @@ function makeStarGeo(ro, ri, depth = 0.06) {
   return g;
 }
 
-/** 真实尖头导览木牌几何体 */
+/** 圆角箭头，两面都保留完整的文字区。 */
 function makeArrowBladeGeo(len = 1.62, h = 0.38, d = 0.085, tip = 0.25) {
   const hh = h * 0.5;
   const hw = len * 0.5;
   const s = new THREE.Shape();
-  s.moveTo(-hw, -hh);
-  s.lineTo(hw - tip, -hh);
-  s.lineTo(hw, 0);
-  s.lineTo(hw - tip, hh);
-  s.lineTo(-hw, hh);
+  const r = hh * 0.48;
+  s.moveTo(-hw, -hh + r);
+  s.quadraticCurveTo(-hw, -hh, -hw + r, -hh);
+  s.lineTo(hw - tip - r/2, -hh);
+  s.quadraticCurveTo(hw - tip, -hh, hw - tip + r/2, -hh + r/3);
+  s.lineTo(hw - .025, -.045);
+  s.quadraticCurveTo(hw + .02, 0, hw - .025, .045);
+  s.lineTo(hw - tip + r/2, hh - r/3);
+  s.quadraticCurveTo(hw - tip, hh, hw - tip - r/2, hh);
+  s.lineTo(-hw + r, hh);
+  s.quadraticCurveTo(-hw, hh, -hw, hh - r);
   s.closePath();
   const g = new THREE.ExtrudeGeometry(s, {
     depth: Math.max(0.02, d - 0.03),
@@ -525,6 +531,12 @@ export class EntranceScene {
     this.wavingBunting = [];
     this.swayingCharms = [];
     this.holoStage = null;
+    this.pickSign = null;
+    this.pickArrow = null;
+    this.pickerSignSuspended = false;
+    this.inTutorial = false;
+    this.holoHovered = false;
+    this.hoverGlow = 0;
     this.studioSubProps = [];
     this.detailParts = [];
     this.detailFactor = 1.0;
@@ -1498,18 +1510,19 @@ export class EntranceScene {
     baseStone.position.y = 0.08;
     const baseCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.17, 0.12, 12), brass);
     baseCollar.position.y = 0.20;
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.092, 2.28, 12), clayMat(PAL.wood, 0.86));
-    post.position.y = 1.26;
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.092, 2.51, 12), clayMat(PAL.wood, 0.86));
+    post.position.y = 1.375;
     g.add(baseStone, baseCollar, post);
 
-    [1.40, 1.92].forEach((ry) => {
+    const lowerY = 1.78, upperY = 2.29;
+    [lowerY, upperY].forEach((ry) => {
       const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.06, 12), brass);
       ring.position.y = ry;
       g.add(ring);
     });
 
     this.signWeathervane = new THREE.Group();
-    this.signWeathervane.position.y = 2.50;
+    this.signWeathervane.position.y = 2.73;
     const wCap = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), brass);
     const wBall = new THREE.Mesh(
       createSoccerBallGeometry(0.115),
@@ -1525,31 +1538,38 @@ export class EntranceScene {
     this.signWeathervane.add(wCap, wBall, wBar, wTip);
     g.add(this.signWeathervane);
 
-    const makeArrow = (label, colHex, bgStr, y, rotY) => {
+    const makeArrow = (label, compactLabel, colHex, bgStr, fg, y, rotY) => {
       const ag = new THREE.Group();
       ag.position.y = y;
       ag.rotation.y = rotY;
       // 箭牌置于立柱外侧（内边从 x=0.10 起），彻底避免中央木柱遮挡文字
-      const body = new THREE.Mesh(makeArrowBladeGeo(1.42, 0.36, 0.085, 0.22), clayMat(colHex, 0.84));
-      body.position.x = 0.81;
-      const tex = makeSignTex([label], {
-        w: 448, h: 112, bg: bgStr, fg: '#383D47', border: '#F7F1E5', fs: 36, radius: 18,
+      const body = new THREE.Mesh(makeArrowBladeGeo(1.60, 0.41, 0.085, 0.19), clayMat(colHex, 0.74));
+      body.position.x = 0.90;
+      const lettering = (text, fs) => makeSignTex([text], {
+        w: 1024, h: 238, bg: bgStr, fg, border: '#FFF9E7', fs, radius: 62,
       });
+      const tex = lettering(label, 114);
       const f1 = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.12, 0.28),
+        new THREE.PlaneGeometry(1.39, 0.33),
         new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.05, toneMapped: false })
       );
-      f1.position.set(0.72, 0, 0.052);
+      f1.position.set(0.84, 0, 0.052);
       const f2 = f1.clone();
       f2.position.z = -0.052;
       f2.rotation.y = Math.PI;
+      // 正背面共享材质。窄屏由箭头直接提示方向，把位置留给地名。
+      let compactTex;
+      ag.setCompact = compact => {
+        if (compact) compactTex ??= lettering(compactLabel, 144);
+        f1.material.map = compact ? compactTex : tex;
+      };
       ag.add(body, f1, f2);
       return ag;
     };
 
     // 箭头朝向贴合第一视角正面可读性：上牌向右指前/星光广场，下牌向左指 2034 赛场
-    this.signArrowTop = makeArrow('直行 ↑ 星光抽卡广场', PAL.butter, '#F0D088', 1.92, 0.14);
-    this.signArrowBot = makeArrow('左转 ← 2034赛场', PAL.mint, '#9CC4B2', 1.40, Math.PI - 0.12);
+    this.signArrowTop = makeArrow('直行↑ 星光抽卡广场', '↑星光抽卡广场', 0xffda88, '#FFE1A0', '#573411', upperY, 0.24);
+    this.signArrowBot = makeArrow('左转← 2034赛场', '←2034赛场', 0xa1dcc2, '#ABE1C9', '#164336', lowerY, Math.PI + 0.24);
     g.add(this.signArrowTop, this.signArrowBot);
 
     const discBracket = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.09, 8), brass);
@@ -1725,6 +1745,108 @@ export class EntranceScene {
     normalizedRoot.scale.setScalar(S);
     this.house.add(normalizedRoot);
 
+    // Always available at the gate after beginner tutorial finishes.
+    const pickSign = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.30, 1.06),
+      new THREE.MeshBasicMaterial({
+        map: makeSignTex(['点此选人 / 换人'], {
+          w: 720, h: 182, fs: 108, radius: 88, fg: '#174D38', bg: '#FFF4D6', border: '#528967',
+        }),
+        transparent: true, depthWrite: false, toneMapped: false,
+        polygonOffset: true, polygonOffsetFactor: -2,
+      })
+    );
+    pickSign.name = 'EntranceSelectionSign';
+    pickSign.rotation.x = -Math.PI / 2;
+    pickSign.position.set(3.93, 0.055, 1.97);
+    pickSign.renderOrder = 7;
+    pickSign.userData.entranceAction = 'starter_picker';
+    this.house.add(pickSign);
+    this.clickables.push(pickSign);
+    this.pickSign = pickSign;
+
+    // 搭配地面铭牌风格的跳动小箭头（仅新手教程结束后展示）
+    const arrowCanvas = document.createElement('canvas');
+    arrowCanvas.width = 160; arrowCanvas.height = 160;
+    const actx = arrowCanvas.getContext('2d');
+    actx.lineJoin = 'round';
+    actx.lineCap = 'round';
+    // 柔和底部圆影增强立体悬浮感
+    actx.fillStyle = 'rgba(23, 77, 56, 0.16)';
+    actx.beginPath();
+    actx.ellipse(80, 140, 26, 9, 0, 0, Math.PI * 2);
+    actx.fill();
+    // 奶油暖黄填充 + 鼠尾草绿描边胖箭头（朝下指向选人台/铭牌）
+    const drawArrowPath = () => {
+      actx.beginPath();
+      actx.moveTo(62, 30);
+      actx.lineTo(98, 30);
+      actx.lineTo(98, 76);
+      actx.lineTo(122, 76);
+      actx.lineTo(80, 126);
+      actx.lineTo(38, 76);
+      actx.lineTo(62, 76);
+      actx.closePath();
+    };
+    drawArrowPath();
+    actx.fillStyle = '#FFF4D6';
+    actx.strokeStyle = '#3F7657';
+    actx.lineWidth = 14;
+    actx.stroke();
+    actx.fill();
+    // 内侧暖金高光小倒三角
+    actx.beginPath();
+    actx.moveTo(72, 46);
+    actx.lineTo(88, 46);
+    actx.lineTo(88, 84);
+    actx.lineTo(103, 84);
+    actx.lineTo(80, 110);
+    actx.lineTo(57, 84);
+    actx.lineTo(72, 84);
+    actx.closePath();
+    actx.fillStyle = '#F2C95D';
+    actx.fill();
+    const arrowTex = new THREE.CanvasTexture(arrowCanvas);
+    arrowTex.colorSpace = THREE.SRGBColorSpace;
+    const pickArrow = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: arrowTex, transparent: true, depthWrite: false, toneMapped: false })
+    );
+    const arrowBaseY = 2.13 * 0.88 * S + 0.32;
+    this.pickArrowBaseY = arrowBaseY;
+    pickArrow.name = 'EntranceSelectionArrow';
+    pickArrow.position.set(3.80 * S, arrowBaseY, -0.15 * S);
+    pickArrow.scale.set(0.76, 0.76, 1);
+    pickArrow.renderOrder = 26;
+    this.house.add(pickArrow);
+    this.pickArrow = pickArrow;
+
+    this._syncPickerHints = () => {
+      const show = !this.pickerSignSuspended && !this.inTutorial;
+      if (this.pickSign) this.pickSign.visible = show;
+      if (this.pickArrow) this.pickArrow.visible = show;
+      if (!show) {
+        this.holoHovered = false;
+        this.hoverGlow = 0;
+      }
+    };
+    this.setPickerSign = (active) => {
+      this.pickerSignSuspended = Boolean(active);
+      this._syncPickerHints();
+    };
+    this.setTutorialMode = (active) => {
+      const next = Boolean(active);
+      if (this.inTutorial !== next) {
+        this.inTutorial = next;
+        this._syncPickerHints();
+      }
+    };
+    this.setHoverObject = (hitObj) => {
+      const active = !this.inTutorial && !this.pickerSignSuspended
+        && hitObj?.userData?.entranceAction === 'starter_picker';
+      this.holoHovered = Boolean(active);
+    };
+    this._syncPickerHints();
+
     const scanIdleTex = makeScanTex(false);
     const scanOkTex = makeScanTex(true);
     const ticketTex = makeTicketTex();
@@ -1802,7 +1924,7 @@ export class EntranceScene {
 
     // 6. 前场右中轴黄金位：南门导览图腾（立于路口右缘，不遮挡后方全息选人台）
     const dirSign = this.buildDirectionSign();
-    dirSign.position.set(1.38, 0, 1.55);
+    dirSign.position.set(1.80, 0, 1.55);
     dirSign.rotation.y = -0.26;
     dirSign.scale.setScalar(0.84);
     dirSign.userData.growStep = 2;
@@ -2150,20 +2272,41 @@ export class EntranceScene {
     }
 
     const wobA = springStep(this.signWobble, 0, 90, 4.2, dt);
+    const compactSigns = typeof window !== 'undefined' && Math.min(window.innerWidth, window.innerHeight * 1.47) < 690;
+    if (this.signArrowTop && this.compactSigns !== compactSigns) {
+      this.compactSigns = compactSigns;
+      this.signArrowTop.setCompact(compactSigns);
+      this.signArrowBot.setCompact(compactSigns);
+    }
     if (this.signArrowTop) this.signArrowTop.rotation.z = wobA * 0.14;
     if (this.signArrowBot) this.signArrowBot.rotation.z = -wobA * 0.11;
     if (this.signDisc) this.signDisc.rotation.y = -0.08 + wobA * 0.35;
     if (this.signWeathervane) this.signWeathervane.rotation.y += dt * (0.55 + Math.abs(wobA) * 3.2);
 
-    // 全息 5 角色自动播放轮播 + 半透明呼吸 + 粒子扫描穿身
+    // 全息 5 角色自动播放轮播 + 半透明呼吸 + 粒子扫描穿身 + 悬停高亮（教程态禁用）
+    const glowTarget = (!this.inTutorial && !this.pickerSignSuspended && this.holoHovered) ? 1 : 0;
+    this.hoverGlow += (glowTarget - this.hoverGlow) * Math.min(1, dt * 9);
+    const hg = this.hoverGlow;
+    if (this.pickArrow && this.pickArrow.visible) {
+      const bob = Math.sin(this.time * 4.4);
+      this.pickArrow.position.y = (this.pickArrowBaseY ?? 2.45) + bob * 0.08 + hg * 0.05;
+      const sx = 0.76 + (bob < -0.5 ? (-0.5 - bob) * 0.10 : 0) + hg * 0.08;
+      const sy = 0.76 - (bob < -0.5 ? (-0.5 - bob) * 0.08 : 0) + hg * 0.08;
+      this.pickArrow.scale.set(sx, sy, 1);
+    }
+    if (this.pickSign && this.pickSign.visible) {
+      const signScale = 1 + hg * 0.05;
+      this.pickSign.scale.set(signScale, signScale, 1);
+    }
+
     if (this.holoStage) {
       const hs = this.holoStage;
-      hs.reticleDisc.rotation.z += dt * 0.42;
-      hs.orbitRingA.rotation.z += dt * 0.92;
-      hs.orbitRingB.rotation.z -= dt * 1.15;
+      hs.reticleDisc.rotation.z += dt * (0.42 + hg * 0.75);
+      hs.orbitRingA.rotation.z += dt * (0.92 + hg * 0.65);
+      hs.orbitRingB.rotation.z -= dt * (1.15 + hg * 0.65);
 
-      hs.holoRoot.rotation.y += dt * (0.76 + hs.burst * 3.2);
-      hs.holoRoot.position.y = 0.56 + Math.sin(this.time * 2.4) * 0.04;
+      hs.holoRoot.rotation.y += dt * (0.76 + hs.burst * 3.2 + hg * 0.55);
+      hs.holoRoot.position.y = 0.56 + Math.sin(this.time * 2.4) * 0.04 + hg * 0.06;
 
       // 每 3.2 秒随扫描光环自动切换下一位角色（兼容占位低模与接入后的 5 个实机 GLB）
       hs.cycleTimer += dt;
@@ -2171,7 +2314,7 @@ export class EntranceScene {
       const phase = (hs.cycleTimer % cycleDur) / cycleDur;
       const scanWave = 0.5 - 0.5 * Math.cos(phase * Math.PI * 2);
       hs.scanRingGroup.position.y = 0.58 + scanWave * 1.28;
-      const ringScale = 0.92 + Math.sin(phase * Math.PI) * 0.16 + hs.burst * 0.18;
+      const ringScale = 0.92 + Math.sin(phase * Math.PI) * 0.16 + hs.burst * 0.18 + hg * 0.08;
       hs.scanRingGroup.scale.set(ringScale, 1, ringScale);
 
       if (hs.cycleTimer >= cycleDur && hs.avatars.length > 0) {
@@ -2182,38 +2325,42 @@ export class EntranceScene {
         this._syncHoloDots();
       }
 
-      // 切换瞬间全息透明闪烁与果冻弹性缩放
+      // 切换瞬间全息透明闪烁与果冻弹性缩放 + 悬停微放大高亮
       hs.burst = Math.max(0, hs.burst - dt * 1.9);
-      const morphPulse = 1 + Math.sin(hs.burst * Math.PI) * 0.14;
-      hs.holoRoot.scale.set(morphPulse, 1 / Math.sqrt(morphPulse), morphPulse);
+      const morphPulse = (1 + Math.sin(hs.burst * Math.PI) * 0.14) * (1 + hg * 0.08);
+      hs.holoRoot.scale.set(morphPulse, (1 + hg * 0.08) / Math.sqrt(1 + Math.sin(hs.burst * Math.PI) * 0.14), morphPulse);
 
       const curAv = hs.avatars[hs.activeIdx];
       if (curAv?.userData?._holoMaterials) {
-        const shimmer = 0.72 + Math.sin(this.time * 4.5) * 0.06 + hs.burst * 0.18;
+        const shimmer = 0.72 + Math.sin(this.time * 4.5) * 0.06 + hs.burst * 0.18 + hg * 0.22;
+        const glowEm = 0.22 + hs.burst * 0.35 + hg * 0.62;
         for (const hm of curAv.userData._holoMaterials) {
-          hm.opacity = Math.min(0.92, shimmer);
+          hm.opacity = Math.min(0.98, shimmer);
+          if ('emissiveIntensity' in hm) hm.emissiveIntensity = glowEm;
         }
       }
 
-      hs.coreBeamMat.opacity = 0.055 + Math.sin(this.time * 2.6) * 0.015 + hs.burst * 0.10;
+      if (hs.scanRingMat) hs.scanRingMat.opacity = Math.min(1, 0.90 + hg * 0.10);
+      if (hs.scanHaloMat) hs.scanHaloMat.opacity = Math.min(0.85, 0.36 + hg * 0.28);
+      hs.coreBeamMat.opacity = 0.055 + Math.sin(this.time * 2.6) * 0.015 + hs.burst * 0.10 + hg * 0.11;
       for (const bm of hs.beamMats) {
-        bm.opacity = 0.065 + Math.sin(this.time * 3.1) * 0.015 + hs.burst * 0.10;
+        bm.opacity = 0.065 + Math.sin(this.time * 3.1) * 0.015 + hs.burst * 0.10 + hg * 0.12;
       }
 
       for (const p of hs.particles) {
-        p.y += dt * (p.speed + hs.burst * 0.9);
+        p.y += dt * (p.speed + hs.burst * 0.9 + hg * 0.45);
         p.ang += dt * p.spin;
         if (p.y > 2.08) p.y = 0.56;
         const life = (p.y - 0.56) / 1.52;
         const rNow = p.rad * (1.0 - life * 0.18);
         p.mesh.position.set(Math.cos(p.ang) * rNow, p.y, Math.sin(p.ang) * rNow);
         p.mesh.rotation.y += dt * 2.4;
-        p.mat.opacity = Math.sin(life * Math.PI) * (0.82 + hs.burst * 0.18);
+        p.mat.opacity = Math.min(1, Math.sin(life * Math.PI) * (0.82 + hs.burst * 0.18 + hg * 0.18));
       }
 
       hs.btnPress = Math.max(0, hs.btnPress - dt * 3.2);
       hs.holoButtonMesh.position.y = 0.095 - Math.sin(hs.btnPress * Math.PI) * 0.036;
-      hs.btnMat.emissiveIntensity = 0.24 + (Math.sin(this.time * 3.4) * 0.5 + 0.5) * 0.30 + hs.burst * 0.42;
+      hs.btnMat.emissiveIntensity = 0.24 + (Math.sin(this.time * 3.4) * 0.5 + 0.5) * 0.30 + hs.burst * 0.42 + hg * 0.48;
     }
 
     // 角色靠近双检票闸机自动感应开闸

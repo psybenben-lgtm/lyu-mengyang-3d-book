@@ -20,12 +20,14 @@ export function createWorldLabelsUI({
 }) {
   const layer = document.createElement('div');
   layer.className = 'world-labels-layer';
+  layer.style.opacity = '0';
   document.body.appendChild(layer);
 
   const items = zones.map((z) => {
     const el = document.createElement('button');
     el.type = 'button';
     el.className = 'world-label-pill';
+    el.style.display = 'none';
     const d=districts.find(x=>x.id===z.id);
     el.title=z.label;
     el.dataset.zone=z.id;

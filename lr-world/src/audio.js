@@ -1,12 +1,48 @@
-// WebAudio 合成音效与柔和手账绘本背景音乐：零外部资源
+// WebAudio 统一音频总线：
+//   - 3 组原创循环 MP3 BGM（首屏仅加载 morning，其余空闲后台预加载）
+//   - 双通道交叉淡入淡出（deckGain）+ 独立让位压低总线（bgmDuckGain）+ 总静音/前后台（master）
+//   - 教程/导览锁歌隔离 + 1.5s 漫游停留防抖 + 高光音效/球场氛围自动压低让位
+//   - 兼容原有全部 sfx / taoduAmbience / taoduCheer / duckBgm 接口，MP3 加载失败时优雅回退合成音乐盒
+import { createAudioDirector } from './audioDirector.js';
+
+const MASTER_ON_GAIN = 0.8;
+const BGM_BASE_GAIN = 0.24;
+const CROSSFADE_SEC = 1.4;
+
+const BGM_URLS = {
+  morning: new URL('./assets/bgm/park_morning.mp3', import.meta.url),
+  memoir: new URL('./assets/bgm/park_memoir.mp3', import.meta.url),
+  meadow: new URL('./assets/bgm/park_meadow.mp3', import.meta.url),
+};
+
+const director = createAudioDirector({
+  dwellMs: 1500,
+  modalDuck: 0.55,
+  cheerDuck: 0.26,
+  stingerDuck: 0.45,
+});
+
 let ctx = null;
 let enabled = true;
+let pageHidden = false;
 let master = null;
-let bgmGain = null;
-let bgmTimer = null;
-let bgmStep = 0;
+let bgmDuckGain = null;
+let activeDeck = null; // { key, source, gain }
+let retiringDecks = new Set();
+let bgmBuffers = new Map();
+let bgmLoading = new Map();
+let switchSeq = 0;
+let currentDuckTarget = 1;
+let duckTimer = null;
+let scheduledDuckAt = null;
+let prefetchTimer = null;
+let prefetchStarted = false;
+let desiredTrack = 'morning';
+let fallbackTimer = null;
+let fallbackStep = 0;
+let fallbackActive = false;
 
-// 温暖治愈系五声音乐盒 + 柔和木管和弦（C大调五声，约 76 BPM）
+// 仅在 MP3 加载/解码全部失败时作为兜底的柔和五声音乐盒
 const BGM_MELODY = [
   523.25, 0, 659.25, 783.99, 659.25, 0, 587.33, 523.25,
   440.00, 0, 523.25, 659.25, 587.33, 0, 392.00, 0,
@@ -20,12 +56,26 @@ const BGM_BASS = [
   196.00, 0, 0, 0, 261.63, 0, 0, 0,
 ];
 
-function playBgmTick() {
-  if (!ctx || !enabled || !bgmGain) return;
-  const t = ctx.currentTime;
-  const idx = bgmStep % BGM_MELODY.length;
-  bgmStep++;
+function ensureNodes() {
+  if (!ctx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    ctx = new AC();
+    master = ctx.createGain();
+    master.gain.value = enabled && !pageHidden ? MASTER_ON_GAIN : 0;
+    master.connect(ctx.destination);
+    bgmDuckGain = ctx.createGain();
+    bgmDuckGain.gain.value = currentDuckTarget;
+    bgmDuckGain.connect(master);
+  }
+  return true;
+}
 
+function playFallbackTick() {
+  if (!ctx || !enabled || pageHidden || !bgmDuckGain) return;
+  const t = ctx.currentTime;
+  const idx = fallbackStep % BGM_MELODY.length;
+  fallbackStep++;
   const mel = BGM_MELODY[idx];
   if (mel > 0) {
     const o = ctx.createOscillator();
@@ -33,14 +83,13 @@ function playBgmTick() {
     o.type = 'sine';
     o.frequency.setValueAtTime(mel, t);
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.16, t + 0.03);
+    g.gain.linearRampToValueAtTime(0.16 * BGM_BASE_GAIN, t + 0.03);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.68);
     o.connect(g);
-    g.connect(bgmGain);
+    g.connect(bgmDuckGain);
     o.start(t);
     o.stop(t + 0.72);
   }
-
   const bass = BGM_BASS[idx];
   if (bass > 0) {
     const ob = ctx.createOscillator();
@@ -48,63 +97,319 @@ function playBgmTick() {
     ob.type = 'triangle';
     ob.frequency.setValueAtTime(bass, t);
     gb.gain.setValueAtTime(0.0001, t);
-    gb.gain.linearRampToValueAtTime(0.11, t + 0.08);
+    gb.gain.linearRampToValueAtTime(0.11 * BGM_BASE_GAIN, t + 0.08);
     gb.gain.exponentialRampToValueAtTime(0.0001, t + 1.45);
     ob.connect(gb);
-    gb.connect(bgmGain);
+    gb.connect(bgmDuckGain);
     ob.start(t);
     ob.stop(t + 1.5);
   }
 }
 
-export function startBgm() {
-  if (!ctx || !enabled) return;
-  if (!bgmGain) {
-    bgmGain = ctx.createGain();
-    bgmGain.gain.value = 0.22;
-    bgmGain.connect(master);
+function startFallbackBgm() {
+  if (fallbackTimer || !ctx || !enabled || pageHidden) return;
+  fallbackActive = true;
+  fallbackTimer = setInterval(playFallbackTick, 395);
+}
+
+function stopFallbackBgm() {
+  fallbackActive = false;
+  if (fallbackTimer) {
+    clearInterval(fallbackTimer);
+    fallbackTimer = null;
   }
-  if (bgmTimer) return;
-  bgmTimer = setInterval(playBgmTick, 395);
+}
+
+function rampDuckTo(factor, rampSec = 0.25) {
+  const safe = Math.max(0.05, Math.min(1, factor));
+  currentDuckTarget = safe;
+  if (!ctx || !bgmDuckGain) return;
+  const now = ctx.currentTime;
+  try {
+    bgmDuckGain.gain.cancelScheduledValues(now);
+    bgmDuckGain.gain.setValueAtTime(Math.max(0.0001, bgmDuckGain.gain.value), now);
+    bgmDuckGain.gain.linearRampToValueAtTime(safe, now + rampSec);
+  } catch {
+    bgmDuckGain.gain.value = safe;
+  }
+}
+
+function scheduleDuckRefresh(nowMs = Date.now()) {
+  const nextAt = director.nextDuckChangeAt(nowMs);
+  if (nextAt === null) {
+    if (duckTimer) {
+      clearTimeout(duckTimer);
+      duckTimer = null;
+    }
+    scheduledDuckAt = null;
+    return;
+  }
+  if (scheduledDuckAt === nextAt && duckTimer) return;
+  if (duckTimer) {
+    clearTimeout(duckTimer);
+    duckTimer = null;
+  }
+  scheduledDuckAt = nextAt;
+  const waitMs = Math.max(40, nextAt - nowMs + 25);
+  duckTimer = setTimeout(() => {
+    duckTimer = null;
+    scheduledDuckAt = null;
+    applyDuckNow(Date.now(), 0.75);
+  }, waitMs);
+}
+
+function applyDuckNow(nowMs = Date.now(), releaseSec = 0.65) {
+  const next = director.computeDuckFactor(nowMs);
+  const rampSec = next < currentDuckTarget ? 0.18 : releaseSec;
+  if (Math.abs(next - currentDuckTarget) > 0.005) {
+    rampDuckTo(next, rampSec);
+  }
+  scheduleDuckRefresh(nowMs);
+}
+
+function loadBgmBuffer(key) {
+  if (bgmBuffers.has(key)) return Promise.resolve(bgmBuffers.get(key));
+  if (bgmLoading.has(key)) return bgmLoading.get(key);
+  const url = BGM_URLS[key];
+  if (!url || !ctx) return Promise.resolve(null);
+  const p = fetch(url)
+    .then((res) => {
+      if (!res.ok) throw new Error(`BGM HTTP ${res.status}`);
+      return res.arrayBuffer();
+    })
+    .then((ab) => ctx.decodeAudioData(ab))
+    .then((buf) => {
+      bgmBuffers.set(key, buf);
+      bgmLoading.delete(key);
+      return buf;
+    })
+    .catch(() => {
+      bgmLoading.delete(key);
+      return null;
+    });
+  bgmLoading.set(key, p);
+  return p;
+}
+
+function schedulePrefetchOthers() {
+  if (prefetchStarted || prefetchTimer || !enabled || pageHidden) return;
+  prefetchStarted = true;
+  prefetchTimer = setTimeout(() => {
+    prefetchTimer = null;
+    if (!ctx || !enabled || pageHidden) {
+      prefetchStarted = false;
+      return;
+    }
+    void loadBgmBuffer('memoir').then(() => {
+      if (ctx && enabled && !pageHidden) void loadBgmBuffer('meadow');
+    });
+  }, 2400);
+}
+
+function retireDeck(deck, fadeSec = CROSSFADE_SEC) {
+  if (!deck || !ctx) return;
+  retiringDecks.add(deck);
+  const now = ctx.currentTime;
+  const dur = Math.max(0.05, fadeSec);
+  try {
+    deck.gain.gain.cancelScheduledValues(now);
+    deck.gain.gain.setValueAtTime(Math.max(0, deck.gain.gain.value), now);
+    deck.gain.gain.linearRampToValueAtTime(0, now + dur);
+    deck.source.stop(now + dur + 0.06);
+  } catch {
+    try { deck.source.stop(); } catch {}
+    try { deck.source.disconnect(); } catch {}
+    try { deck.gain.disconnect(); } catch {}
+    retiringDecks.delete(deck);
+  }
+}
+
+function activateDeck(key, buffer, fadeSec = CROSSFADE_SEC) {
+  if (!ctx || !bgmDuckGain || !buffer) return;
+  stopFallbackBgm();
+  if (activeDeck?.key === key) return;
+
+  const prev = activeDeck;
+  const source = ctx.createBufferSource();
+  const gain = ctx.createGain();
+  source.buffer = buffer;
+  source.loop = true;
+  const now = ctx.currentTime;
+  gain.gain.setValueAtTime(0, now);
+  gain.gain.linearRampToValueAtTime(BGM_BASE_GAIN, now + Math.max(0.08, fadeSec));
+  source.connect(gain);
+  gain.connect(bgmDuckGain);
+
+  const deck = { key, source, gain };
+  source.onended = () => {
+    try { source.disconnect(); } catch {}
+    try { gain.disconnect(); } catch {}
+    retiringDecks.delete(deck);
+    if (activeDeck === deck) activeDeck = null;
+  };
+  source.start(now);
+  activeDeck = deck;
+
+  if (prev) retireDeck(prev, fadeSec);
+  schedulePrefetchOthers();
+}
+
+function switchToBgm(key, fadeSec = CROSSFADE_SEC) {
+  desiredTrack = key;
+  if (!ctx || !enabled || pageHidden) return;
+  if (activeDeck?.key === key) {
+    switchSeq++;
+    return;
+  }
+  const mySeq = ++switchSeq;
+  const cached = bgmBuffers.get(key);
+  if (cached) {
+    activateDeck(key, cached, fadeSec);
+    return;
+  }
+  void loadBgmBuffer(key).then((buf) => {
+    if (mySeq !== switchSeq || !ctx || !enabled || pageHidden) return;
+    if (buf) {
+      activateDeck(key, buf, fadeSec);
+    } else if (!activeDeck) {
+      startFallbackBgm();
+    }
+  });
+}
+
+function stopAllDecks(fadeSec = 0.2) {
+  switchSeq++;
+  stopFallbackBgm();
+  if (activeDeck) {
+    const d = activeDeck;
+    activeDeck = null;
+    retireDeck(d, fadeSec);
+  }
+}
+
+export function startBgm(trackKey) {
+  if (!ctx || !enabled || pageHidden) return;
+  const target = trackKey || desiredTrack || director.getCurrentTrack() || 'morning';
+  switchToBgm(target, activeDeck ? CROSSFADE_SEC : 0.9);
 }
 
 export function stopBgm() {
-  if (bgmTimer) {
-    clearInterval(bgmTimer);
-    bgmTimer = null;
-  }
+  stopAllDecks(0.2);
 }
 
 export function duckBgm(factor = 0.35) {
-  if (!ctx || !bgmGain) return;
-  bgmGain.gain.cancelScheduledValues(ctx.currentTime);
-  bgmGain.gain.linearRampToValueAtTime(0.22 * factor, ctx.currentTime + 0.2);
+  director.setManualDuck(factor);
+  applyDuckNow(Date.now(), 0.22);
+}
+
+export function syncMusicContext({ zoneId = 'entrance', locked = false, modalOpen = false, immediate = false } = {}) {
+  const now = Date.now();
+  const res = director.evaluate({ zoneId, locked, modalOpen, immediate, now });
+  desiredTrack = res.track;
+  if (ctx && enabled && !pageHidden) {
+    if (res.changed || !activeDeck) {
+      switchToBgm(res.track, immediate ? 1.1 : CROSSFADE_SEC);
+    }
+    applyDuckNow(now, 0.55);
+  }
+  return res;
+}
+
+export function setAudioHidden(hidden) {
+  const next = Boolean(hidden);
+  if (pageHidden === next) return;
+  pageHidden = next;
+  if (!ctx || !master) return;
+  if (next) {
+    try {
+      const now = ctx.currentTime;
+      master.gain.cancelScheduledValues(now);
+      master.gain.setValueAtTime(Math.max(0, master.gain.value), now);
+      master.gain.linearRampToValueAtTime(0, now + 0.12);
+    } catch {
+      master.gain.value = 0;
+    }
+    setTimeout(() => {
+      if (pageHidden && ctx && ctx.state === 'running') {
+        void ctx.suspend().catch(() => {});
+      }
+    }, 150);
+  } else if (enabled) {
+    void ctx.resume().then(() => {
+      if (pageHidden || !enabled || !master) return;
+      const now = ctx.currentTime;
+      master.gain.cancelScheduledValues(now);
+      master.gain.setValueAtTime(Math.max(0, master.gain.value), now);
+      master.gain.linearRampToValueAtTime(MASTER_ON_GAIN, now + 0.35);
+      if (!activeDeck) startBgm(desiredTrack);
+      applyDuckNow(Date.now(), 0.45);
+    }).catch(() => {});
+  }
 }
 
 export function initAudio() {
-  if (!ctx) {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    ctx = new AC();
-    master = ctx.createGain(); master.gain.value = enabled ? 0.8 : 0; master.connect(ctx.destination);
+  if (!ensureNodes()) return;
+  if (enabled && !pageHidden) {
+    if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
+    try {
+      const now = ctx.currentTime;
+      master.gain.cancelScheduledValues(now);
+      master.gain.setValueAtTime(MASTER_ON_GAIN, now);
+    } catch {
+      master.gain.value = MASTER_ON_GAIN;
+    }
+    startBgm(desiredTrack);
   }
-  if (ctx.state === 'suspended') ctx.resume();
-  if (enabled) startBgm();
 }
+
 export function setSound(on) {
-  enabled = on;
-  if (master) master.gain.value = on ? 0.8 : 0;
-  if (on) {
-    if (ctx && ctx.state === 'suspended') ctx.resume();
-    startBgm();
+  enabled = Boolean(on);
+  if (master && ctx) {
+    const now = ctx.currentTime;
+    try {
+      master.gain.cancelScheduledValues(now);
+      master.gain.setValueAtTime(Math.max(0, master.gain.value), now);
+      master.gain.linearRampToValueAtTime(enabled && !pageHidden ? MASTER_ON_GAIN : 0, now + 0.12);
+    } catch {
+      master.gain.value = enabled && !pageHidden ? MASTER_ON_GAIN : 0;
+    }
+  }
+  if (enabled) {
+    if (!ensureNodes()) return;
+    if (!pageHidden) {
+      if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
+      startBgm(desiredTrack);
+    }
   } else {
+    fadeTaoduCheer();
+    director.setAmbience(false, 0);
+    if (stadiumBed && ctx) {
+      stadiumBed.target = 0;
+      stadiumBed.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.08);
+    }
     stopBgm();
   }
 }
+
 export function soundOn() { return enabled; }
 
+export function getAudioDebugState() {
+  return {
+    enabled,
+    pageHidden,
+    ctxState: ctx?.state || 'none',
+    activeTrack: activeDeck?.key || null,
+    desiredTrack,
+    directorTrack: director.getCurrentTrack(),
+    pendingTrack: director.getPendingTrack(),
+    duckTarget: Number(currentDuckTarget.toFixed(3)),
+    cachedTracks: [...bgmBuffers.keys()],
+    fallbackActive,
+  };
+}
+
 function tone(type, f0, f1, dur, vol = 0.1, delay = 0) {
-  if (!ctx || !enabled) return;
+  if (!ctx || !enabled || pageHidden) return;
   const t = ctx.currentTime + delay;
   const o = ctx.createOscillator(), g = ctx.createGain();
   o.type = type;
@@ -116,8 +421,9 @@ function tone(type, f0, f1, dur, vol = 0.1, delay = 0) {
   o.connect(g); g.connect(master);
   o.start(t); o.stop(t + dur + 0.02);
 }
+
 function noise(dur, vol = 0.1, freq = 1200, q = 0.8, delay = 0, type = 'bandpass') {
-  if (!ctx || !enabled) return;
+  if (!ctx || !enabled || pageHidden) return;
   const t = ctx.currentTime + delay;
   const len = Math.floor(ctx.sampleRate * dur);
   const buf = ctx.createBuffer(1, len, ctx.sampleRate);
@@ -128,6 +434,13 @@ function noise(dur, vol = 0.1, freq = 1200, q = 0.8, delay = 0, type = 'bandpass
   const g = ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   src.connect(f); f.connect(g); g.connect(master);
   src.start(t);
+}
+
+function pulseStingerDuck(durationMs = 1350) {
+  if (!enabled || pageHidden) return;
+  const now = Date.now();
+  director.triggerStinger(now, durationMs);
+  applyDuckNow(now, 0.7);
 }
 
 export const sfx = {
@@ -147,6 +460,7 @@ export const sfx = {
   kick() { tone('sine', 160, 50, 0.16, 0.25); noise(0.05, 0.2, 1800, 1); },
   net() { noise(0.35, 0.12, 500, 0.6, 0, 'lowpass'); tone('sine', 120, 70, 0.2, 0.1); },
   cheer() {
+    pulseStingerDuck(1700);
     noise(1.6, 0.09, 1100, 0.4);
     [0, 0.15, 0.3].forEach((d, i) => tone('triangle', 520 + i * 130, 660 + i * 130, 0.18, 0.06, d));
   },
@@ -177,6 +491,7 @@ export const sfx = {
     noise(0.32, 0.075, 4200, 0.52, 0.06);
   },
   championshipLanding() {
+    pulseStingerDuck(2200);
     tone('sine', 158, 42, 0.26, 0.31);
     noise(0.17, 0.25, 820, 0.7);
     for (const delay of [0.025, 0.14]) {
@@ -196,7 +511,7 @@ export const sfx = {
     tone('sine', 420, 620, 0.22, 0.07, 0.06);
   },
   treasure() {
-    // 治愈系手绘寻宝五声上行琶音
+    pulseStingerDuck(1200);
     [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
       tone('triangle', f, f * 1.01, 0.36, 0.09, i * 0.075);
       tone('sine', f * 2, null, 0.24, 0.035, i * 0.075 + 0.02);
@@ -236,6 +551,7 @@ export const sfx = {
     });
   },
   fanfare() {
+    pulseStingerDuck(1300);
     [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
       tone('triangle', f, f * 1.01, 0.42, 0.10, i * 0.07);
       tone('sine', f * 2, null, 0.30, 0.04, i * 0.07 + 0.02);
@@ -247,7 +563,6 @@ export const sfx = {
     tone('sine', base * 1.5, base * 2.0, 0.24, 0.08, 0.07);
   },
   trainWhistle() {
-    // 暖木玩具小火车双音汽笛
     tone('triangle', 440, 446, 0.22, 0.085);
     tone('sine', 554.37, 560, 0.22, 0.06);
     tone('triangle', 440, 434, 0.34, 0.09, 0.28);
@@ -258,6 +573,7 @@ export const sfx = {
     tone('triangle', 560 + step * 28, 240, 0.032, 0.065);
   },
   boxPop() {
+    pulseStingerDuck(1200);
     tone('sine', 175, 660, 0.24, 0.16);
     [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
       tone('sine', freq, null, 0.55, 0.055, 0.06 + i * 0.045);
@@ -295,12 +611,13 @@ export const sfx = {
     tone('sine', f * 2, null, 0.30, 0.03, 0.02);
   },
   schoolBell() {
-    [0, 0.14, 0.28, 0.42].forEach((d, i) => {
+    [0, 0.14, 0.28, 0.42].forEach((d) => {
       tone('sine', 1174.66, 1168, 0.36, 0.075, d);
       tone('triangle', 1760, null, 0.22, 0.03, d + 0.02);
     });
   },
   taoduApplause(level, duration = 1.2) {
+    pulseStingerDuck(Math.max(1000, duration * 1000));
     for (let i = 0; i < Math.ceil(duration * 15); i++) {
       const delay = i / 15 + Math.random() * 0.045;
       const swell = 0.40 + 0.60 * Math.sin(Math.PI * Math.min(1, delay / duration));
@@ -317,16 +634,17 @@ export const sfx = {
 };
 
 let stadiumBed;
+// 改用 MP3 兼容旧版 iPhone Safari / 微信 WebView
 const standsUrls = [
-  new URL('./assets/taodu/goal.ogg', import.meta.url),
-  new URL('./assets/taodu/ovation.ogg', import.meta.url),
+  new URL('./assets/taodu/goal.mp3', import.meta.url),
+  new URL('./assets/taodu/ovation.mp3', import.meta.url),
 ];
 const standsBuffers = [];
 let standsLoading = false;
 let standsVoice;
 
 function loadStands() {
-  if (standsLoading) return;
+  if (standsLoading || !ctx) return;
   standsLoading = true;
   Promise.all(
     standsUrls.map(async (url, i) => {
@@ -340,21 +658,30 @@ function loadStands() {
 }
 
 export function fadeTaoduCheer() {
+  director.clearCheer();
+  applyDuckNow(Date.now(), 0.75);
   if (!standsVoice || !ctx) return;
   const { source, gain } = standsVoice;
-  gain.gain.setTargetAtTime(0, ctx.currentTime, 0.037);
-  source.stop(ctx.currentTime + 0.17);
+  try {
+    gain.gain.setTargetAtTime(0, ctx.currentTime, 0.037);
+    source.stop(ctx.currentTime + 0.17);
+  } catch {}
   standsVoice = null;
 }
 
 export function taoduCheer(level, champions = false) {
-  if (!ctx || !enabled) return;
+  if (!ctx || !enabled || pageHidden) return;
   const buffer = standsBuffers[champions ? 1 : 0];
   if (!buffer) {
     sfx.taoduApplause(level);
     return;
   }
   fadeTaoduCheer();
+  const durMs = Math.min(6000, Math.max(1800, Math.round(buffer.duration * 1000)));
+  const nowMs = Date.now();
+  director.triggerCheer(nowMs, durMs);
+  applyDuckNow(nowMs, 0.8);
+
   const source = ctx.createBufferSource();
   const gain = ctx.createGain();
   source.buffer = buffer;
@@ -362,15 +689,22 @@ export function taoduCheer(level, champions = false) {
   source.connect(gain);
   gain.connect(master);
   source.onended = () => {
-    source.disconnect();
-    gain.disconnect();
-    if (standsVoice?.source === source) standsVoice = null;
+    try { source.disconnect(); } catch {}
+    try { gain.disconnect(); } catch {}
+    if (standsVoice?.source === source) {
+      standsVoice = null;
+      director.clearCheer();
+      applyDuckNow(Date.now(), 0.85);
+    }
   };
   source.start();
   standsVoice = { source, gain };
 }
 
 export function taoduAmbience(active, intensity = 0) {
+  director.setAmbience(Boolean(active && enabled && !pageHidden), intensity);
+  applyDuckNow(Date.now(), 0.65);
+
   if (!ctx || (!stadiumBed && (!active || !enabled))) return;
   if (active && enabled && !standsLoading) loadStands();
   if (!active) fadeTaoduCheer();
@@ -396,7 +730,7 @@ export function taoduAmbience(active, intensity = 0) {
     source.start();
     stadiumBed = { gain, target: 0 };
   }
-  const target = active && enabled ? 0.035 + 0.045 * intensity : 0;
+  const target = active && enabled && !pageHidden ? 0.035 + 0.045 * intensity : 0;
   if (stadiumBed.target !== target) {
     stadiumBed.target = target;
     stadiumBed.gain.gain.setTargetAtTime(target, ctx.currentTime, 0.18);

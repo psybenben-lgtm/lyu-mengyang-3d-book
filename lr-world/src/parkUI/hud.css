@@ -17,7 +17,7 @@
   --pk-ring:0 3px 8px #113d383d;
 }
 
-/* 左右两侧独立排版。奖励紧接站名，交互热区仅落在按钮上。 */
+/* 左右两侧独立排版。奖励紧接导览，交互热区仅落在按钮上。 */
 body .expo-hud .hud-top {
   top:var(--pk-top); left:var(--pk-edge); right:var(--pk-right);
   align-items:flex-start;
@@ -27,7 +27,7 @@ body .expo-hud :is(.hud-top-right,.hud-top-left,.hud-social-group) {
   display:flex; gap:var(--pk-gap); flex-wrap:nowrap; pointer-events:none;
 }
 body .expo-hud .hud-top-right {
-  position:absolute; top:0; right:0; padding-right:calc(var(--pk-tool) + var(--pk-gap));
+  position:absolute; top:0; right:0; padding-right:0;
 }
 body .expo-hud :is(.hud-top-left,.hud-top-right) button,body #sound-btn,
 body button.mini-sticker-btn {
@@ -43,12 +43,13 @@ body .expo-hud :is(.hud-top-left,.hud-top-right) button,body #sound-btn {
   white-space:nowrap; pointer-events:auto;
 }
 body #sound-btn { position:fixed; right:var(--pk-right); top:var(--pk-top); z-index:35 }
+body:has(.expo-hud.visible) #sound-btn {visibility:hidden}
 body .expo-hud .hud-top svg,body #sound-btn svg { width:61%; height:61% }
 body .expo-hud .hud-top svg[stroke] { stroke:currentColor }
 body .expo-hud .hud-labeled-btn span:not(.hud-btn-badge) { display:none }
 body #sound-btn path:not(.mute-slash) { stroke:currentColor }
 body #sound-btn path[fill] { fill:currentColor }
-body .expo-hud .hud-top :is(#pk-guide-btn,#btn-overview-mode,#btn-hud-zone-info) {
+body .expo-hud .hud-top :is(#pk-guide-btn,#btn-overview-mode) {
   width:auto; padding:0 16px 0 10px;
 }
 body .expo-hud .hud-top :is(#pk-guide-btn,#btn-overview-mode),
@@ -66,17 +67,26 @@ body .expo-hud #pk-guide-btn img {
   width:calc(var(--pk-tool) + 2px); height:calc(var(--pk-tool) - 1px);
   transform:translateY(-3px) rotate(-5deg); filter:drop-shadow(0 2px 2px #16332680); z-index:1;
 }
-body .expo-hud #btn-overview-mode svg { width:calc(var(--pk-tool) * .56) }
-body .expo-hud #pk-guide-btn[aria-expanded=true] { filter:brightness(.87); transform:translateY(2px) }
-body .expo-hud .hud-top #btn-hud-zone-info { padding-left:6px; padding-right:13px; gap:6px }
-#btn-hud-zone-info img { width:calc(var(--pk-tool) - 10px); height:calc(var(--pk-tool) - 10px); object-fit:contain }
-#btn-hud-zone-info span { display:grid; text-align:left; gap:3px }
-#btn-hud-zone-info strong { font-size:calc(var(--pk-type) - 1px); color:#473220; font-weight:800 }
-#btn-hud-zone-info small { font-size:.75em; font-weight:700; color:#276754; letter-spacing:.075em }
-#btn-hud-zone-info small::after {
-  content:""; display:inline-block; width:.4em; height:.4em; margin-left:5px;
-  border:solid currentColor; border-width:2px 2px 0 0; transform:translateY(-.08em) rotate(45deg);
+/* 两个方向用同一个固定槽位，避免换状态后其余按钮横跳。 */
+body .expo-hud .hud-top #btn-overview-mode {
+  min-width:calc(var(--pk-tool) * 2.72);
+  padding:0 16px 0 12px; gap:7px;
+  font-size:clamp(18px,2.25vh,23px); font-weight:850;
+  border:2px solid #fff2ca;
+  color:#fffbe8; background:linear-gradient(#2eaa8c,#137762);
+  box-shadow:inset 0 2px 3px #ffffff4a,0 0 0 2px #156455,0 4px 0 1px #134d40,0 7px 10px #2543224d;
+  text-shadow:0 1px 2px #1c423aa1;
 }
+body:not(.pk-overview) .expo-hud .hud-top #btn-overview-mode {
+  background:linear-gradient(#ffedac,#ffc55d); color:#5b330f;
+  border-color:#fff6cf; text-shadow:0 1px #fff5ce;
+  box-shadow:inset 0 2px 2px #fff8dc,0 0 0 2px #ad691e,0 4px 0 1px #98501c,0 7px 10px #66360947;
+}
+body .expo-hud #btn-overview-mode svg { width:calc(var(--pk-tool) * .59); stroke:currentColor }
+body .expo-hud #btn-overview-mode:hover {filter:brightness(1.06); transform:translateY(-1px)}
+body .expo-hud #btn-overview-mode:active {transform:translateY(2px)}
+body .expo-hud #btn-overview-mode:focus-visible {outline:3px solid #133e67;outline-offset:5px}
+body .expo-hud #pk-guide-btn[aria-expanded=true] { filter:brightness(.87); transform:translateY(2px) }
 body .pk-left-stack .ex-reward-hud { position:static; max-width:min(268px,80vw); z-index:auto }
 body .pk-left-stack .ex-reward-pill {
   background:#fffae9; border-color:#bd8645; color:#55371f; box-shadow:0 2px 0 #9f692f,0 4px 8px #68431e33;
@@ -188,9 +198,9 @@ body .world-label-pill.pk-compact span { display:none }
     --pk-edge:max(13px,env(safe-area-inset-left)); --pk-right:max(13px,env(safe-area-inset-right));
     --pk-type:13px; --pk-gap:8px; --pk-tool:39px; --pk-object:72px; --pk-mini:42px; --pk-map-height:34px;
   }
-  body .expo-hud .hud-top :is(#pk-guide-btn,#btn-overview-mode,#btn-hud-zone-info) { padding-inline:5px 10px; gap:3px }
+  body .expo-hud .hud-top :is(#pk-guide-btn,#btn-overview-mode) { padding-inline:5px 10px; gap:3px }
+  body .expo-hud .hud-top #btn-overview-mode {font-size:16px; padding-inline:8px 12px; gap:5px}
   body .expo-hud .hud-top #pk-guide-btn { padding-inline:4px 12px; gap:4px }
-  #btn-hud-zone-info small { font-size:10px }
   body .pk-left-stack .single-pill { font-size:11px; padding-block:2px }
   body .world-labels-layer button.world-label-pill { gap:3px; padding-right:.6em; font-size:13px }
   body .world-labels-layer button.pk-compact { padding:0 }
@@ -201,19 +211,18 @@ body .world-label-pill.pk-compact span { display:none }
 }
 @media(max-width:600px) {
   body .expo-hud .hud-top-left { flex-direction:column; align-items:flex-start; gap:12px }
-  body .expo-hud .hud-top #btn-hud-zone-info { padding-right:10px }
   body .pk-left-stack { gap:10px }
-  body:has(.pk-guide:not([hidden]),.minimap-wrap.visible,.light-popover.open,.zone-info-card.open)
-    :is(#btn-hud-zone-info,.pk-left-stack .ex-reward-hud) { visibility:hidden }
+  body:has(.pk-guide:not([hidden]),.minimap-wrap.visible,.light-popover.open)
+    .pk-left-stack .ex-reward-hud { visibility:hidden }
 }
 @media(max-width:580px) {
   body .expo-hud #btn-overview-mode svg { display:none }
-  body .expo-hud .hud-top #btn-overview-mode { padding-inline:10px }
+  body .expo-hud .hud-top #btn-overview-mode { min-width:76px; padding-inline:10px }
 }
 @media(max-width:380px) {
   :root { --pk-tool:35px; --pk-gap:6px; --pk-edge:max(9px,env(safe-area-inset-left)); --pk-right:max(9px,env(safe-area-inset-right)) }
 }
 @media(max-width:340px) {
   body .expo-hud .hud-top #pk-guide-btn { padding-inline:2px 8px; gap:2px; font-size:13px }
-  body .expo-hud .hud-top #btn-overview-mode { padding-inline:7px }
+  body .expo-hud .hud-top #btn-overview-mode { min-width:63px; padding-inline:7px; font-size:14px }
 }

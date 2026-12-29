@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ACTIVE_DISPLAY_FONT } from '../config/fontTheme.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { canvasTexture } from '../textures.js';
 
@@ -25,7 +26,7 @@ export function cue(parent, text, x, y, z, width) {
   ctx.fillStyle='#fff0cb';ctx.strokeStyle='#967444';ctx.lineWidth=4;
   ctx.beginPath();ctx.roundRect(4,4,376,86,29);ctx.fill();ctx.stroke();
   ctx.fillStyle='#fff0cb';ctx.beginPath();ctx.moveTo(174,85);ctx.lineTo(191,102);ctx.lineTo(209,85);ctx.fill();
-  ctx.fillStyle='#254741';ctx.font='bold 52px "Microsoft YaHei",sans-serif';ctx.textAlign='center';ctx.fillText(text,192,65);
+  ctx.fillStyle='#254741';ctx.font='bold 52px ' + ACTIVE_DISPLAY_FONT;ctx.textAlign='center';ctx.fillText(text,192,65);
   const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:canvasTexture(c),depthWrite:false,toneMapped:false}));
   tag.position.set(x,y,z);tag.scale.set(width,width*104/384,1);parent.add(tag);
   return tag;

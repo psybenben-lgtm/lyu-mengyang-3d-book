@@ -70,11 +70,14 @@ export function frameCrop(camera, bounds, panel, w, h) {
       }
     }
   }
-  // Wide screens: leave the card to the right. Narrow screens: compose below it.
-  const below = panel.left < w * .53 && panel.bottom < h * .6;
-  const x0 = .04, x1 = below ? .96 : panel.left / w - .03;
-  const y0 = (below ? panel.bottom + 10 : panel.top) / h;
-  const y1 = .95;
+  // A centered first-visit dialogue sits below the subject. In landscape
+  // the panel can move to the side, like the optional automatic tour.
+  const centered = Math.abs(panel.left + panel.right - w) < 3;
+  const above = centered && panel.bottom > h * .8;
+  const below = !above && panel.left < w * .53 && panel.bottom < h * .6;
+  const x0 = .04, x1 = below || above ? .96 : panel.left / w - .03;
+  const y0 = above ? .04 : (below ? panel.bottom + 10 : panel.top) / h;
+  const y1 = above ? (panel.top - 10) / h : .95;
   const size = MathUtils.clamp(Math.max((right-left)/(x1-x0), (bottom-top)/Math.max(.2,y1-y0)), .08, 2);
   return {
     x:(left + right)/2 + (.5 - (x0+x1)/2) * size,
@@ -118,12 +121,16 @@ export function createTourLens() {
       stop = { bounds, panel };
       invalidate();
     },
-    end() {
+    end(immediateCamera = null) {
       if (!stop) return;
       stop = null;
       observer?.disconnect();
       dirty = false;
-      moveTo(full, .8);
+      if (immediateCamera) {
+        current = full;
+        duration = elapsed = 0;
+        immediateCamera.clearViewOffset();
+      } else moveTo(full, .8);
     },
     update(camera, dt, width, height) {
       if (!moving() && (!stop || (!dirty && width === w && height === h))) return;

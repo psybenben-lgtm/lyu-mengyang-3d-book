@@ -515,7 +515,7 @@ export const STAGE_FACTORIES = [
     id: 'brand_reserved',
     modular: true,
     create(cfg, ctx) {
-      return new BrandPlazaScene(ctx.scene, ctx.world, cfg.x, cfg.z, cfg);
+      return new BrandPlazaScene(ctx.scene, ctx.world, cfg.x, cfg.z, cfg, ctx.playerStore);
     },
   },
   {

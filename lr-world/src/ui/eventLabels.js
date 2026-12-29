@@ -81,6 +81,7 @@ export class EventLabels {
     this.reduced = matchMedia('(prefers-reduced-motion: reduce)');
     this.layer = document.createElement('div');
     this.layer.className = 'event-label-layer';
+    this.layer.hidden = true;
     this.pins = [];
     for (const {cfg, inst} of stages) {
       const data = entries[cfg.id] ?? inst.story?.data;
@@ -101,6 +102,7 @@ export class EventLabels {
       this.layer.append(pin);
       const landing = document.createElement('i');
       landing.className = 'event-landing';
+      landing.hidden = true;
       landing.setAttribute('aria-hidden','true');
       this.layer.append(landing);
       this.pins.push({cfg, inst, pin, hit, landing, caption:heading.querySelector('p')});

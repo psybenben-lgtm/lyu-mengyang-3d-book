@@ -8,14 +8,14 @@
  --pk-depth:inset 0 2px 2px #ffffff9c,inset 0 -2px 3px #b9803926,0 3px 0 #c6a576,0 5px 10px #57371238;
  --pk-raised:inset 0 2px 3px #ffffff70,inset 0 -3px 4px #18634621,0 4px 0 #398568,0 7px 10px #71451830;
 }
-body .gacha-root :is(.gc-pill,.gc-glass-pill,.gc-act-btn,.gc-arrow-btn,.gc-pack-dot),
-body :is(.ob-card,.qc-sheet,.mb-card,.sh-card,.zone-info-card,.bag-notebook-sheet,.brand-preview-info,.light-popover,.pedestal-sheet) :is(.ob-btn-sec,.sh-btn,.zic-btn-voice,.lp-preset-btn,.qc-act-btn.secondary,.mb-ghost-btn,.mb-exp-btn,.ped-series-tab),
-body .exhibit-nav-layer button,body .sp-roster-pills .sp-pill,body .merch-layout .merch-nav{
+body .gacha-root :is(.gc-glass-pill,.gc-act-btn,.gc-arrow-btn,.gc-pack-dot),
+body :is(.ob-card,.qc-sheet,.mb-card,.sh-card,.bag-notebook-sheet,.brand-preview-info,.light-popover,.pedestal-sheet) :is(.ob-btn-sec,.sh-btn,.lp-preset-btn,.qc-act-btn.secondary,.mb-ghost-btn,.mb-exp-btn,.ped-series-tab),
+body .exhibit-nav-layer button,body .merch-layout .merch-nav{
  box-sizing:border-box;color:var(--pk-ink)!important;border:1px solid #d8bb89!important;background:var(--pk-grain),var(--pk-warm)!important;
  background-blend-mode:soft-light!important;box-shadow:var(--pk-depth)!important;border-radius:24px!important;
  font-weight:750;cursor:pointer;letter-spacing:.02em;text-shadow:none!important;font-family:inherit;
 }
-body .sp-roster-pills .sp-pill.active,body .gacha-root .gc-pack-dot.active{
+body .gacha-root .gc-pack-dot.active{
  background:var(--pk-grain),var(--pk-accent)!important;background-blend-mode:soft-light!important;border-color:#589d7a!important;color:#173e32!important;box-shadow:var(--pk-raised)!important}
 .pk-guide,.pk-tour{pointer-events:auto;position:fixed;top:calc(var(--pk-top) + var(--pk-tool) + 13px);padding:16px;color:var(--pk-ink);box-sizing:border-box;max-height:calc(100dvh - var(--pk-top) - var(--pk-tool) - 35px);overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
 .pk-guide{left:var(--pk-edge);width:min(416px,92vw)}
@@ -91,7 +91,7 @@ body .pk-guide .dock-btn{display:flex;padding:5px 8px;gap:6px;font-size:14px;ali
 .pk-grid img{width:32px;height:32px;object-fit:contain}
 body .minimap-wrap{top:calc(var(--pk-top) + var(--pk-tool) + 14px);left:var(--pk-edge)}
 body .light-popover{top:calc(var(--pk-top) + var(--pk-tool) + 14px);max-height:calc(100dvh - var(--pk-top) - var(--pk-tool) - 34px);overflow:auto;overscroll-behavior:contain;right:var(--pk-right);touch-action:pan-y}
-body .ob-backdrop .ob-card,body .qc-backdrop .qc-sheet,body .mb-backdrop .mb-card,body .sh-backdrop .sh-card,body .zone-info-card.zone-info-card,body .sp-bottom-card.sp-bottom-card,body .brand-logo-preview .brand-preview-layout,body .gacha-root .ped-main-grid{
+body .ob-backdrop .ob-card,body .qc-backdrop .qc-sheet,body .mb-backdrop .mb-card,body .sh-backdrop .sh-card,body .brand-logo-preview .brand-preview-layout,body .gacha-root .ped-main-grid{
  background:var(--pk-grain),var(--pk-paper)!important;background-blend-mode:soft-light!important;color:var(--pk-ink);border-radius:26px!important;
  border:6px solid #82c4a8!important;outline:1.5px dashed #fffae0;outline-offset:-4px;
  box-shadow:0 3px 0 1px #4d9179,0 10px 30px #3d2a1638,inset 0 1px 5px #9b733d44!important
@@ -104,10 +104,10 @@ body .ob-badge:before,body :is(.qc-title,.mb-title,.sh-title):before{content:'';
 .ob-backdrop[data-step="1"]{--pk-illustration:url(./guide.webp)}
 .ob-backdrop[data-step="2"],.qc-sheet{--pk-illustration:url(./ticket.webp)}
 .mb-card{--pk-illustration:url(./envelope.webp)}.sh-card{--pk-illustration:url(./camera.webp)}
-body .ob-card .ob-badge,body .qc-sheet .qc-wallet-pill,body .mb-card .mb-pill,body .zone-info-card .zic-badge,body .qc-sheet .qc-reward-tag{background:#ffedc3;color:#795021;border-color:#ead09d;box-shadow:none}
-body .ob-card .ob-title,body .qc-sheet .qc-title,body .mb-card .mb-title,body .sh-card .sh-title,body .zone-info-card .zic-title,body .sp-bottom-card .sp-name{color:var(--pk-ink);font-weight:850;letter-spacing:.02em}
+body .ob-card .ob-badge,body .qc-sheet .qc-wallet-pill,body .mb-card .mb-pill,body .qc-sheet .qc-reward-tag{background:#ffedc3;color:#795021;border-color:#ead09d;box-shadow:none}
+body .ob-card .ob-title,body .qc-sheet .qc-title,body .mb-card .mb-title,body .sh-card .sh-title{color:var(--pk-ink);font-weight:850;letter-spacing:.02em}
 body .ob-card .ob-desc{color:#755943;line-height:1.7}
-body .qc-sheet .qc-go-gacha-btn,body .ob-card .ob-btn-cta,body .qc-sheet .qc-act-btn:not(.secondary,.gray-tag,.done-tag),body .mb-card .mb-submit-btn:not(:disabled),body .sh-card .sh-btn-primary,body .zone-info-card .zic-btn-next,body .sp-bottom-card .sp-confirm-btn,body .brand-logo-preview .brand-preview-vote:not(:disabled),body .gacha-root :is(.gc-draw-cta,.gc-act-btn.primary,.gc-pack-confirm-btn),body .merch-layout .merch-hd{
+body .qc-sheet .qc-go-gacha-btn,body .ob-card .ob-btn-cta,body .qc-sheet .qc-act-btn:not(.secondary,.gray-tag,.done-tag),body .mb-card .mb-submit-btn:not(:disabled),body .sh-card .sh-btn-primary,body .brand-logo-preview .brand-preview-vote:not(:disabled),body .gacha-root :is(.gc-act-btn.primary,.gc-pack-confirm-btn),body .merch-layout .merch-hd{
  background:var(--pk-grain),linear-gradient(#77cbae,#49a484)!important;background-blend-mode:soft-light!important;
  border:1px solid #428d72!important;border-radius:24px!important;box-shadow:var(--pk-raised)!important;
  color:#fffef2!important;text-shadow:0 1px 2px #285d4c88!important;font-weight:800
@@ -115,15 +115,13 @@ body .qc-sheet .qc-go-gacha-btn,body .ob-card .ob-btn-cta,body .qc-sheet .qc-act
 body .qc-sheet .qc-go-gacha-btn{border-radius:18px!important}
 body .qc-sheet :is(.qc-go-title,.qc-go-sub){color:#fffef2}
 body .qc-sheet .qc-go-arrow{color:var(--pk-green);background:#fff9e3}
-body .qc-sheet :is(.qc-section,.qc-row),body .mb-card :is(.mb-status-bar,.mb-composer),body .zone-info-card .zic-box{background:#fffaf0b5!important;border-color:#ead6af!important;box-shadow:none}
+body .qc-sheet :is(.qc-section,.qc-row),body .mb-card :is(.mb-status-bar,.mb-composer){background:#fffaf0b5!important;border-color:#ead6af!important;box-shadow:none}
 body .qc-sheet .qc-section-head{background:#f1dfbc;color:var(--pk-ink)}
 body .qc-sheet .qc-section-title,body .qc-sheet .qc-row-name{color:#5d4129}
 body .qc-sheet .qc-scroll,body .mb-card .mb-player-view,body .sh-card .sh-poster-wrap{min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-color:#d6bd93 transparent;scrollbar-width:thin}
 body .mb-card .mb-textarea,body .mb-card .mb-zone-select{background:#fffdf6;border:1px solid #d9c5a0;border-radius:14px;box-shadow:inset 0 2px 4px #9573441f;color:var(--pk-ink)}
-body .zone-info-card.zone-info-card{top:calc(var(--pk-top) + var(--pk-tool) + 14px);right:var(--pk-right);max-height:calc(100dvh - var(--pk-top) - var(--pk-tool) - 32px);overflow:auto;touch-action:pan-y}
-body :is(.qc-sheet,.mb-card,.ob-card,.sh-card,.zone-info-card,.bag-notebook-sheet,.pedestal-sheet,.brand-preview-layout) :is(.ob-close,.mb-close,.sh-close,.qc-close,.zic-close,.ped-close,.brand-preview-close){
+body :is(.qc-sheet,.mb-card,.ob-card,.sh-card,.bag-notebook-sheet,.pedestal-sheet,.brand-preview-layout) :is(.ob-close,.mb-close,.sh-close,.qc-close,.ped-close,.brand-preview-close){
  background:var(--pk-warm);border:1px solid #dac19c;box-shadow:var(--pk-depth);color:#795333;border-radius:50%;width:34px;height:34px;z-index:3}
-body .gacha-root #gc-btn-exit-bottom{display:inline-flex}
 body .gacha-root .gc-select-title,body .gacha-root .gc-select-sub{color:var(--pk-ink);text-shadow:0 2px 0 #fff9e6}
 body .gacha-root .gc-select-header{background:var(--pk-paper);padding:7px 21px;border-radius:22px;box-shadow:var(--pk-depth);width:max-content;max-width:82vw}
 body .gacha-root .gc-action-bar,body .gacha-root .gc-pack-dots{padding:5px}
@@ -135,22 +133,20 @@ body .exhibit-letter .letter-layout,body .merch-layout.merch-layout{border-radiu
 body .bag-notebook-modal .bag-slot{border-color:#dbbf8a;background-color:#fff8e2}
 body .merch-layout .merch-copy,body .pedestal-sheet .ped-gallery-col{background-color:#fff6de;border-color:#dbc298;color:var(--pk-ink)}
 body :is(.pk-guide,.pk-tour,.expo-hud) button:active:not(:disabled){filter:brightness(.95);translate:0 1px}
-body :is(.gacha-root,.ob-card,.mb-card,.qc-sheet,.sh-card,.zone-info-card) button:active:not(:disabled){filter:brightness(.94);translate:0 2px;box-shadow:0 1px 0 #926c46!important}
+body :is(.gacha-root,.ob-card,.mb-card,.qc-sheet,.sh-card) button:active:not(:disabled){filter:brightness(.94);translate:0 2px;box-shadow:0 1px 0 #926c46!important}
 body button:focus-visible{outline:3px solid #226c60;outline-offset:3px}
 body .gacha-root .gacha-overlay{background:url(./stand.svg) center/100% 100% no-repeat,radial-gradient(ellipse at 50% 38%,#fffae8a8,#527b65a6 68%,#223b34c9);backdrop-filter:blur(9px)}
 body .gacha-root .gc-select-panel .gc-pack-dots,body .gacha-root .gc-action-bar{background:#56412b38;border:0;box-shadow:none}
 body .gacha-root .gc-reveal-tip{padding:5px 14px;border-radius:16px}
 body .gacha-root .gc-ov-top{left:var(--pk-edge);right:var(--pk-right)}
 body .sh-card .sh-actions .sh-btn-primary{background:var(--pk-accent)!important;box-shadow:var(--pk-raised)!important;color:#183d32!important;border-color:#418b6e!important}
-body .ob-card .ob-dot.active,body .zone-info-card .zic-dot.done{background:var(--pk-green)}
+body .ob-card .ob-dot.active{background:var(--pk-green)}
 body .merch-stall .merch-heading,.merch-layout .merch-info,body .exhibit-letter article .letter-copy{color:var(--pk-ink)}
 body .merch-stall .merch-heading{background:var(--pk-grain),linear-gradient(#fdf2d8,#f7e7c7);background-blend-mode:soft-light;border-bottom:1px dashed #cfa978}
 body .merch-stall .merch-kicker,body .merch-layout .merch-counter,body .exhibit-letter article .letter-index{color:#326b56}
 body .exhibit-letter.year-album[data-layout] article .letter-thumbs button[aria-current=true],body .exhibit-letter article .letter-thumbs button[aria-current=true]{background-color:#498971;border-color:#3a765e;box-shadow:0 3px #306851;color:#fff7e7}
 body .exhibit-letter article .letter-close,body .merch-close.merch-close{background-color:#fff0cd;color:var(--pk-ink);border-color:#d9b882}
-body .sp-top-banner.sp-top-banner{color:var(--pk-ink);background:var(--pk-warm);box-shadow:var(--pk-depth);border-color:#e8ce9d}
 body .bag-notebook-modal .bag-grid{touch-action:pan-y;overscroll-behavior:contain}
-body .zone-info-card.open{z-index:36}
 body:has(.pk-guide:not([hidden]),.minimap-wrap.visible,.light-popover.open) :is(.left-dock-bar,.bag-sticker-btn,.mini-sticker-btn){visibility:hidden}
 @media(max-height:520px),(max-width:740px){
  body :is(.pk-guide,.pk-tour){top:calc(var(--pk-top) + var(--pk-tool) + 10px);padding:10px 12px}
@@ -170,15 +166,6 @@ body:has(.pk-guide:not([hidden]),.minimap-wrap.visible,.light-popover.open) :is(
  body .pk-guide .dock-btn{font-size:12px;padding:2px 7px;min-height:32px}
  .pk-grid img{width:25px;height:25px}
  .pk-actions button{padding:7px 2px;font-size:12px}
- body .zone-info-card.zone-info-card{width:258px;padding:11px}
- body .zone-info-card :is(.zic-title,.zic-sub,.zic-desc,.zic-box){margin:5px 0}
- body .zone-info-card .zic-title{font-size:16px}
- body .zone-info-card .zic-box{padding:4px;display:flex;align-items:center}
- body .zone-info-card .zic-art{width:50px;height:auto}
- body .zic-art img{width:46px}
- body .zone-info-card .zic-meta-pill{font-size:10px;padding:2px 0}
- body .zone-info-card .zic-desc{font-size:12px;line-height:1.5}
- body .zone-info-card .zic-actions button{font-size:11px;padding:7px}
  body .ob-backdrop .ob-card{padding:16px 20px 10px}
  body .ob-card .ob-title{font-size:19px;margin:8px 0}
  body .ob-card .ob-desc{font-size:14px;line-height:1.55;margin:8px 0}
@@ -200,25 +187,19 @@ body:has(.pk-guide:not([hidden]),.minimap-wrap.visible,.light-popover.open) :is(
  body .sh-card .sh-poster-img{max-height:calc(100dvh - 100px)}
  body .sh-card .sh-actions{display:flex;flex-direction:column;gap:9px}
  body .sh-card .sh-actions button{padding:8px}
- body .gacha-root :is(.gc-ov-top,.gacha-closeup-top){top:var(--pk-top);gap:4px;right:var(--pk-right)}
+ body .gacha-root :is(.gc-ov-top){top:var(--pk-top);gap:4px;right:var(--pk-right)}
  body .gacha-root .gc-ov-top>div{gap:5px!important}
- body .gacha-root :is(.gc-glass-pill,.gc-pill,.gc-act-btn){font-size:12px;padding:6px 10px;min-height:30px;gap:4px;white-space:nowrap}
+ body .gacha-root :is(.gc-glass-pill,.gc-act-btn){font-size:12px;padding:6px 10px;min-height:30px;gap:4px;white-space:nowrap}
  body .gacha-root .gc-select-header{top:49px;gap:1px;padding:4px 16px}
  body .gacha-root .gc-select-title{font-size:14px}
  body .gacha-root .gc-select-sub{font-size:11px}
  body .gacha-root .gc-bottom-dock{bottom:max(10px,env(safe-area-inset-bottom));width:calc(100vw - var(--pk-edge) - var(--pk-right));gap:4px}
  body .gacha-root .gc-select-panel{flex-direction:row;gap:10px}
- body .gacha-root :is(.gc-pack-confirm-btn,.gc-draw-cta){padding:8px 14px;font-size:13px;white-space:nowrap}
+ body .gacha-root .gc-pack-confirm-btn{padding:8px 14px;font-size:13px;white-space:nowrap}
  body .gacha-root .gc-pack-dot{padding:6px 9px;font-size:11px}
  body .gacha-root .gc-tear-hint-bar,body .gacha-root .gc-reveal-tip{font-size:11px;padding:3px 10px}
  body .gacha-root .gc-action-bar{padding:2px 5px}
  body .gacha-root .ped-main-grid{max-height:84dvh;overflow:auto}
- body .sp-top-banner.sp-top-banner{top:8px;padding:4px 18px}
- body .sp-top-banner .sp-top-title{font-size:15px}
- body .sp-bottom-card.sp-bottom-card{bottom:10px;padding:6px 12px 9px;max-height:40dvh;overflow-y:auto}
- body .sp-bottom-card .sp-roster-pills{margin-bottom:5px}
- body .sp-bottom-card .sp-bio{font-size:12px}
- body .sp-bottom-card .sp-confirm-btn{font-size:13px;padding:9px 14px}
 }
 @media(max-width:580px){
  body .gacha-root .gc-select-panel{flex-direction:column}
@@ -239,9 +220,7 @@ body .qc-sheet .qc-row .qc-row-name{flex:1;min-width:0;white-space:normal;overfl
 body .qc-sheet .qc-row .qc-row-right{flex-shrink:0}
 body .pk-guide .dock-btn img{flex-shrink:0}
 body .pk-tour,body .pk-guide{z-index:5}
-body .gacha-root .gacha-closeup-top{right:calc(var(--pk-right) + var(--pk-tool) + 10px)}
 body .gacha-root .gc-star-tip{color:#503920;text-shadow:0 1px 1px #ffedc1}
-body .zone-info-card .zic-art img{max-width:100%}
 body .expo-hud .pk-heading button{display:grid;place-items:center;line-height:1;padding:0}
 @media(max-height:520px) and (orientation:landscape){
  body .gacha-root #gc-star-hud{top:42px;transform:translateX(-50%) scale(.68);transform-origin:center top;gap:1px}
@@ -252,7 +231,6 @@ body .expo-hud .pk-heading button{display:grid;place-items:center;line-height:1;
  body .gacha-root .gc-pack-dots button{white-space:nowrap}
  body .gacha-root .gc-pack-confirm-btn{font-size:12px;padding:8px 12px}
  body .gacha-root .gc-tear-hint-bar{white-space:nowrap}
- body .gacha-root .gacha-closeup-row .gc-pill{font-size:11px}
  body .gacha-root .gc-reveal-tip{font-size:11px}
  body .pk-tour .pk-actions button{min-height:32px}
  body .pk-guide .dock-btn{height:34px}
@@ -266,7 +244,6 @@ body .expo-hud .pk-heading button{display:grid;place-items:center;line-height:1;
 @media(max-height:330px){
  body .gacha-root .gc-select-sub{display:none}
  body .gacha-root .gc-star-track{display:none}
- body .gacha-root .gacha-closeup-row .gc-pill{font-size:10px}
 }
 
 

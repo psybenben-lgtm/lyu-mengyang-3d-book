@@ -1,5 +1,6 @@
+import { ACTIVE_DISPLAY_FONT } from '../config/fontTheme.js';
 // Shared printed artwork for the noticeboard, the running lanes and the keepsake.
-const sans = '"Microsoft YaHei", "PingFang SC", sans-serif';
+const sans = ACTIVE_DISPLAY_FONT;
 const ink = '#184a46', coral = '#cc6045', paper = '#fff1d0';
 
 export const TRYOUT_PASS = { id: 'hangzhou_tryout_pass', name: '杭州女足选拔纪念证', category: 'souvenir' };

@@ -1,15 +1,10 @@
-// ============================================================================
-// 入口「宝可梦式 5 选 1 初始小将」轻盈手绘交互控制器（ui/starterPicker.js）
-// 视觉准则：
-//   - 直接复用 main.js 已加载的 5 位真实 3D 模型，在南门拱门正前方 (+Z) 弧形排开面向镜头
-//   - 脚下配极简手绘草垫/软光环，悬停或点击原地跳跃挥手欢呼
-//   - 屏幕底部仅浮现极简手绘风小名片 + 「就决定是你了，出发！」，严禁厚重弹窗
-//   - 选人期间自动通知环园列车在南口平交道口外礼让停靠
-// ============================================================================
+// 五位小将的模型、头像和资料共用同一套选中状态。
 import * as THREE from 'three';
-import { FONT } from '../textures.js';
+import { hangingSign, cushion, boot } from './starterArtwork.js';
+import './starterPicker.css';
 import { sfx } from '../audio.js';
 
+const faces = import.meta.glob('./starterFaces/*.webp', { eager: true, query: '?url', import: 'default' });
 const STARTER_PROFILES = {
   lyu: {
     name: '雪豹小将',
@@ -53,6 +48,49 @@ const ARC_LOCAL_SLOTS = [
   { x:  2.42, z: 2.55 },
 ];
 
+// 三角标跟随角色的世界位置和弹跳，避免相机移动时与头像错位。
+function createSelectionPointer() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 160;
+  canvas.height = 132;
+  const ctx = canvas.getContext('2d');
+  const gold = ctx.createLinearGradient(0, 10, 0, 120);
+  gold.addColorStop(0, '#fff896');
+  gold.addColorStop(.4, '#ffcd2c');
+  gold.addColorStop(1, '#f28c0c');
+  ctx.fillStyle = gold;
+  ctx.strokeStyle = '#fffbea';
+  ctx.lineWidth = 7;
+  ctx.shadowColor = '#90461899';
+  ctx.shadowBlur = 8;
+  ctx.shadowOffsetY = 4;
+  ctx.beginPath();
+  ctx.moveTo(40, 11);
+  ctx.lineTo(120, 11);
+  ctx.quadraticCurveTo(161, 11, 140, 47);
+  ctx.lineTo(99, 103);
+  ctx.quadraticCurveTo(80, 128, 61, 103);
+  ctx.lineTo(20, 47);
+  ctx.quadraticCurveTo(-1, 11, 40, 11);
+  ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.strokeStyle = '#ffffe5cc';
+  ctx.lineCap = 'round';
+  ctx.moveTo(29, 35);
+  ctx.quadraticCurveTo(29, 24, 47, 24);
+  ctx.stroke();
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false,
+  }));
+  sprite.renderOrder = 55;
+  sprite.visible = false;
+  return sprite;
+}
+
 export function createStarterPicker({
   scene,
   playableRoster,
@@ -61,6 +99,8 @@ export function createStarterPicker({
   onConfirmStarter,
 }) {
   let active = false;
+  let guided = false;
+  let picked = false;
   let selectedId = 'lyu';
   let hoveredId = null;
   let elapsed = 0;
@@ -113,189 +153,34 @@ export function createStarterPicker({
     });
   });
 
-  // 极简手绘风格样式（绝无厚重暗色大弹窗）
-  const style = document.createElement('style');
-  style.textContent = `
-    .sp-top-banner {
-      position: fixed;
-      top: max(18px, env(safe-area-inset-top, 18px));
-      left: 50%;
-      transform: translateX(-50%) translateY(-14px);
-      z-index: 54;
-      pointer-events: none;
-      text-align: center;
-      padding: 9px 22px;
-      border-radius: 999px;
-      background: rgba(254, 250, 240, 0.94);
-      border: 2.4px solid #3D352E;
-      box-shadow: 0 4px 0 #3D352E, 0 10px 24px rgba(58, 45, 30, 0.16);
-      font-family: ${FONT};
-      color: #3A312A;
-      opacity: 0;
-      visibility: hidden;
-      transition: opacity 0.28s ease, visibility 0.28s ease, transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-    }
-    .sp-top-banner.visible {
-      opacity: 1;
-      visibility: visible;
-      transform: translateX(-50%) translateY(0);
-    }
-    .sp-top-title {
-      font-size: 19px;
-      letter-spacing: 0.8px;
-      color: #C94D40;
-    }
-    .sp-top-sub {
-      font-size: 12px;
-      color: #776759;
-      margin-top: 2px;
-    }
-
-    .sp-bottom-card {
-      position: fixed;
-      bottom: max(18px, env(safe-area-inset-bottom, 18px));
-      left: 50%;
-      transform: translateX(-50%) translateY(18px);
-      z-index: 54;
-      width: min(560px, calc(100vw - 26px));
-      background: rgba(254, 250, 241, 0.95);
-      background-image:
-        linear-gradient(to right, rgba(212, 202, 186, 0.26) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(212, 202, 186, 0.26) 1px, transparent 1px);
-      background-size: 18px 18px;
-      border: 2.5px solid #3D352E;
-      border-radius: 22px;
-      padding: 12px 16px 14px;
-      box-shadow: 0 5px 0 #3D352E, 0 14px 30px rgba(48, 36, 22, 0.20);
-      font-family: ${FONT};
-      color: #383029;
-      opacity: 0;
-      visibility: hidden;
-      pointer-events: none;
-      transition: opacity 0.28s ease, visibility 0.28s ease, transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-    }
-    .sp-bottom-card.visible {
-      opacity: 1;
-      visibility: visible;
-      pointer-events: auto;
-      transform: translateX(-50%) translateY(0);
-    }
-    .sp-roster-pills {
-      display: flex;
-      gap: 6px;
-      justify-content: center;
-      flex-wrap: wrap;
-      margin-bottom: 10px;
-    }
-    .sp-pill {
-      border: 2px solid #D6C8B0;
-      background: #FFFDF8;
-      color: #5C4F43;
-      border-radius: 999px;
-      padding: 4px 11px;
-      font-family: ${FONT};
-      font-size: 12.5px;
-      cursor: pointer;
-      transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
-    }
-    .sp-pill:hover { transform: translateY(-1px); border-color: #A69276; }
-    .sp-pill.active {
-      border-color: #3D352E;
-      background: #FCE3A2;
-      color: #2B231C;
-      box-shadow: 0 2px 0 #3D352E;
-    }
-    .sp-card-main {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-    }
-    .sp-info {
-      flex: 1;
-      min-width: 0;
-    }
-    .sp-name-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 4px;
-    }
-    .sp-name {
-      font-size: 19px;
-      color: #2E251E;
-    }
-    .sp-tag {
-      font-size: 11.5px;
-      padding: 2px 9px;
-      border-radius: 999px;
-      color: #FFFDF8;
-      background: #E0675A;
-      white-space: nowrap;
-    }
-    .sp-bio {
-      font-size: 13px;
-      line-height: 1.45;
-      color: #625448;
-      font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
-    }
-    .sp-confirm-btn {
-      flex-shrink: 0;
-      border: 2.4px solid #3D352E;
-      background: #E0675A;
-      color: #FFFDF8;
-      border-radius: 999px;
-      padding: 11px 20px;
-      font-family: ${FONT};
-      font-size: 16px;
-      letter-spacing: 0.4px;
-      cursor: pointer;
-      box-shadow: 0 4px 0 #3D352E, 0 6px 14px rgba(224, 103, 90, 0.28);
-      transition: transform 0.14s ease, background 0.14s ease;
-      white-space: nowrap;
-    }
-    .sp-confirm-btn:hover {
-      transform: translateY(-2px);
-      background: #EA7567;
-    }
-    .sp-confirm-btn:active {
-      transform: translateY(1px);
-      box-shadow: 0 2px 0 #3D352E;
-    }
-    @media (max-width: 600px) {
-      .sp-card-main { flex-direction: column; align-items: stretch; gap: 10px; }
-      .sp-confirm-btn { width: 100%; text-align: center; padding: 10px 16px; font-size: 15px; }
-      .sp-top-title { font-size: 16px; }
-    }
-  `;
-  document.head.appendChild(style);
-
+  // 头像和场地小将共用 charId，未选时不显示默认角色的资料或对勾。
   const topBanner = document.createElement('div');
-  topBanner.className = 'sp-top-banner';
   topBanner.id = 'starter-picker-banner';
-  topBanner.innerHTML = `
-    <div class="sp-top-title">✨ 选一位小将搭档出发！</div>
-    <div class="sp-top-sub">点击广场上的 5 位 3D 小将查看介绍，探索途中也可按 C 随时切换</div>
-  `;
+  topBanner.className = 'sp-heading';
+  topBanner.setAttribute('role', 'heading');
+  topBanner.setAttribute('aria-level', '2');
+  topBanner.setAttribute('aria-label', '选一位小将出发吧！');
+  topBanner.innerHTML = hangingSign;
   document.body.appendChild(topBanner);
 
-  const card = document.createElement('div');
-  card.className = 'sp-bottom-card';
+  const card = document.createElement('section');
   card.id = 'starter-picker-card';
+  card.className = 'sp-dock';
+  card.setAttribute('aria-labelledby', 'starter-picker-banner');
   card.innerHTML = `
-    <div class="sp-roster-pills" id="sp-pills">
-      ${slotEntries.map((e) => `<button type="button" class="sp-pill" data-char-id="${e.charId}">${e.profile.name.split('·')[0].trim()}</button>`).join('')}
+    ${cushion}
+    <div class="sp-portraits" role="group" aria-label="选择小将">
+      ${slotEntries.map(({charId,profile}) => `
+        <button type="button" class="sp-pill" data-char-id="${charId}" aria-label="${profile.name}" title="${profile.name}">
+          <img alt="" draggable="false" src="${faces['./starterFaces/' + charId + '.webp']}">
+          <i aria-hidden="true"></i>
+        </button>`).join('')}
     </div>
-    <div class="sp-card-main">
-      <div class="sp-info">
-        <div class="sp-name-row">
-          <span class="sp-name" id="sp-name"></span>
-          <span class="sp-tag" id="sp-tag"></span>
-        </div>
-        <div class="sp-bio" id="sp-bio"></div>
-      </div>
-      <button type="button" class="sp-confirm-btn" id="sp-confirm">就决定是你了，出发！</button>
+    <div class="sp-details" aria-live="polite" aria-atomic="true">
+      <div class="sp-identity"><span id="sp-tag"></span><strong id="sp-name"></strong></div>
+      <p id="sp-bio"></p>
     </div>
+    <button type="button" id="sp-confirm">${boot}<span>一起出发</span></button>
   `;
   card.addEventListener('pointerdown', (e) => e.stopPropagation());
   card.addEventListener('wheel', (e) => e.stopPropagation());
@@ -305,16 +190,24 @@ export function createStarterPicker({
   const tagEl = card.querySelector('#sp-tag');
   const bioEl = card.querySelector('#sp-bio');
   const confirmBtn = card.querySelector('#sp-confirm');
+  const confirmLabel = confirmBtn.querySelector('span');
+  const pointer = createSelectionPointer();
+  padsGroup.add(pointer);
 
   function syncCardUI() {
     const cur = slotEntries.find((e) => e.charId === selectedId) || slotEntries[0];
     if (!cur) return;
-    nameEl.textContent = cur.profile.name;
-    tagEl.textContent = cur.profile.tag;
-    tagEl.style.background = cur.profile.color;
-    bioEl.textContent = cur.profile.bio;
+    const ready = !guided || picked;
+    nameEl.textContent = ready ? cur.profile.name : '点小将或头像选人';
+    tagEl.textContent = ready ? cur.profile.tag : '第 1 站';
+    bioEl.textContent = ready ? cur.profile.bio : '点一点你感兴趣的小将即可查看介绍，选好搭档后点「一起出发」。';
+    confirmBtn.disabled = !ready;
+    confirmLabel.textContent = ready ? '一起出发' : '请先选将';
+    card.dataset.guided = guided ? (ready ? 'picked' : 'unpicked') : '';
     card.querySelectorAll('.sp-pill').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.charId === cur.charId);
+      const selected = ready && btn.dataset.charId === cur.charId;
+      btn.classList.toggle('active', selected);
+      btn.setAttribute('aria-pressed', String(selected));
     });
   }
 
@@ -323,6 +216,7 @@ export function createStarterPicker({
     if (!entry) return;
     const changed = selectedId !== charId;
     selectedId = charId;
+    picked = true;
     entry.hopTimer = 0.65;
     entry.char.playGesture('wave', 1.8);
     if (!silent) {
@@ -354,7 +248,12 @@ export function createStarterPicker({
       entry.char.setPosition(wp.x, wp.z);
       entry.char.faceTowards(faceDir.x, faceDir.z);
       entry.char.heading = entry.char.targetHeading;
-      entry.char.setMainProtagonist(entry.charId === selectedId);
+      entry.wasMain = entry.char.isMain;
+      entry.char.setMainProtagonist(false);
+      if (entry.charId === 'lyu' && entry.char.mesh?.material) {
+        entry.emissive = entry.char.mesh.material.emissiveIntensity;
+        entry.char.mesh.material.emissiveIntensity = 0.18;
+      }
       entry.char.playGesture(idx === 2 ? 'hello' : 'wave', 1.8 + idx * 0.12);
       const padGroup = padsGroup.children[idx];
       if (padGroup) padGroup.position.set(wp.x, 0, wp.z);
@@ -367,6 +266,7 @@ export function createStarterPicker({
   function setTourLineup(show) {
     if (show===previewing || active) return;
     previewing=show;
+    entranceScene.setPickerSign?.(show);
     previewTime=0;
     padsGroup.visible=show;
     slotEntries.forEach((entry,i)=>{
@@ -403,7 +303,10 @@ export function createStarterPicker({
     });
   }
 
-  function open({ defaultCharId = null } = {}) {
+  function open({ defaultCharId = null, guided: tutorial = false } = {}) {
+    if (active) return;
+    guided = tutorial;
+    picked = false;
     setTourLineup(false);
     if (defaultCharId && slotEntries.some((e) => e.charId === defaultCharId)) {
       selectedId = defaultCharId;
@@ -412,6 +315,7 @@ export function createStarterPicker({
     hoveredId = null;
     elapsed = 0;
     entranceScene.forceBuilt?.();
+    entranceScene.setPickerSign?.(true);
     positionLineup();
     padsGroup.visible = true;
     topBanner.classList.add('visible');
@@ -421,18 +325,27 @@ export function createStarterPicker({
   }
 
   function close() {
+    if (!active) return;
     active = false;
+    entranceScene.setPickerSign?.(false);
     hoveredId = null;
     padsGroup.visible = false;
     topBanner.classList.remove('visible');
     card.classList.remove('visible');
+    delete card.dataset.guided;
     expeditionRailway?.setYieldForPicker?.(false);
     // 复原跳跃偏移
-    slotEntries.forEach((e) => { e.char.body.position.y = 0; });
+    pointer.visible = false;
+    slotEntries.forEach((e) => {
+      e.hopTimer = 0;
+      e.char.body.position.y = 0;
+      e.char.setMainProtagonist(e.wasMain);
+      if (e.emissive != null) e.char.mesh.material.emissiveIntensity = e.emissive;
+    });
   }
 
   function confirmSelection() {
-    if (!active) return;
+    if (!active || confirmBtn.disabled) return;
     const picked = slotEntries.find((e) => e.charId === selectedId) || slotEntries[0];
     if (!picked) return;
     sfx.boing?.(2);
@@ -482,16 +395,14 @@ export function createStarterPicker({
   function getCameraGoal() {
     if (!active) return null;
     // 正面低俯视角居中框住 5 位小将（对齐参考视角，保留脚下余量与后方售票亭/闸机/路牌）
-    const target = entranceScene.localToWorld(0, 0.36, 3.05);
     const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    // 窄竖屏将挂牌放在门头上方，其他比例挂在下沿。
+    const target = entranceScene.localToWorld(0, aspect <= 2/3 ? 0.75 : 0.36, 3.05);
     const baseViewH = aspect < 1 ? Math.max(9.6, 7.6 / aspect) : 9.0;
-    const desiredViewW = 8.45;
-    const zoom = aspect < 0.85
-      ? THREE.MathUtils.clamp((baseViewH * aspect) / desiredViewW, 0.78, 0.96)
-      : THREE.MathUtils.clamp((baseViewH * aspect) / desiredViewW, 1.05, 1.85);
+    const zoom = Math.min(baseViewH * aspect / 7.25, 1.82);
     return {
       target,
-      pitchDeg: 15,
+      pitchDeg: 18,
       yawDeg: 0,
       zoom,
       damp: 5.2,
@@ -502,20 +413,29 @@ export function createStarterPicker({
     if (!active) return null;
     elapsed += dt;
     slotEntries.forEach((entry) => {
-      const isSel = entry.charId === selectedId;
+      const isSel = (!guided || picked) && entry.charId === selectedId;
       const isHov = entry.charId === hoveredId;
-      entry.char.setMainProtagonist(isSel);
       if (entry.hopTimer > 0) {
         entry.hopTimer = Math.max(0, entry.hopTimer - dt);
         const hopP = 1 - entry.hopTimer / 0.65;
-        entry.char.body.position.y = Math.sin(hopP * Math.PI) * 0.36;
+        entry.char.body.position.y = Math.sin(hopP * Math.PI) * 0.18;
       } else if (isSel) {
         entry.char.body.position.y = Math.abs(Math.sin(elapsed * 4.0)) * 0.08;
       } else {
         entry.char.body.position.y = THREE.MathUtils.lerp(entry.char.body.position.y, 0, Math.min(1, dt * 10));
       }
 
-      const targetOp = isSel ? 0.96 : (isHov ? 0.78 : 0.38);
+      if (isSel) {
+        // 苗苗鼠在下路牌正前方，为起跳和路牌摆动留出空隙。
+        const underSign = entry.charId === 'mouse';
+        const size = underSign ? .32 : window.innerWidth < 580 ? .43 : .38;
+        const lift = underSign ? Math.min(.10, entry.char.body.position.y) : entry.char.body.position.y;
+        pointer.visible = true;
+        pointer.scale.set(size, size * .825, 1);
+        pointer.position.copy(entry.worldPos);
+        pointer.position.y += entry.char.height + lift + (underSign ? .17 : .21) + .022 * Math.sin(elapsed * 4);
+      }
+      const targetOp = isSel ? 1 : (isHov ? 0.78 : 0.38);
       entry.ringMat.opacity = THREE.MathUtils.lerp(entry.ringMat.opacity, targetOp, Math.min(1, dt * 10));
       entry.padMat.opacity = isSel ? 0.92 : (isHov ? 0.82 : 0.62);
       const pulse = isSel ? (1.06 + Math.sin(elapsed * 5.2) * 0.06) : (isHov ? 1.05 : 0.96);
@@ -528,6 +448,14 @@ export function createStarterPicker({
     open,
     close,
     confirmSelection,
+    step(dir) {
+      if (!active) return;
+      const i = slotEntries.findIndex(e => e.charId === selectedId);
+      selectStarter(slotEntries[(i + dir + slotEntries.length) % slotEntries.length].charId);
+      if (document.activeElement?.matches('#starter-picker-card .sp-pill')) {
+        card.querySelector('.sp-pill.active')?.focus({ preventScroll: true });
+      }
+    },
     selectStarter,
     handlePointerMove,
     handleClick,

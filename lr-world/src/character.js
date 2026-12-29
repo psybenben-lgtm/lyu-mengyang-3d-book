@@ -553,3 +553,170 @@ export class SkinnedMascotCharacter extends BaseCharacter {
     }
   }
 }
+
+// 轻量自由漫游骨骼 NPC（不进入选将列表、无主角三角标、不支持点击切换操控）
+export class RiggedMascotNpc {
+  constructor(scene, { id, name, height = 1.22, frontYaw = 0, footprintKind = 'paw' }) {
+    this.scene = scene;
+    this.id = id;
+    this.name = name;
+    this.height = height;
+    this.frontYaw = frontYaw;
+    this.footprintKind = footprintKind;
+    this.loaded = false;
+    this.bones = {};
+
+    this.root = new THREE.Group();
+    this.root.name = `Npc_${id}`;
+    this.root.visible = false;
+    this.body = new THREE.Group();
+    this.root.add(this.body);
+    scene.add(this.root);
+
+    this.heading = 0;
+    this.targetHeading = 0;
+    this.time = 0;
+    this.walkPhase = 0;
+    this.walkW = 0;
+    this.waveTimer = 0;
+    this.waveDur = 1.8;
+    this.waveW = 0;
+    this.nextIdleWave = 3.2;
+    this.visibleScale = 1;
+
+    const sh = new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshBasicMaterial({ map: blobShadowTexture(), transparent: true, depthWrite: false, opacity: 0.55 })
+    );
+    sh.rotation.x = -Math.PI / 2;
+    sh.position.y = 0.012;
+    sh.scale.set(0.92, 0.78, 1);
+    sh.renderOrder = 2;
+    this.shadow = sh;
+    this.root.add(sh);
+  }
+
+  setPosition(x, z) { this.root.position.set(x, 0, z); }
+  get position() { return this.root.position; }
+
+  faceTowards(dx, dz) {
+    if (Math.abs(dx) > 1e-5 || Math.abs(dz) > 1e-5) {
+      this.targetHeading = Math.atan2(dx, dz);
+    }
+  }
+
+  playHello(dur = 1.9) {
+    this.waveDur = Math.max(1.0, dur);
+    this.waveTimer = Math.max(this.waveTimer, dur);
+  }
+
+  async load(url) {
+    const gltf = await new GLTFLoader().loadAsync(url);
+    const model = gltf.scene;
+    model.traverse((obj) => {
+      if (obj.isBone) {
+        obj.rotation.order = 'XZY';
+        this.bones[obj.name] = obj;
+      }
+      if (!obj.isMesh) return;
+      const old = obj.material;
+      if (old?.map) {
+        old.map.colorSpace = THREE.SRGBColorSpace;
+        old.map.anisotropy = 8;
+      }
+      obj.material = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        map: old?.map || null,
+        roughness: 0.85,
+        metalness: 0.0,
+        emissive: new THREE.Color(0xfffcf6),
+        emissiveMap: old?.map || null,
+        emissiveIntensity: 0.34,
+      });
+      obj.castShadow = false;
+      obj.receiveShadow = false;
+      obj.frustumCulled = false;
+    });
+    const holder = new THREE.Group();
+    if (this.frontYaw) model.rotation.set(0, this.frontYaw, 0);
+    holder.add(model);
+    holder.scale.setScalar(this.height);
+    this.model = model;
+    this.body.add(holder);
+    this.loaded = true;
+  }
+
+  update(dt, moving, speedNorm = 0.5) {
+    this.time += dt;
+    let dh = this.targetHeading - this.heading;
+    dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+    this.heading += dh * Math.min(1, dt * 8.0);
+    this.root.rotation.y = this.heading;
+
+    this.walkW = THREE.MathUtils.damp(this.walkW, moving ? 1 : 0, 10, dt);
+    const w = this.walkW;
+    if (moving) {
+      this.walkPhase += dt * (7.2 + speedNorm * 2.8);
+      if (this.waveTimer > 0) this.waveTimer = Math.max(0, this.waveTimer - dt * 2.2);
+    } else {
+      this.nextIdleWave -= dt;
+      if (this.nextIdleWave <= 0 && this.waveTimer <= 0) {
+        this.playHello(1.8);
+        this.nextIdleWave = 4.6 + Math.random() * 3.0;
+      }
+    }
+
+    if (this.waveTimer > 0) this.waveTimer = Math.max(0, this.waveTimer - dt);
+    const waveTarget = this.waveTimer > 0 && !moving ? 1 : 0;
+    this.waveW = THREE.MathUtils.damp(this.waveW, waveTarget, 9, dt);
+    const wk = this.waveW;
+
+    const s = Math.sin(this.walkPhase);
+    const c = Math.cos(this.walkPhase);
+    const { Torso, Head, ArmL, ArmR, LegL, LegR, Tail } = this.bones;
+
+    // 双腿交替前后迈步（不僵硬蹦跳）
+    if (LegL) LegL.rotation.x = -s * 0.44 * w;
+    if (LegR) LegR.rotation.x =  s * 0.44 * w;
+
+    // 双臂前后自然摆动；挥手时右臂前伸轻摆打招呼，左臂微张平衡
+    if (ArmR) {
+      ArmR.rotation.x = THREE.MathUtils.lerp(s * 0.50 * w, -1.25, wk);
+      ArmR.rotation.z = (-0.40 + Math.sin(this.time * 10.5) * 0.28) * wk - 0.04 * (1 - wk);
+    }
+    if (ArmL) {
+      ArmL.rotation.x = THREE.MathUtils.lerp(-s * 0.50 * w, 0.22, wk);
+      ArmL.rotation.z = 0.12 * wk + 0.04 * (1 - wk);
+    }
+
+    if (Torso) {
+      Torso.rotation.x = 0.06 * w;
+      Torso.rotation.z = s * 0.04 * w;
+    }
+    if (Head) {
+      Head.rotation.z = 0.14 * wk + (1 - wk) * Math.sin(this.time * 1.9) * 0.03;
+      Head.rotation.x = -0.04 * wk + c * 0.03 * w;
+    }
+    if (Tail) {
+      const tailFreq = moving ? 8.5 : (wk > 0.2 ? 10.0 : 2.8);
+      const tailAmp = moving ? 0.36 : (wk > 0.2 ? 0.44 : 0.18);
+      Tail.rotation.y = Math.sin(this.time * tailFreq) * tailAmp;
+      Tail.rotation.x = Math.abs(c) * 0.08 * w;
+    }
+
+    // 轻微自然步幅起伏与待机呼吸，保持双脚贴地感
+    const strideBob = Math.abs(s) * 0.026 * w;
+    const breath = (1 - w) * Math.sin(this.time * 2.4) * 0.016;
+    this.body.position.y = strideBob;
+    this.body.rotation.x = 0;
+    this.body.rotation.z = 0;
+    const sy = (1 + breath) * this.visibleScale;
+    const sxz = (1 - breath * 0.55) * this.visibleScale;
+    this.body.scale.set(sxz, sy, sxz);
+    this.shadow.scale.set(
+      0.92 * this.visibleScale * (1 - strideBob * 0.4),
+      0.78 * this.visibleScale * (1 - strideBob * 0.4),
+      1
+    );
+  }
+}

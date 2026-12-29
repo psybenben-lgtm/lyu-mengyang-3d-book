@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ACTIVE_DISPLAY_FONT } from '../config/fontTheme.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { canvasTexture } from '../textures.js';
 import { batchFittings } from './italyAwards.js';
@@ -43,7 +44,7 @@ function badge() {
   ctx.restore();
   ctx.fillStyle='#fff5d6';ctx.font='800 77px Georgia';ctx.fillText('BRAVA',306,149);
   ctx.font='bold 34px Arial';ctx.fillText('FOOTBALL',311,199);
-  ctx.fillStyle='#f6d486';ctx.font='bold 31px "Microsoft YaHei", sans-serif';ctx.fillText('金靴  ·  MVP',311,253);
+  ctx.fillStyle='#f6d486';ctx.font='bold 31px ' + ACTIVE_DISPLAY_FONT;ctx.fillText('金靴  ·  MVP',311,253);
   return new THREE.MeshBasicMaterial({map:canvasTexture(c)});
 }
 export function awardStand(parent) {
