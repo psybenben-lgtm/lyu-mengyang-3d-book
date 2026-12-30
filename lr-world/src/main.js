@@ -308,8 +308,11 @@ async function boot() {
 
   const glyphSample = '中国足球小将十周年探索乐园大事记游园绿茵启航初露锋芒远征巴士星夜坚守首夺金杯留洋远航主场山呼荣耀战旗球星抽卡孵化台叫醒足球小将出发搭档选择就决定是你了进入欢迎回到地图全景俯瞰20172026Click?？·！，';
   const fontTask = ACTIVE_FONT_PRESET === 'rounded'
-    ? document.fonts.load('400 64px "975Maru SC"', glyphSample + '直行↑星光抽卡广场左转←2034赛场南门点这里选人换人一位小将出发吧！')
-        .catch(() => {})
+    ? Promise.race([
+        document.fonts.load('400 64px "975Maru SC"', glyphSample + '直行↑星光抽卡广场左转←2034赛场南门点这里选人换人一位小将出发吧！')
+          .catch(() => {}),
+        new Promise(r => setTimeout(r, 1800)),
+      ])
     : ACTIVE_FONT_PRESET === 'zcool'
     ? Promise.race([
         Promise.all([
@@ -335,10 +338,109 @@ async function boot() {
   const cover = new Cover(scene);
   await cover.init();
   renderer.setSize(window.innerWidth, window.innerHeight);
-  if (!qaModeParam || qaModeParam === 'cover') {
+  const isCoverBoot = !qaModeParam || qaModeParam === 'cover';
+  // 封面渲染完成后立即挂出轻量状态胶囊与早点击排队监听，避免资源加载期间点击「点击进入」无响应。
+  const bootPill = isCoverBoot ? (() => {
+    const el = document.createElement('button');
+    el.id = 'boot-status-pill';
+    el.type = 'button';
+    el.style.cssText = [
+      'position:fixed', 'left:50%', 'bottom:max(14px, env(safe-area-inset-bottom, 0px))',
+      'transform:translateX(-50%)', 'z-index:60', 'display:inline-flex', 'align-items:center',
+      'gap:8px', 'padding:7px 16px', 'border-radius:999px', 'border:2px solid #d7be92',
+      'background:rgba(255,250,238,0.95)', 'color:#5b422d', 'font:700 13px/1.2 "PingFang SC","Microsoft YaHei UI",sans-serif',
+      'box-shadow:0 3px 10px rgba(72,49,26,0.14)', 'cursor:pointer', 'white-space:nowrap',
+      'transition:opacity 0.28s ease, background 0.22s ease, border-color 0.22s ease',
+      'pointer-events:auto', 'overflow:hidden',
+    ].join(';');
+    const bar = document.createElement('span');
+    bar.style.cssText = 'position:absolute;left:0;top:0;bottom:0;width:12%;background:rgba(128,201,168,0.28);pointer-events:none;transition:width 0.32s ease';
+    const txt = document.createElement('span');
+    txt.style.cssText = 'position:relative;z-index:1';
+    txt.textContent = '正在准备乐园资源… 18%';
+    el.append(bar, txt);
+    document.body.appendChild(el);
+    return {
+      el,
+      set(pct, label, tone = 'loading') {
+        bar.style.width = `${Math.max(4, Math.min(100, pct))}%`;
+        txt.textContent = label;
+        if (tone === 'queued') {
+          el.style.background = 'rgba(255,244,205,0.97)';
+          el.style.borderColor = '#e0a943';
+          el.style.color = '#6b4118';
+          bar.style.background = 'rgba(255,204,92,0.34)';
+        } else if (tone === 'ready') {
+          el.style.background = 'rgba(232,248,240,0.96)';
+          el.style.borderColor = '#5cb592';
+          el.style.color = '#165a44';
+          bar.style.background = 'rgba(92,181,146,0.22)';
+        } else if (tone === 'error') {
+          el.style.background = 'rgba(255,235,232,0.98)';
+          el.style.borderColor = '#d9534f';
+          el.style.color = '#8a2320';
+          bar.style.width = '100%';
+          bar.style.background = 'rgba(217,83,79,0.14)';
+        }
+      },
+      hide() {
+        el.style.opacity = '0';
+        el.style.pointerEvents = 'none';
+        setTimeout(() => el.remove(), 320);
+      },
+    };
+  })() : null;
+  let pendingCoverEnter = false;
+  let coverBootPct = 18;
+  const setBootStep = (pct, msg) => {
+    coverBootPct = Math.max(coverBootPct, pct);
+    if (!bootPill) return;
+    if (pendingCoverEnter) {
+      bootPill.set(coverBootPct, `已收到点击，正在准备入园… ${coverBootPct}%`, 'queued');
+    } else {
+      bootPill.set(coverBootPct, `${msg} ${coverBootPct}%`);
+    }
+  };
+  const queueEarlyCoverEnter = () => {
+    if (pendingCoverEnter) return;
+    pendingCoverEnter = true;
+    cover.setHover(true);
+    // 展区/角色挂入场景后再调用 renderer.render 会把中央蛋糕台画到封面上层，仅在纯封面阶段重绘悬停态。
+    if (coverBootPct < 36) {
+      try {
+        renderer.render(scene, camera);
+      } catch (_) {}
+    }
+    bootPill?.set(coverBootPct, `已收到点击，正在准备入园… ${coverBootPct}%`, 'queued');
+  };
+  const earlyCoverPointerDown = (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    const rect = renderer.domElement.getBoundingClientRect();
+    const nx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
+    const ny = -((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1;
+    const earlyRay = new THREE.Raycaster();
+    earlyRay.setFromCamera(new THREE.Vector2(nx, ny), camera);
+    const hitCheck = cover.hitMesh && earlyRay.intersectObject(cover.hitMesh, false).length > 0;
+    const hitHero = cover.hero && earlyRay.intersectObject(cover.hero.m, false).length > 0;
+    if (hitCheck || hitHero) queueEarlyCoverEnter();
+  };
+  const earlyCoverPointerMove = (e) => {
+    const rect = renderer.domElement.getBoundingClientRect();
+    const nx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
+    const ny = -((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1;
+    const earlyRay = new THREE.Raycaster();
+    earlyRay.setFromCamera(new THREE.Vector2(nx, ny), camera);
+    const hit = (cover.hitMesh && earlyRay.intersectObject(cover.hitMesh, false).length > 0)
+      || (cover.hero && earlyRay.intersectObject(cover.hero.m, false).length > 0);
+    renderer.domElement.style.cursor = hit ? 'pointer' : 'default';
+  };
+  if (isCoverBoot) {
     syncCameraProjection('cover');
     applyCameraTransform();
     renderer.render(scene, camera);
+    renderer.domElement.addEventListener('pointerdown', earlyCoverPointerDown);
+    renderer.domElement.addEventListener('pointermove', earlyCoverPointerMove);
+    bootPill?.el.addEventListener('click', queueEarlyCoverEnter);
   } else {
     cover.setFade(0);
   }
@@ -352,6 +454,7 @@ async function boot() {
     redTask,
     playerStore.init(),
   ]);
+  setBootStep(36, '正在布置手账地面与立牌…');
 
   const spawnPos = new THREE.Vector3(manifest.spawn.x, 0, manifest.spawn.z);
   const compSpawn = new THREE.Vector3(
@@ -431,6 +534,7 @@ async function boot() {
     }),
   ]);
   world.setStandeesVisible(false);
+  setBootStep(54, '正在搭建十七大主题展区…');
 
   // 6. 通过 stageRegistry 统一装配并初始化全部模块化游乐园场景板块
   function projectWorldToScreen(worldPos) {
@@ -525,6 +629,7 @@ async function boot() {
   const clayPostPass = createClayPostPass({ renderer, scene, stages, keyLight });
   lamasiaScene?.bindActors?.(playableRoster);
   espanyolScene?.bindActors?.(playableRoster);
+  setBootStep(82, '正在布置园区光影与轨道…');
 
   const districtGroundsRoot = buildDistrictGrounds(scene, manifest);
   const northRailway = manifest.railway ? buildNorthExpeditionRailway(scene, manifest.railway) : null;
@@ -534,6 +639,7 @@ async function boot() {
   const plazaPerimeterProps = buildPlazaPerimeterProps(scene, {
     onBurstFx: (x, y, z, n) => fxParticles?.burst(x, y, z, n),
   });
+  setBootStep(95, '即将准备就绪…');
   // 在相机变换完成后更新，确保漫游、拍照和 QA 共用同一帧的字牌朝向。
   function cameraForRender() {
     const active = getActiveCamera();
@@ -2873,6 +2979,7 @@ function finishParkTour(immediate = false) {
       const hitCheck = raycaster.intersectObject(cover.hitMesh, false).length > 0;
       const hitHero = cover.hero && raycaster.intersectObject(cover.hero.m, false).length > 0;
       if (hitCheck || hitHero) {
+        bootPill?.hide();
         appState = 'checking';
         stateTimer = 0;
         cover.triggerAwaken();
@@ -4595,11 +4702,43 @@ function finishParkTour(immediate = false) {
     }
   }
 
+  if (isCoverBoot) {
+    renderer.domElement.removeEventListener('pointerdown', earlyCoverPointerDown);
+    renderer.domElement.removeEventListener('pointermove', earlyCoverPointerMove);
+    bootPill?.el.removeEventListener('click', queueEarlyCoverEnter);
+  }
   window.__LR_BOOT_DONE__ = true;
+  if (isCoverBoot && appState === 'cover') {
+    const enterCoverNow = () => {
+      if (appState !== 'cover') return;
+      initAudio();
+      bootPill?.hide();
+      appState = 'checking';
+      stateTimer = 0;
+      cover.triggerAwaken();
+      renderer.domElement.style.cursor = 'default';
+      sfx.pencil();
+    };
+    if (pendingCoverEnter) {
+      enterCoverNow();
+    } else if (bootPill) {
+      bootPill.set(100, '✓ 资源已就绪 · 点击进入乐园', 'ready');
+      bootPill.el.addEventListener('click', enterCoverNow, { once: true });
+    }
+  } else {
+    bootPill?.hide();
+  }
   requestAnimationFrame(animate);
 }
 
 boot().catch((err) => {
   window.__LR_BOOT_ERROR__ = String(err?.stack || err);
   console.error('BOOT_ERROR:', err);
+  const el = document.getElementById('boot-status-pill');
+  if (el) {
+    el.style.background = 'rgba(255,235,232,0.98)';
+    el.style.borderColor = '#d9534f';
+    el.style.color = '#8a2320';
+    el.textContent = '加载遇到问题，请刷新重试';
+  }
 });
