@@ -306,40 +306,9 @@ async function boot() {
   };
   let isPickerOpenFn = () => false;
 
-  const glyphSample = '中国足球小将十周年探索乐园大事记游园绿茵启航初露锋芒远征巴士星夜坚守首夺金杯留洋远航主场山呼荣耀战旗球星抽卡孵化台叫醒足球小将出发搭档选择就决定是你了进入欢迎回到地图全景俯瞰20172026Click?？·！，';
-  const fontTask = ACTIVE_FONT_PRESET === 'rounded'
-    ? Promise.race([
-        document.fonts.load('400 64px "975Maru SC"', glyphSample + '直行↑星光抽卡广场左转←2034赛场南门点这里选人换人一位小将出发吧！')
-          .catch(() => {}),
-        new Promise(r => setTimeout(r, 1800)),
-      ])
-    : ACTIVE_FONT_PRESET === 'zcool'
-    ? Promise.race([
-        Promise.all([
-          document.fonts.load('400 94px "ZCOOL KuaiLe"', glyphSample),
-          document.fonts.load('400 36px "ZCOOL KuaiLe"', glyphSample),
-        ]).then(() => document.fonts.ready),
-        new Promise(r => setTimeout(r, 1500)),
-      ]).catch(() => {})
-    : Promise.resolve();
-
-  const lyuTask = lyu.load('./models/lyu.glb');
-  const lionTask = lionChar.load('./models/brava-lion.glb');
-  const rabbitTask = rabbitChar.load('./models/brava-rabbit.glb');
-  const mouseTask = mouseChar.load('./models/miaomiao-mouse.glb');
-  const redTask = redPlayer.load('./models/player-v2.glb');
-  const honestDogTask = honestDog.load('./models/honest-dog.glb').catch((err) => {
-    console.warn('[honest-dog] load failed:', err);
-  });
-
-  await fontTask;
   const qaModeParam = new URLSearchParams(window.location.search).get('qa');
-  // 3. 封面层就绪后立刻同步当前视口尺寸并渲染首帧完整封面（非 QA 模式先隐藏等待切换，避免闪现）
-  const cover = new Cover(scene);
-  await cover.init();
-  renderer.setSize(window.innerWidth, window.innerHeight);
   const isCoverBoot = !qaModeParam || qaModeParam === 'cover';
-  // 封面渲染完成后立即挂出轻量状态胶囊与早点击排队监听，避免资源加载期间点击「点击进入」无响应。
+  // 尽早挂出轻量加载状态胶囊，避免字库/封面大图下载期间停留在空白方格纸。
   const bootPill = isCoverBoot ? (() => {
     const el = document.createElement('button');
     el.id = 'boot-status-pill';
@@ -354,10 +323,10 @@ async function boot() {
       'pointer-events:auto', 'overflow:hidden',
     ].join(';');
     const bar = document.createElement('span');
-    bar.style.cssText = 'position:absolute;left:0;top:0;bottom:0;width:12%;background:rgba(128,201,168,0.28);pointer-events:none;transition:width 0.32s ease';
+    bar.style.cssText = 'position:absolute;left:0;top:0;bottom:0;width:8%;background:rgba(128,201,168,0.28);pointer-events:none;transition:width 0.32s ease';
     const txt = document.createElement('span');
     txt.style.cssText = 'position:relative;z-index:1';
-    txt.textContent = '正在准备乐园资源… 18%';
+    txt.textContent = '正在加载封面与字库… 8%';
     el.append(bar, txt);
     document.body.appendChild(el);
     return {
@@ -391,7 +360,7 @@ async function boot() {
     };
   })() : null;
   let pendingCoverEnter = false;
-  let coverBootPct = 18;
+  let coverBootPct = 8;
   const setBootStep = (pct, msg) => {
     coverBootPct = Math.max(coverBootPct, pct);
     if (!bootPill) return;
@@ -401,8 +370,43 @@ async function boot() {
       bootPill.set(coverBootPct, `${msg} ${coverBootPct}%`);
     }
   };
-  const queueEarlyCoverEnter = () => {
+  bootPill?.el.addEventListener('click', () => {
     if (pendingCoverEnter) return;
+    pendingCoverEnter = true;
+    bootPill.set(coverBootPct, `已收到点击，正在准备入园… ${coverBootPct}%`, 'queued');
+  });
+
+  const glyphSample = '中国足球小将十周年探索乐园大事记游园绿茵启航初露锋芒远征巴士星夜坚守首夺金杯留洋远航主场山呼荣耀战旗球星抽卡孵化台叫醒足球小将出发搭档选择就决定是你了进入欢迎回到地图全景俯瞰20172026Click?？·！，';
+  const fontTask = ACTIVE_FONT_PRESET === 'rounded'
+    ? Promise.race([
+        document.fonts.load('400 64px "975Maru SC"', glyphSample + '直行↑星光抽卡广场左转←2034赛场南门点这里选人换人一位小将出发吧！')
+          .catch(() => {}),
+        new Promise(r => setTimeout(r, 1800)),
+      ])
+    : ACTIVE_FONT_PRESET === 'zcool'
+    ? Promise.race([
+        Promise.all([
+          document.fonts.load('400 94px "ZCOOL KuaiLe"', glyphSample),
+          document.fonts.load('400 36px "ZCOOL KuaiLe"', glyphSample),
+        ]).then(() => document.fonts.ready),
+        new Promise(r => setTimeout(r, 1500)),
+      ]).catch(() => {})
+    : Promise.resolve();
+
+  await fontTask;
+  setBootStep(14, '正在绘制封面贴纸…');
+  // 3. 封面层就绪后立刻同步当前视口尺寸并渲染首帧完整封面（非 QA 模式先隐藏等待切换，避免闪现）
+  // 角色 GLB 延后到封面首帧渲染之后再发起下载，避免与 cover_friends.png 等封面贴纸抢占弱网带宽。
+  const cover = new Cover(scene);
+  await cover.init();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  setBootStep(18, '正在准备乐园资源…');
+  const queueEarlyCoverEnter = () => {
+    if (pendingCoverEnter) {
+      cover.setHover(true);
+      bootPill?.set(coverBootPct, `已收到点击，正在准备入园… ${coverBootPct}%`, 'queued');
+      return;
+    }
     pendingCoverEnter = true;
     cover.setHover(true);
     // 展区/角色挂入场景后再调用 renderer.render 会把中央蛋糕台画到封面上层，仅在纯封面阶段重绘悬停态。
@@ -445,7 +449,15 @@ async function boot() {
     cover.setFade(0);
   }
 
-  // 4. 等待全部可操控 3D 角色与玩家本地档案就绪
+  // 4. 封面已展示，再并行加载全部可操控 3D 角色与玩家本地档案
+  const lyuTask = lyu.load('./models/lyu.glb');
+  const lionTask = lionChar.load('./models/brava-lion.glb');
+  const rabbitTask = rabbitChar.load('./models/brava-rabbit.glb');
+  const mouseTask = mouseChar.load('./models/miaomiao-mouse.glb');
+  const redTask = redPlayer.load('./models/player-v2.glb');
+  const honestDogTask = honestDog.load('./models/honest-dog.glb').catch((err) => {
+    console.warn('[honest-dog] load failed:', err);
+  });
   await Promise.all([
     lyuTask,
     lionTask,
