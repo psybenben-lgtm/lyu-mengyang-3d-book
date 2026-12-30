@@ -15,10 +15,10 @@ export class CupPhoto {
       <button type="button" class="cup-west" aria-label="向左看">‹</button>
       <button type="button" class="cup-east" aria-label="向右看">›</button>
     </div>
-    <div class="cup-film-info"><strong></strong><p></p></div>
+    <div class="cup-film-info"><strong></strong></div>
     <nav>
       <button type="button" class="cup-scale">放大</button>
-      <a class="cup-save" download="首届2034杯-苏州开幕式-董路频道.jpg">保存原图</a>
+      <a class="cup-save" download="首届2034杯-苏州开幕式.jpg">保存原图</a>
       <button type="button" class="cup-close" autofocus>返回</button>
     </nav>`;
     document.body.append(viewer);
@@ -57,7 +57,6 @@ export class CupPhoto {
     this.image.alt=page.alt;
     this.image.src=page.img;
     v.querySelector('strong').textContent=(page.photoDate??(page.tab+'.'+page.date))+'　'+page.caption;
-    v.querySelector('p').textContent='图片来源　'+page.credit;
     if(v.classList.contains('keepsake'))this.save.href=page.img;
     else this.save.removeAttribute('href');
   }

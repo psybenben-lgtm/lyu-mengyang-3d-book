@@ -373,12 +373,6 @@ export class SeaBayScene {
     lifebuoy.position.set(1.28, 0.56, 1.45);
     lifebuoy.rotation.x = 0.25;
 
-    const dockSign = makeSignBoard(['⚓ 军工外海码头', '点击 / 按 E 登船'], {
-      w: 1.85, h: 0.72, postH: 0.55, bg: '#FFF8E2', border: '#3B7BA8', fg: '#2C5A7A', fs: 28, fs2: 19,
-    });
-    dockSign.position.set(-1.12, 0.30, -0.15);
-    dockSign.rotation.y = -0.35;
-
     const dockHit = new THREE.Mesh(
       new THREE.BoxGeometry(3.8, 2.6, 3.6),
       new THREE.MeshBasicMaterial({ visible: false })
@@ -387,8 +381,8 @@ export class SeaBayScene {
     dockHit.userData.seaBayAction = 'board_boat';
     this.clickables.push(dockHit);
 
-    dockPlat.add(platTop, lampPost, lampBulb, lifebuoy, dockSign, dockHit);
-    this.dockDetails = [lampPost, lampBulb, lifebuoy, dockSign];
+    dockPlat.add(platTop, lampPost, lampBulb, lifebuoy, dockHit);
+    this.dockDetails = [lampPost, lampBulb, lifebuoy];
     pierGrp.add(dockPlat);
     this.root.add(pierGrp);
     void ropeMat;

@@ -10,8 +10,6 @@ export const espanyolStory = {
   subtitle: '吕孟洋加盟西班牙人青年B队，成为鹦鹉军团新援。',
   place: '西班牙',
   event: '西班牙人青年B队',
-  source: '来源 · 皇家西班牙人俱乐部官方 2026.09.15',
-  sourceUrl: 'https://campaigns.rcdespanyol.com/cn/new-cn/%e5%90%95%e5%ad%9f%e6%b4%8b%ef%bc%8c%e9%b9%a6%e9%b9%89%e5%86%9b%e5%9b%a2%ef%bc%81/20759',
   primaryAction: 'outfit',
   cues: { outfit: '点我看换装' },
   replay: '再看换装',
@@ -21,7 +19,6 @@ export const espanyolStory = {
     tab: '官宣',
     alt: '吕孟洋身穿西班牙人蓝白条纹球衣，在俱乐部队徽前双臂交叉留影',
     caption: '吕孟洋身穿西班牙人球衣留影',
-    credit: '图源 · 皇家西班牙人俱乐部官方',
     heading: '从欧罗巴到西班牙人',
     body: [
       '西班牙人俱乐部与吕孟洋达成协议，这位 2009 年出生的中国球员从欧罗巴体育会转会加盟，将加入维克托・桑切斯执教的青年 B 队。',

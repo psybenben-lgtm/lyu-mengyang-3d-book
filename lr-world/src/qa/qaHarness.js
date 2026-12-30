@@ -68,7 +68,6 @@ export async function runQAHarness(qaMode, ctx) {
     portalBootIntro, dribbleSystem, playerStore, tutorialEl,
     MAP_LIMIT_X, MAP_LIMIT_Z, walkRadius,
     seaBayScene, perspCam, handleEnterBoat, setBoatSailingNow, plazaPerimeterProps,
-    homeIslandScene, enterHomeIsland, exitHomeIsland,
     enterGachaCloseup, setOverviewMode, applyWorldDetailLevel, getBirdsEyePose,
     syncCameraProjection, applyCameraTransform,
     getState, setState, f3Debug, openStarterPicker,
@@ -710,17 +709,6 @@ export async function runQAHarness(qaMode, ctx) {
     lyu.faceTowards(1, -1);
     topTools.setVisible(true);
     setOverviewMode?.(true, { instant: true, force: true });
-  } else if (qaMode === 'home_island') {
-    setState({ appState: 'roam', tutorialShown: true });
-    qaFreeze = true;
-    enterHomeIsland?.({ buildMode: true, immediate: true });
-    homeIslandScene?.update?.(1.2);
-    lyu.update(0.05, false, 0, THREE.MathUtils.degToRad(-32));
-    camRig.curPitch = camRig.goalPitch = 46;
-    camRig.curYaw = camRig.goalYaw = -32;
-    camRig.curZoom = camRig.goalZoom = 0.72;
-    camRig.curTarget.set(0, 0.5, -0.4);
-    camRig.goalTarget.copy(camRig.curTarget);
   }
 
   return { qaFreeze };

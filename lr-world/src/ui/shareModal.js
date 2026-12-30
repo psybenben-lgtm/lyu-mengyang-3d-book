@@ -1,557 +1,272 @@
-// ============================================================================
-// 阶段收获纪念海报 & 扫码分享弹窗（shareModal.js）
-// 视觉风格：与乐园统一的暖奶油手账风（#FFFBF2 / #DFD3BC / #3A322C），清晰黑体排版
-// 移动端兼容性：海报 <img> 独立开启 -webkit-touch-callout: default 与 user-select: auto
-// ============================================================================
 import { sfx } from '../audio.js';
-import { drawQRToCanvas } from '../services/qrCode.js';
 import { shareService } from '../services/shareService.js';
+import { QR_MAX_BYTES } from '../services/qrCode.js';
+import { composePoster, encodePosterPng, loadPosterArt, renderPosterCanvas } from './sharePoster.js';
 
-const UI_FONT = '"PingFang SC", "Microsoft YaHei UI", "Hiragino Sans GB", "Noto Sans SC", system-ui, -apple-system, sans-serif';
-
-function roundRect(ctx, x, y, w, h, r) {
-  const rad = Math.min(r, w / 2, h / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + rad, y);
-  ctx.arcTo(x + w, y, x + w, y + h, rad);
-  ctx.arcTo(x + w, y + h, x, y + h, rad);
-  ctx.arcTo(x, y + h, x, y, rad);
-  ctx.arcTo(x, y, x + w, y, rad);
-  ctx.closePath();
+function icon(d) {
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 }
 
-function drawCoverImage(ctx, srcCanvas, dx, dy, dw, dh) {
-  const sw = srcCanvas.width || 1;
-  const sh = srcCanvas.height || 1;
-  const srcRatio = sw / sh;
-  const dstRatio = dw / dh;
-  let sx = 0, sy = 0, cw = sw, ch = sh;
-  if (srcRatio > dstRatio) {
-    cw = sh * dstRatio;
-    sx = (sw - cw) * 0.5;
-  } else {
-    ch = sw / dstRatio;
-    sy = (sh - ch) * 0.5;
-  }
-  ctx.drawImage(srcCanvas, sx, sy, cw, ch, dx, dy, dw, dh);
+const tools = `
+  <div class="share-settings">
+    <div role="group" aria-label="版式">
+      <button type="button" data-view="vertical">${icon('M6 2h12v20H6zM9 17h6')}竖版</button>
+      <button type="button" data-view="wide">${icon('M2 5h20v14H2zM6 15h12')}横版</button>
+    </div>
+  </div>
+  <div class="share-actions">
+    <button type="button" id="sh-download-btn">${icon('M12 2v13m-5-5 5 5 5-5M3 15v4q0 2 2 2h14q2 0 2-2v-4')}下载 PNG 海报</button>
+    <button type="button" id="sh-copy-btn">${icon('M10 14l4-4M8 11l-3 3a4.25 4.25 0 0 0 6 6l3-3M16 13l3-3a4.25 4.25 0 0 0-6-6l-3 3')}复制分享链接</button>
+    <button type="button" id="sh-refresh-btn">${icon('M3 8V4h4m10 0h4v4M3 16v4h4m10 0h4v-4M16 12a4 4 0 1 0-8 0 4 4 0 1 0 8 0')}重新截取当前画面</button>
+  </div>
+  <div id="sh-wx-tip" hidden>微信小程序提示：点击右上角「···」→「发送给朋友」即可转发卡片。</div>
+`;
+
+function localDate() {
+  const now = new Date();
+  return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('-');
 }
 
-function synthesizePosterDataUrl({ snapshot, shareUrl, stats }) {
-  const W = 750;
-  const H = 1140;
-  const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = H;
-  const ctx = canvas.getContext('2d');
-
-  // 1. 暖奶油手账底纸 + 极轻方格纹理
-  ctx.fillStyle = '#FAF3E3';
-  ctx.fillRect(0, 0, W, H);
-  ctx.strokeStyle = 'rgba(182, 160, 124, 0.16)';
-  ctx.lineWidth = 1;
-  for (let gx = 30; gx < W; gx += 36) {
-    ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
-  }
-  for (let gy = 30; gy < H; gy += 36) {
-    ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
-  }
-
-  // 外圈手账虚线边框
-  ctx.save();
-  roundRect(ctx, 26, 26, W - 52, H - 52, 34);
-  ctx.fillStyle = '#FFFDF7';
-  ctx.fill();
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = '#DFD0B5';
-  ctx.stroke();
-  roundRect(ctx, 40, 40, W - 80, H - 80, 24);
-  ctx.setLineDash([8, 7]);
-  ctx.lineWidth = 1.6;
-  ctx.strokeStyle = '#D9BE8F';
-  ctx.stroke();
-  ctx.restore();
-
-  // 2. 顶部徽章与主标题
-  ctx.save();
-  roundRect(ctx, 68, 66, 212, 42, 21);
-  ctx.fillStyle = '#C95749';
-  ctx.fill();
-  ctx.font = `700 20px ${UI_FONT}`;
-  ctx.fillStyle = '#FFFDF7';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('十周年限定探索海报', 174, 88);
-
-  const dateText = stats.dateLabel || '';
-  ctx.textAlign = 'right';
-  ctx.font = `600 20px ${UI_FONT}`;
-  ctx.fillStyle = '#8B7963';
-  ctx.fillText(dateText, W - 68, 88);
-
-  ctx.textAlign = 'left';
-  ctx.font = `800 42px ${UI_FONT}`;
-  ctx.fillStyle = '#332B24';
-  ctx.fillText('中国足球小将', 68, 152);
-  ctx.font = `700 26px ${UI_FONT}`;
-  ctx.fillStyle = '#456494';
-  ctx.fillText('3D 探索乐园 · 我的打卡纪念', 68, 198);
-  ctx.restore();
-
-  // 3. 实时 3D 展馆画面相框
-  const imgX = 68, imgY = 232, imgW = W - 136, imgH = 446;
-  ctx.save();
-  roundRect(ctx, imgX - 6, imgY - 6, imgW + 12, imgH + 12, 24);
-  ctx.fillStyle = '#F2E7D2';
-  ctx.fill();
-  roundRect(ctx, imgX, imgY, imgW, imgH, 20);
-  ctx.clip();
-  if (snapshot) {
-    drawCoverImage(ctx, snapshot, imgX, imgY, imgW, imgH);
-  } else {
-    const grad = ctx.createLinearGradient(0, imgY, 0, imgY + imgH);
-    grad.addColorStop(0, '#DCE8D2');
-    grad.addColorStop(1, '#F5EEDB');
-    ctx.fillStyle = grad;
-    ctx.fillRect(imgX, imgY, imgW, imgH);
-    ctx.fillStyle = '#4A5F4A';
-    ctx.font = `700 28px ${UI_FONT}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('中国足球小将十周年探索乐园', W / 2, imgY + imgH / 2);
-  }
-  ctx.restore();
-
-  // 照片上浮贴纸：当前展区标签
-  if (stats.stageLabel) {
-    ctx.save();
-    ctx.font = `700 20px ${UI_FONT}`;
-    const label = `当前位置 · ${stats.stageLabel}`;
-    const tw = Math.min(imgW - 36, ctx.measureText(label).width + 36);
-    roundRect(ctx, imgX + 18, imgY + 18, tw, 40, 20);
-    ctx.fillStyle = 'rgba(255, 251, 242, 0.92)';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(69, 100, 148, 0.35)';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.fillStyle = '#334C73';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(label, imgX + 36, imgY + 39);
-    ctx.restore();
-  }
-
-  // 4. 阶段收获 3 格数据卡片
-  const cardY = 708;
-  const gap = 16;
-  const cw = (W - 136 - gap * 2) / 3;
-  const tiles = [
-    { label: '已探索展区', value: `${stats.visited}/${stats.totalStages}`, color: '#456494' },
-    { label: '收集球星卡', value: `${stats.cards}/${stats.totalCards}`, color: '#C95749' },
-    { label: '纪念物 / 星章', value: `${stats.souvenirs} 件`, color: '#C28A32' },
-  ];
-  tiles.forEach((tile, i) => {
-    const tx = 68 + i * (cw + gap);
-    ctx.save();
-    roundRect(ctx, tx, cardY, cw, 114, 18);
-    ctx.fillStyle = '#F7EFE0';
-    ctx.fill();
-    ctx.strokeStyle = '#E4D4B8';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = `800 32px ${UI_FONT}`;
-    ctx.fillStyle = tile.color;
-    ctx.fillText(tile.value, tx + cw / 2, cardY + 46);
-    ctx.font = `600 18px ${UI_FONT}`;
-    ctx.fillStyle = '#6E5F4E';
-    ctx.fillText(tile.label, tx + cw / 2, cardY + 84);
-    ctx.restore();
-  });
-
-  // 5. 底部二维码 + 探索者信息卡片
-  const footY = 852;
-  ctx.save();
-  roundRect(ctx, 68, footY, W - 136, 224, 22);
-  ctx.fillStyle = '#F2EAD9';
-  ctx.fill();
-  ctx.strokeStyle = '#DFCFAF';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-
-  // 左侧文案
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'top';
-  ctx.font = `700 26px ${UI_FONT}`;
-  ctx.fillStyle = '#332B24';
-  ctx.fillText(stats.playerName ? `${stats.playerName} 的专属邀请` : '邀你一起走进 3D 球场', 100, footY + 34);
-  ctx.font = `600 20px ${UI_FONT}`;
-  ctx.fillStyle = '#6B5D4D';
-  ctx.fillText('扫码直达乐园，重温六届', 100, footY + 80);
-  ctx.fillText('2034杯与远征传奇时刻', 100, footY + 112);
-
-  if (stats.serialNo) {
-    roundRect(ctx, 100, footY + 158, 198, 36, 18);
-    ctx.fillStyle = '#456494';
-    ctx.fill();
-    ctx.font = `700 18px ${UI_FONT}`;
-    ctx.fillStyle = '#FFFDF7';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(`编号 ${stats.serialNo}`, 199, footY + 177);
-  }
-
-  // 右侧纯 JS QR 二维码
-  const qrBoxSize = 176;
-  const qrX = W - 68 - qrBoxSize - 24;
-  const qrY = footY + 24;
-  roundRect(ctx, qrX - 8, qrY - 8, qrBoxSize + 16, qrBoxSize + 16, 16);
-  ctx.fillStyle = '#FFFFFF';
-  ctx.fill();
+async function copyText(value, parent) {
   try {
-    drawQRToCanvas(ctx, shareUrl, qrX, qrY, qrBoxSize, { fg: '#2C251F', bg: '#FFFFFF', quiet: 2 });
+    await navigator.clipboard.writeText(value);
+    return true;
   } catch {
-    ctx.fillStyle = '#8B7963';
-    ctx.font = `600 16px ${UI_FONT}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('二维码生成中', qrX + qrBoxSize / 2, qrY + qrBoxSize / 2);
+    const input = document.createElement('textarea');
+    input.value = value;
+    input.style.cssText = 'position:fixed;opacity:0;top:0;left:0';
+    const last = document.activeElement;
+    parent.append(input);
+    input.select();
+    try { return document.execCommand('copy'); }
+    catch { return false; }
+    finally { input.remove(); last?.focus(); }
   }
-  ctx.restore();
-
-  return canvas.toDataURL('image/png');
 }
 
 export function createShareModal({ getPosterContext, captureFrame, onShared } = {}) {
-  const style = document.createElement('style');
-  style.textContent = `
-    .sh-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 88;
-      background: rgba(34, 28, 22, 0.52);
-      backdrop-filter: blur(6px);
-      -webkit-backdrop-filter: blur(6px);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      opacity: 0;
-      visibility: hidden;
-      pointer-events: none;
-      transition: opacity 0.2s ease, visibility 0.2s ease;
-      font-family: ${UI_FONT};
-    }
-    .sh-backdrop.open {
-      opacity: 1;
-      visibility: visible;
-      pointer-events: auto;
-    }
-    .sh-card {
-      position: relative;
-      width: min(440px, 100%);
-      max-height: min(92vh, 800px);
-      background: #FFFBF2;
-      border: 2px solid #DFD3BC;
-      border-radius: 24px;
-      padding: 18px 20px 16px;
-      box-shadow: 0 24px 60px rgba(32, 24, 16, 0.36);
-      color: #3A322C;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      overflow-y: auto;
-      transform: translateY(10px) scale(0.97);
-      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    .sh-backdrop.open .sh-card { transform: translateY(0) scale(1); }
-    .sh-head {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 10px;
-      padding-right: 36px;
-    }
-    .sh-title {
-      margin: 0;
-      font-size: 19px;
-      font-weight: 800;
-      color: #2D251E;
-      line-height: 1.25;
-    }
-    .sh-sub {
-      margin: 3px 0 0;
-      font-size: 12px;
-      color: #7B6C5B;
-    }
-    .sh-close {
-      position: absolute;
-      top: 14px;
-      right: 14px;
-      width: 34px;
-      height: 34px;
-      border-radius: 50%;
-      border: 1.8px solid #D5C6AE;
-      background: #FFFDF8;
-      color: #5C4F42;
-      font-size: 18px;
-      line-height: 1;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .sh-close:hover { background: #F7ECDA; }
-    .sh-poster-wrap {
-      flex: 0 0 auto;
-      background: #F3EADC;
-      border: 1.5px solid #E3D4BC;
-      border-radius: 16px;
-      padding: 10px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      min-height: 220px;
-    }
-    .sh-poster-img {
-      display: block;
-      width: auto;
-      height: auto;
-      max-width: min(100%, 272px);
-      max-height: 44vh;
-      border-radius: 12px;
-      box-shadow: 0 8px 24px rgba(42, 34, 24, 0.16);
-      /* 必须开启长按保存菜单，兼容手机微信/小红书手动保存 */
-      user-select: auto !important;
-      -webkit-user-select: auto !important;
-      -webkit-touch-callout: default !important;
-      pointer-events: auto;
-    }
-    .sh-loading {
-      font-size: 13px;
-      color: #7B6C5B;
-      padding: 40px 12px;
-    }
-    .sh-notice {
-      font-size: 12px;
-      line-height: 1.5;
-      color: #5E5042;
-      background: #F5ECDB;
-      border: 1px solid #E3D2B5;
-      border-radius: 12px;
-      padding: 8px 11px;
-    }
-    .sh-notice.wx {
-      background: #FFF4D4;
-      border-color: #E7C268;
-      color: #6B4D18;
-      font-weight: 700;
-    }
-    .sh-actions {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
-    .sh-btn {
-      border-radius: 12px;
-      padding: 10px 12px;
-      font-family: ${UI_FONT};
-      font-size: 13px;
-      font-weight: 800;
-      cursor: pointer;
-      border: 1.8px solid transparent;
-      transition: transform 0.12s ease, opacity 0.12s ease;
-    }
-    .sh-btn:active { transform: scale(0.98); }
-    .sh-btn-primary {
-      background: #C95749;
-      color: #FFFDF8;
-      border-color: #A84337;
-    }
-    .sh-btn-secondary {
-      background: #FFFDF8;
-      color: #3A322C;
-      border-color: #D2C3AA;
-    }
-    .sh-btn-full {
-      grid-column: 1 / -1;
-      padding: 8px 12px;
-      font-size: 12px;
-      font-weight: 700;
-      background: #F6EFE2;
-      color: #5C4F42;
-      border-color: #DED0B8;
-    }
-    .sh-guide {
-      font-size: 11.5px;
-      color: #847462;
-      text-align: center;
-      line-height: 1.45;
-    }
-    .sh-toast {
-      display: none;
-      text-align: center;
-      background: #EAF5EA;
-      border: 1.5px solid #9EC99F;
-      color: #2E6431;
-      font-size: 12.5px;
-      font-weight: 700;
-      padding: 7px 12px;
-      border-radius: 12px;
-      line-height: 1.4;
-    }
-    .sh-toast.show { display: block; }
-  `;
-  document.head.appendChild(style);
-
   const root = document.createElement('div');
-  root.className = 'sh-backdrop';
   root.id = 'share-poster-modal';
+  root.className = 'sh-backdrop';
   root.innerHTML = `
-    <div class="sh-card" role="dialog" aria-modal="true" aria-label="分享探索海报">
-      <div class="sh-head">
-        <div>
-          <h3 class="sh-title">分享我的探索海报</h3>
-        </div>
-        <button type="button" class="sh-close" id="sh-close-btn" aria-label="关闭">×</button>
+    <section class="share-book" role="dialog" aria-modal="true" aria-labelledby="share-title">
+      <h3 id="share-title"><span>分享我的探索海报</span></h3>
+      <button type="button" id="sh-close-btn" aria-label="关闭">${icon('M5 5l14 14M5 19 19 5')}</button>
+      <div id="sh-poster-wrap" aria-live="polite"></div>
+      <div class="share-tools">
+        <div class="share-camera" aria-hidden="true"></div>
+        ${tools}
       </div>
-      <div class="sh-poster-wrap" id="sh-poster-wrap">
-        <div class="sh-loading">正在截取当前画面并合成海报…</div>
-      </div>
-      <div class="sh-notice wx" id="sh-wx-tip" style="display:none">微信小程序提示：点击右上角「···」→「发送给朋友」即可转发卡片。</div>
-      <div class="sh-toast" id="sh-toast" role="status" aria-live="polite"></div>
-      <div class="sh-actions">
-        <button type="button" class="sh-btn sh-btn-primary" id="sh-download-btn">下载海报</button>
-        <button type="button" class="sh-btn sh-btn-secondary" id="sh-copy-btn">复制分享链接</button>
-        <button type="button" class="sh-btn sh-btn-full" id="sh-refresh-btn">重新截取当前画面</button>
-      </div>
-    </div>
-  `;
-  ['pointerdown', 'pointerup', 'wheel', 'keydown', 'keyup'].forEach((ev) => {
-    root.addEventListener(ev, (e) => e.stopPropagation());
+      <div id="sh-toast" role="status" aria-live="polite"></div>
+    </section>`;
+  document.body.append(root);
+  const get = selector => root.querySelector(selector);
+  const wrap = get('#sh-poster-wrap');
+  const toast = get('#sh-toast');
+  const copy = get('#sh-copy-btn');
+  const download = get('#sh-download-btn');
+  const refresh = get('#sh-refresh-btn');
+  const views = Array.from(root.querySelectorAll('[data-view]'));
+  let session = null;
+  let toastTimer;
+  let cachedLink = null;
+  let cachedLinkKey = '';
+  shareService.subscribe?.(() => {
+    cachedLink = null;
+    cachedLinkKey = '';
   });
-  document.body.appendChild(root);
 
-  const wrap = root.querySelector('#sh-poster-wrap');
-  const wxTipEl = root.querySelector('#sh-wx-tip');
-  const toastEl = root.querySelector('#sh-toast');
-  let currentDataUrl = '';
-  let currentShareUrl = '';
-  let toastTimer = null;
-  let busy = false;
-
-  function showToast(msg) {
-    toastEl.textContent = msg;
-    toastEl.classList.add('show');
+  function notify(msg) {
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+    toast.textContent = msg;
+    toastTimer = setTimeout(() => { toast.textContent = ''; }, 2350);
   }
 
-  async function buildPoster() {
-    if (busy) return;
-    busy = true;
-    wrap.innerHTML = '<div class="sh-loading">正在截取当前画面并合成海报…</div>';
-    try {
-      const snapshot = captureFrame?.() || null;
-      const ctx = getPosterContext?.() || {};
-      const linkInfo = await shareService.createShareLink({
-        stage: ctx.stageId || 'overview',
-        scene: 'stage_poster',
-      });
-      currentShareUrl = linkInfo.url;
-      const stats = {
-        stageLabel: ctx.stageLabel || '全园全景',
-        visited: ctx.visited ?? 0,
-        totalStages: ctx.totalStages ?? 14,
-        cards: ctx.cards ?? 0,
-        totalCards: ctx.totalCards ?? 37,
-        souvenirs: ctx.souvenirs ?? 0,
-        serialNo: ctx.serialNo || '',
-        playerName: shareService.getUserName() || ctx.playerName || '',
-        dateLabel: new Date().toISOString().slice(0, 10),
-      };
-      currentDataUrl = synthesizePosterDataUrl({ snapshot, shareUrl: currentShareUrl, stats });
-      const img = document.createElement('img');
-      img.className = 'sh-poster-img';
-      img.src = currentDataUrl;
-      img.alt = '中国足球小将十周年探索乐园纪念海报';
-      wrap.innerHTML = '';
-      wrap.appendChild(img);
-      wxTipEl.style.display = linkInfo.platform === 'wx_mini' ? 'block' : 'none';
-      const rewardNote = await onShared?.({ mode: linkInfo.mode, shareCode: linkInfo.shareCode });
-      if (rewardNote) showToast(rewardNote);
-    } catch {
-      wrap.innerHTML = '<div class="sh-loading">海报合成遇到一点问题，请点击「重新截取」再试。</div>';
-    } finally {
-      busy = false;
+  function syncControls(s) {
+    const mode = s.wide ? 'wide' : 'vertical';
+    for (const button of views) {
+      button.setAttribute('aria-pressed', button.dataset.view === mode);
+      button.disabled = !s.frame || !s.link || s.busy;
     }
+    wrap.setAttribute('aria-busy', String(s.busy));
+    refresh.disabled = s.busy;
+    download.disabled = (!s.src && !s.pngPromise) || s.busy;
+    copy.disabled = !s.link;
   }
 
-  root.querySelector('#sh-close-btn').addEventListener('click', (e) => {
-    e.stopPropagation();
-    sfx.pop?.(1);
-    close();
-  });
-  root.addEventListener('click', (e) => {
-    if (e.target === root) close();
-  });
-  root.querySelector('#sh-refresh-btn').addEventListener('click', (e) => {
-    e.stopPropagation();
-    sfx.pop?.(1);
-    void buildPoster();
-  });
-  root.querySelector('#sh-download-btn').addEventListener('click', (e) => {
-    e.stopPropagation();
-    if (!currentDataUrl) return showToast('海报尚未生成');
-    sfx.pop?.(1);
-    const a = document.createElement('a');
-    a.href = currentDataUrl;
-    a.download = `小将探索乐园海报_${new Date().toISOString().slice(0, 10)}.png`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    showToast('已开始下载海报');
-  });
-  root.querySelector('#sh-copy-btn').addEventListener('click', async (e) => {
-    e.stopPropagation();
-    if (!currentShareUrl) return showToast('分享链接尚未准备好');
-    sfx.pop?.(1);
+  async function build(s, recapture) {
+    if (s.busy) return;
+    s.busy = true;
+    const gen = (s.gen || 0) + 1;
+    s.gen = gen;
+    syncControls(s);
+    if (!s.src && !s.canvas) wrap.textContent = '正在截取当前画面并合成海报…';
     try {
-      await navigator.clipboard.writeText(currentShareUrl);
-      showToast('分享链接已复制');
-    } catch {
-      const inp = document.createElement('textarea');
-      inp.value = currentShareUrl;
-      inp.style.position = 'fixed';
-      inp.style.opacity = '0';
-      document.body.appendChild(inp);
-      inp.select();
-      try {
-        document.execCommand('copy');
-        showToast('分享链接已复制');
-      } catch {
-        showToast('请手动长按复制链接');
+      if (recapture) {
+        const stats = getPosterContext();
+        const linkKey = (stats.stageId || 'overview') + '|' + (shareService.isLoggedIn() ? '1' : '0');
+        const linkPromise = (s.link && s.stats?.stageId === stats.stageId)
+          ? s.link
+          : (cachedLink && cachedLinkKey === linkKey
+            ? cachedLink
+            : shareService.createShareLink({ stage: stats.stageId || 'overview', scene: 'stage_poster' }).then(res => {
+                if (res && res.mode === 'platform') { cachedLink = res; cachedLinkKey = linkKey; }
+                return res;
+              }));
+        const [frame, art, link] = await Promise.all([
+          captureFrame(),
+          loadPosterArt(),
+          linkPromise,
+        ]);
+        if (session !== s || s.gen !== gen) return;
+        if (!frame?.canvas) throw new Error('No snapshot');
+        stats.playerName = shareService.getUserName() || stats.playerName || '';
+        stats.dateLabel = localDate();
+        Object.assign(s, { frame, art, link, stats });
+        get('#sh-wx-tip').hidden = link.platform !== 'wx_mini';
       }
-      inp.remove();
+      const longLink = new TextEncoder().encode(s.link.url).length > QR_MAX_BYTES;
+      const url = longLink ? location.origin + location.pathname : s.link.url;
+      // 先同步挂出 Canvas 预览实现瞬时出图，随后后台异步编码 PNG 换回 <img> 支持微信长按保存。
+      const canvasEl = renderPosterCanvas({ ...s, url });
+      canvasEl.className = 'sh-poster-img';
+      canvasEl.setAttribute('role', 'img');
+      canvasEl.setAttribute('aria-label', '中国足球小将十周年探索乐园纪念海报 · ' + s.stats.stageLabel);
+      if (session !== s || s.gen !== gen) return;
+      s.canvas = canvasEl;
+      s.pngPromise = null;
+      if (s.src) { URL.revokeObjectURL(s.src); s.src = ''; }
+      root.classList.toggle('share-wide', s.wide);
+      wrap.replaceChildren(canvasEl);
+      s.busy = false;
+      syncControls(s);
+
+      const pngTask = new Promise((resolve, reject) => {
+        requestAnimationFrame(() => {
+          encodePosterPng(canvasEl).then(resolve, reject);
+        });
+      });
+      s.pngPromise = pngTask;
+      void pngTask.then(png => {
+        if (session !== s || s.gen !== gen) return;
+        const img = new Image();
+        img.className = 'sh-poster-img';
+        img.alt = '中国足球小将十周年探索乐园纪念海报 · ' + s.stats.stageLabel;
+        img.src = URL.createObjectURL(png);
+        if (s.src) URL.revokeObjectURL(s.src);
+        s.src = img.src;
+        wrap.replaceChildren(img);
+        syncControls(s);
+      }).catch(() => {});
+
+      if (longLink) notify('专属链接过长，扫码可进入乐园，复制可获取完整链接');
+      if (!s.rewardChecked) {
+        s.rewardChecked = true;
+        Promise.resolve().then(() => onShared?.(s.link)).then(note => {
+          if (session === s && note && !longLink) notify(note);
+        }).catch(() => {}); // 奖励请求失败不能覆盖已生成的纪念票。
+      }
+    } catch (error) {
+      if (session !== s) return;
+      console.warn('生成探索海报失败', error);
+      if (s.src) URL.revokeObjectURL(s.src);
+      s.src = '';
+      s.canvas = null;
+      s.pngPromise = null;
+      wrap.textContent = '海报合成遇到一点问题，请点击「重新截取」再试。';
+    } finally {
+      s.busy = false;
+      if (session === s) syncControls(s);
+    }
+  }
+
+  function open(afterClose = null) {
+    if (session) return;
+    session = {
+      wide: false, gen: 0, lastFocus: document.activeElement,
+      returnTo: typeof afterClose === 'function' ? afterClose : null,
+    };
+    root.classList.add('open');
+    get('#sh-close-btn').focus({ preventScroll: true });
+    void build(session, true);
+  }
+
+  function close() {
+    if (!session) return;
+    const s = session;
+    session = null;
+    if (s.src) URL.revokeObjectURL(s.src);
+    clearTimeout(toastTimer);
+    toast.textContent = '';
+    wrap.replaceChildren();
+    get('#sh-wx-tip').hidden = true;
+    root.classList.remove('open', 'share-wide');
+    s.lastFocus?.focus({ preventScroll: true });
+    s.returnTo?.();
+  }
+
+  root.addEventListener('click', async e => {
+    if (e.target === root) return close();
+    const button = e.target.closest('button');
+    const s = session;
+    if (!s || !button || button.disabled) return;
+    sfx.pop?.(1);
+    if (button.id === 'sh-close-btn') return close();
+    if (button === refresh) return build(s, true);
+    if (button === copy) {
+      const copied = await copyText(s.link.url, root);
+      if (session === s) {
+        if (copied) notify('分享链接已复制');
+        else window.prompt('请手动复制分享链接', s.link.url);
+      }
+    } else if (button === download) {
+      let href = s.src;
+      if (!href && s.pngPromise) {
+        const gen = s.gen;
+        try {
+          const blob = await s.pngPromise;
+          if (session !== s || s.gen !== gen) return;
+          href = s.src || URL.createObjectURL(blob);
+          if (!s.src) s.src = href;
+        } catch {
+          if (session === s) notify('海报导出失败，请稍后重试');
+          return;
+        }
+      }
+      if (!href) return;
+      const a = document.createElement('a');
+      a.href = href;
+      a.download = '小将探索乐园海报_' + s.stats.dateLabel + (s.wide ? '_横版' : '_竖版') + '.png';
+      document.body.append(a);
+      a.click();
+      a.remove();
+      notify('已开始下载海报');
+    } else if (button.dataset.view && button.getAttribute('aria-pressed') !== 'true') {
+      s.wide = button.dataset.view === 'wide';
+      void build(s, false);
     }
   });
 
-  let returnTo=null;
-  function open(afterClose=null) {
-    returnTo=typeof afterClose==='function'?afterClose:null;
-    root.classList.add('open');
-    void buildPoster();
+  for (const event of ['pointerdown', 'pointerup', 'wheel', 'keyup']) {
+    root.addEventListener(event, e => e.stopPropagation());
   }
-  function close() {
-    root.classList.remove('open');
-    const back=returnTo;
-    returnTo=null;
-    back?.();
-  }
-
+  root.addEventListener('keydown', e => {
+    e.stopPropagation();
+    if (e.key === 'Escape') close();
+    if (e.key === 'Tab') {
+      const buttons = root.querySelectorAll('button:enabled');
+      const first = buttons[0], last = buttons[buttons.length - 1];
+      if (document.activeElement === (e.shiftKey ? first : last)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      }
+    }
+  });
   return {
     open,
     close,
-    isOpen: () => root.classList.contains('open'),
+    isOpen: () => !!session,
+    preload: () => { void loadPosterArt().catch(() => {}); },
   };
 }

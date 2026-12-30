@@ -1,0 +1,305 @@
+/* 分享手账沿用乐园的底纸、釉面和圆体。只有票面本身需要合成位图。 */
+.sh-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 88;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  color: var(--pk-ink);
+  font: 800 17px/1.3 var(--font-display, "975Maru SC", sans-serif);
+  overscroll-behavior: contain;
+  padding: max(48px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+}
+.sh-backdrop.open { display: flex }
+.sh-backdrop, .share-book, .share-book * { box-sizing: border-box }
+.share-book {
+  --air: clamp(16px, 3.6vh, 32px);
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1.16fr) minmax(267px, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: var(--air);
+  width: min(900px, 100%, 122dvh);
+  height: min(686px, 100%, 77vw);
+  padding: calc(var(--air) + 13px) var(--air) var(--air);
+  background: linear-gradient(#fff9ecb8, #faedcfad), var(--pk-grain), var(--pk-paper);
+  border: 7px solid #76c4a6;
+  border-radius: 42px;
+  box-shadow: 0 5px 0 #41846a, 0 15px 48px #252e2173, inset 0 0 0 3px #fffbee, inset 0 3px 12px #a2744275;
+}
+.share-wide .share-book {
+  width: min(1110px, 100%, 168dvh);
+  height: min(568px, 100%);
+  grid-template-columns: minmax(0, 1.85fr) minmax(267px, 1fr);
+}
+.share-book::before {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  z-index: -1;
+  border: 1.5px dashed #d5b78b;
+  border-radius: 28px;
+}
+#share-title {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translate(-50%, -57%) rotate(-1.5deg);
+  margin: 0;
+  white-space: nowrap;
+  font: inherit;
+  font-size: clamp(22px, 3.5vh, 31px);
+  color: #693f26;
+  text-shadow: 0 2px #fffef0;
+}
+#share-title span {
+  display: block;
+  position: relative;
+  padding: .48em 1.62em;
+  border: 2px solid #fff9dd;
+  border-radius: 20% 20% 16% 16% / 47%;
+  background: linear-gradient(#fff8daba, #ffebc0b0), var(--pk-grain), linear-gradient(#fff8da, #ffebc0);
+  box-shadow: var(--pk-depth);
+  letter-spacing: .055em;
+}
+#share-title span::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: 1.5px dashed #d8ad6b;
+  border-radius: inherit;
+}
+#share-title::before, #share-title::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  width: 2.08em;
+  height: 2.08em;
+  background: url(../parkUI/football.webp) center/contain no-repeat;
+  top: -.24em;
+  left: -.76em;
+  transform: rotate(-14deg);
+  filter: drop-shadow(0 3px 2px #673d253d);
+}
+#share-title::after {
+  inset: auto -.55em -.06em auto;
+  background-image: url(../parkUI/star.webp);
+  width: 1.85em;
+  height: 1.85em;
+  transform: rotate(14deg);
+}
+.share-book button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .48em;
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  border-radius: 50px;
+  color: #673f25;
+  border: 1px solid #e5c08b;
+  background: var(--pk-warm);
+  box-shadow: var(--pk-depth);
+  touch-action: manipulation;
+  text-shadow: 0 1px 1px #fff9e2;
+  transition: transform 120ms ease, filter 120ms ease;
+}
+.share-book button:disabled { cursor: wait; opacity: .7 }
+.share-book svg { width: 1.23em; height: 1.23em; flex-shrink: 0 }
+.share-book button:focus-visible { outline: 3px solid #255c91; outline-offset: 3px }
+@media (hover: hover) {
+  .share-book button:hover:enabled { transform: translateY(-2px); filter: brightness(1.04) }
+}
+.share-book button:active:enabled { transform: translateY(2px); filter: brightness(.96) }
+#sh-close-btn {
+  position: absolute;
+  right: 14px;
+  top: -23px;
+  height: 46px;
+  width: 46px;
+  font-size: 19px;
+  padding: 0;
+  z-index: 1;
+}
+#sh-close-btn svg { stroke-width: 4 }
+#sh-poster-wrap {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  place-items: center;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  text-align: center;
+  color: #845730;
+}
+.sh-poster-img {
+  height: auto;
+  width: auto;
+  max-height: 100%;
+  max-width: 100%;
+  aspect-ratio: 8 / 11;
+  border-radius: 5% / 3.64%;
+  box-shadow: 0 2px 2px #72502238, 0 6px 18px #77401338;
+  user-select: auto;
+  -webkit-user-select: auto;
+  -webkit-touch-callout: default;
+  pointer-events: auto;
+}
+.share-wide .sh-poster-img { aspect-ratio: 3 / 2; border-radius: 3% / 4.5% }
+.share-tools {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(20px, 3.6vh, 32px);
+  padding: 0 5% 0 10%;
+}
+.share-tools::before {
+  content: '';
+  position: absolute;
+  inset: 3% auto 3% 0;
+  border-left: 2px dashed #d9b989;
+}
+.share-camera {
+  position: relative;
+  align-self: center;
+  width: clamp(96px, 15.5dvh, 140px);
+  aspect-ratio: 1.22;
+  background: url(../parkUI/camera.webp) center/contain no-repeat;
+  transform: rotate(-7deg);
+  filter: drop-shadow(0 6px 2px #a561291c);
+  margin-bottom: clamp(2px, 0.8vh, 8px);
+}
+.share-camera::before, .share-camera::after {
+  content: '';
+  position: absolute;
+  width: 10%;
+  height: 30%;
+  border-radius: 9px;
+  background: #ffbf37;
+  right: -8%;
+  top: -10%;
+  transform: rotate(38deg);
+  box-shadow: inset 0 2px #ffdf68, 0 2px #da8532;
+}
+.share-camera::after { top: 10%; right: -22%; transform: rotate(70deg) scale(.75) }
+.share-settings, .share-actions {
+  display: grid;
+  gap: clamp(11px, 1.95vh, 17px);
+}
+.share-settings [role="group"] {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 4px;
+  border-radius: 50px;
+  background: #ead7b6;
+  box-shadow: inset 0 2px 4px #80532138, 0 1px 1px white;
+}
+.share-settings button {
+  border: none;
+  background: none;
+  box-shadow: none;
+  padding: 0;
+  height: clamp(38px, 5.4vh, 46px);
+  color: #77553a;
+}
+.share-settings button[aria-pressed="true"] {
+  color: #14614e;
+  background: #fffdf2;
+  box-shadow: 0 2px 4px #8b552c55;
+}
+.share-actions button { font-size: clamp(16px, 2.45vh, 21px); min-height: clamp(42px, 6.7vh, 60px) }
+#sh-download-btn {
+  font-size: clamp(18px, 2.88vh, 25px);
+  min-height: clamp(50px, 8.25vh, 72px);
+  color: #fffce7;
+  background: linear-gradient(#6ad4aba8, #228763ba), var(--pk-grain), linear-gradient(#63cba1, #228763);
+  border-color: #288665;
+  text-shadow: 0 2px 2px #1a614f;
+  box-shadow: var(--pk-raised);
+}
+#sh-wx-tip { font-size: 13px; color: #704828; text-align: center }
+#sh-toast:not(:empty) {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  width: max-content;
+  max-width: 96%;
+  transform: translateX(-50%);
+  background: #275842;
+  color: #fff9ea;
+  font-size: 14px;
+  padding: 7px 17px;
+  border-radius: 22px;
+  text-align: center;
+  pointer-events: none;
+  box-shadow: 0 3px 9px #0002;
+}
+
+@media (max-height: 585px), (max-width: 830px) {
+  .share-book { --air: 18px; border-radius: 31px }
+  .share-book::before { inset: 6px; border-radius: 20px }
+  .share-tools { gap: 15px; padding: 0 4% 0 8% }
+  .share-camera { display: none }
+  .share-settings, .share-actions { gap: 10px }
+  .share-settings button { font-size: 15px; height: 32px }
+  .share-actions button { font-size: 16px; min-height: 40px }
+  #sh-download-btn { min-height: 46px; font-size: 18px }
+}
+@media (orientation: landscape) and (max-height: 585px) {
+  .sh-backdrop { padding-top: 30px; padding-bottom: 10px }
+  .share-book, .share-wide .share-book {
+    width: min(100%, 158dvh);
+    height: 100%;
+    padding: 21px 15px 13px;
+    grid-template-columns: 1fr minmax(207px, .94fr);
+    border-width: 5px;
+  }
+  .share-wide .share-book { width: min(100%, 197dvh); grid-template-columns: 1.7fr minmax(211px, 1fr) }
+  #share-title { font-size: 18px }
+  #sh-close-btn { width: 39px; height: 39px; font-size: 16px; right: 12px; top: -18px }
+  .share-tools { padding: 0 0 0 6%; gap: 12px }
+  .share-settings [role="group"] { padding: 3px }
+  .share-settings button { height: 30px }
+  .share-actions button { min-height: 37px; font-size: 15px }
+  #sh-download-btn { min-height: 42px; font-size: 17px }
+  #sh-wx-tip { font-size: 11px }
+  @media (max-height: 362px) {
+    .share-settings, .share-actions, .share-tools { gap: 7px }
+    .share-settings button { height: 26px }
+    .share-actions button { min-height: 31px; font-size: 14px }
+    #sh-download-btn { min-height: 36px }
+  }
+}
+@media (orientation: portrait) and (max-width: 740px), (max-width: 515px) {
+  .sh-backdrop { padding-left: 8px; padding-right: 8px; padding-top: 35px }
+  .share-book, .share-wide .share-book {
+    width: min(100%, 535px);
+    height: min(100%, calc(137.5vw + 190px), 879px);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 13px;
+    padding: 27px 12px 19px;
+    border-width: 5px;
+    border-radius: 29px;
+  }
+  .share-wide .share-book { height: min(100%, calc(63vw + 247px), 585px) }
+  #share-title { font-size: clamp(15px, 4.6vw, 22px) }
+  #sh-close-btn { width: 37px; height: 37px; right: 4px; top: -18px; font-size: 15px }
+  .share-tools { gap: 11px; padding: 0 2%; }
+  .share-tools::before { display: none }
+  .share-settings { grid-template-columns: minmax(0, 1fr); gap: 9px }
+  .share-actions { grid-template-columns: 1fr 1fr; gap: 9px }
+  .share-settings [role="group"] { padding: 3px }
+  .share-settings button { gap: 5px; height: 37px; font-size: 15px }
+  .share-settings svg { width: 1.12em }
+  .share-actions button { padding: 0; gap: .3em; font-size: clamp(12px, 3.5vw, 16px); min-height: 40px }
+  #sh-download-btn { grid-column: span 2; min-height: 48px; font-size: 18px }
+  #sh-wx-tip { font-size: 11px }
+  @media (max-width: 359px) {
+    .share-actions button { font-size: 12px }
+  }
+}
+

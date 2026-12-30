@@ -66,16 +66,20 @@ export function createShareService() {
     }
   }
 
+  let lastFailAt = 0;
   async function tryConnect() {
     if (sdk) return sdk;
     // 仅在星匣宿主环境（已注入 GameSDK 或非本地直开）下尝试加载外部 SDK，避免本地断网拖慢交互
     const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
     if (!window.GameSDK && isLocal) return null;
+    if (!window.GameSDK && lastFailAt && Date.now() - lastFailAt < 45000) return null;
+    const waitMs = window.GameSDK ? 6000 : 2200;
     try {
       sdk = await Promise.race([
         getPlatformSDK(),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 6000)),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), waitMs)),
       ]);
+      lastFailAt = 0;
       if (sdk && !bound) {
         bound = true;
         sdk.on?.('context.update', () => {
@@ -86,6 +90,7 @@ export function createShareService() {
       await readShareEntry();
       return sdk;
     } catch {
+      if (!window.GameSDK) lastFailAt = Date.now();
       return null;
     }
   }

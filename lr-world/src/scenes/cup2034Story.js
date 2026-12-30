@@ -10,7 +10,6 @@ const byYear = {
     frame:{ratio:2.17,align:'bottom'},
     alt:'傍晚的苏州奥体训练场，孩子们按队列坐在草坪上，中圈铺着彩色会徽。',
     caption:'首届开幕式，孩子们在中圈周围列队',
-    credit:'董路频道开幕式录像 · FTV 足球频道',
     body:[
       '4 月 30 日，首届“2034 杯”在苏州开幕。来自全国 31 个省区市的 64 支球队，在奥体中心的室外训练场上列队。',
       '决赛当天，800 张门票卖光了，围栏外也站满了人。中国足球小将红队以 4 比 1 战胜深圳西班牙竞技，夺得首届冠军。'
@@ -22,7 +21,6 @@ const byYear = {
     frame:{ratio:16/9,align:'top'},
     alt:'身穿红色球衣的球迷挤满看台，举起双手为孩子们加油。',
     caption:'第六届“2034 杯”看台上的球迷',
-    credit:'“2034 杯”赛事官方供图 · 潮新闻',
     body:[
       '7 月 25 日，第六届“新建元 2034 杯”在苏州奥体中心主体育场开幕。当天，14,558 名观众到场。',
       '8 月 1 日，亚洲明星联队与杭州足管争夺冠军。五年前，首届决赛只有 800 张门票。这一晚，31,289 人坐上了看台。'
@@ -65,8 +63,6 @@ export class CupStory extends ExhibitStory {
     super.show(index);
     const page=this.data.pages[this.index];
     framePhoto(this.dialog.querySelector('figure img'),page);
-    this.footer.hidden=false;
-    this.footer.textContent='图片来源　'+page.credit;
     if(this.viewer.open)this.photo.show(page);
   }
 }

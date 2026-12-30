@@ -2,7 +2,7 @@
 // 奖杯同行展示区（trophyGalleryScene.js）
 // 加载 `trophy_gallery_yougeng.glb` 并在运行时完成布局重塑：
 //   - 移除左右两侧旧展台（Yougeng_MiniCourt_Zone 与 Yougeng_CoCreation_Salon）
-//   - 按人物比例适度放大主殿堂、主奖杯与六座侧翼奖杯，并重新拉开弧形间距
+//   - 五座真实冠军杯使用同款底座，沿展墙均匀排列
 //   - 前场补充圆润粘土风喷泉（含水波涟漪与水珠动画）、对称花坛、灌木与小花团、双长椅
 // ============================================================================
 import * as THREE from 'three';
@@ -11,14 +11,14 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { makePortalArrow } from './clayHelpers.js';
 import { sfx } from '../audio.js';
 import { getStoryDialogueUI } from '../ui/dialogueBox.js';
-import { REAL_TROPHY_SPECS, buildRealTrophyDisplay } from './trophyModels.js';
+import { REAL_TROPHY_SPECS, TROPHY_PEDESTAL_RADIUS, buildRealTrophyDisplay } from './trophyModels.js';
 
 const TROPHY_GLB_URL = './models/trophy_gallery_yougeng.glb';
+const GALLERY_FIT_SCALE = 0.36;
 
 const OVERVIEW_KEEP_PREFIXES = [
   'Terrain_Base',
   'Museum_GalleryWall',
-  'Hero_WorldCup_2034',
   'Trophy5_',
   'Walkway_CentralAxis',
   'Honor_FountainPlaza',
@@ -30,7 +30,8 @@ const OVERVIEW_KEEP_PREFIXES = [
 const REMOVED_NODE_NAMES = new Set([
   'Yougeng_MiniCourt_Zone',
   'Yougeng_CoCreation_Salon',
-  // 移除旧版 8 座通用侧翼奖杯与展台，改由 5 座真实冠军奖杯 + 中央 2034 杯呈现
+  // 移除 GLB 自带的旧奖杯和展台，按统一款式重摆。
+  'Hero_WorldCup_2034',
   'Plinth_CupL', 'HeroCup_L',
   'Plinth_CupR', 'HeroCup_R',
   'Plinth_Shield_L', 'Shield_L',
@@ -40,32 +41,6 @@ const REMOVED_NODE_NAMES = new Set([
   'Plinth_Boot_L', 'Boot_L',
   'Plinth_Boot_R', 'Boot_R',
 ]);
-
-function makeGoldenGlowTexture() {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
-  const ctx = c.getContext('2d');
-  const g = ctx.createRadialGradient(128, 128, 6, 128, 128, 126);
-  g.addColorStop(0.0, 'rgba(255, 236, 148, 0.92)');
-  g.addColorStop(0.28, 'rgba(255, 206, 84, 0.56)');
-  g.addColorStop(0.60, 'rgba(255, 190, 56, 0.16)');
-  g.addColorStop(1.0, 'rgba(255, 190, 56, 0.0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 256, 256);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-const CLICK_CLIPS = [
-  {
-    match: /^Hero_WorldCup_2034/,
-    clip: 'celebrate',
-    title: '2034 奖杯同行 · 荣耀主杯',
-    text: '历年荣耀在此汇聚，致敬所有并肩前行的同行伙伴与热爱足球的你。',
-  },
-];
 
 // 手工微缩粘土风小花团构造器
 function makeFlowerCluster(count = 7, spread = 0.42, seed = 1, matCache) {
@@ -355,26 +330,22 @@ export class TrophyGalleryScene {
     this.detailNodes = [];
     this.clickables = [];
     this.studioSubProps = [];
-    this.mixer = null;
-    this.clipsByName = new Map();
-    this.idleAction = null;
-    this.currentOneShot = null;
     this.portalArrow = null;
-    this.trophyGlowSprite = null;
-    this.trophyLight = null;
-    this.heroHoverMarker = null;
-    this.heroHoverAmount = 0;
-    this.trophySparkles = [];
-    this.goldMats = [];
     this.trophyDisplays = [];
     this.hoveredTrophyId = null;
+    this.selectedTrophyId = null;
     this.forecourt = null;
 
-    // 碰撞体：主殿堂奖杯台 + 前场圆形喷泉
+    // 碰撞体跟随五座底座和前场喷泉。
     this.colliders = [
-      { x: cx, z: cz - 0.85 * scale, r: 1.05 * scale, enabled: true, lx: 0, lz: -0.85, lr: 1.05 },
-      { x: cx, z: cz + 1.56 * scale, r: 0.80 * scale, enabled: true, lx: 0, lz: 1.56, lr: 0.80 },
+      ...REAL_TROPHY_SPECS.map(({ x, z }) => ({
+        lx: x * GALLERY_FIT_SCALE,
+        lz: z * GALLERY_FIT_SCALE,
+        lr: TROPHY_PEDESTAL_RADIUS * GALLERY_FIT_SCALE,
+      })),
+      { lx: 0, lz: 1.56, lr: 0.80 },
     ];
+    this.syncColliders(true);
     this.colliders.forEach((c) => world?.circles?.push(c));
   }
 
@@ -467,7 +438,6 @@ export class TrophyGalleryScene {
             opacity: m.opacity ?? 1,
             side: m.side ?? THREE.FrontSide,
           });
-          if (isHeroGold) this.goldMats.push(nextM);
           return nextM;
         });
         obj.material = Array.isArray(old) ? nextMats : nextMats[0];
@@ -499,38 +469,12 @@ export class TrophyGalleryScene {
         wall.position.set(0, 0.78 - 0.78 * 1.30, 0.78);
       }
 
-      const heroCup = raw.getObjectByName('Hero_WorldCup_2034');
-      if (heroCup) {
-        // 移除中央主杯底座正面远景看不清的「2034 世界杯」小牌匾及金框
-        heroCup.traverse((ch) => {
-          if (!ch.isMesh) return;
-          const m = Array.isArray(ch.material) ? ch.material[0] : ch.material;
-          const mName = (m?.name || '').toLowerCase();
-          if (mName === 'wc_2034_plaque') {
-            ch.visible = false;
-            return;
-          }
-          if (mName === 'wc_gold') {
-            ch.geometry.computeBoundingBox();
-            const bb = ch.geometry.boundingBox;
-            if (bb && bb.min.z > 1.10 && bb.max.y < 0.90) {
-              ch.visible = false;
-            }
-          }
-        });
-        heroCup.position.set(0, 0.78, -2.25);
-        heroCup.scale.setScalar(1.42);
-      }
-
-      // 布置 5 座真实冠军奖杯（无底座小字，悬停点亮金光，点击弹窗显示名称与说明）
-      this.trophyDisplays = [];
       for (const spec of REAL_TROPHY_SPECS) {
         const display = buildRealTrophyDisplay(spec);
         raw.add(display.group);
         this.clickables.push(display.hit);
         this.trophyDisplays.push(display);
       }
-
       const moveNode = (name, x, y, z, sx, sy = sx, sz = sx, ry = null) => {
         const n = raw.getObjectByName(name);
         if (!n) return null;
@@ -567,124 +511,18 @@ export class TrophyGalleryScene {
       this.forecourt = buildForecourtDecor();
       raw.add(this.forecourt.root);
 
-      const fitScale = 0.36;
       const wrap = new THREE.Group();
-      raw.scale.setScalar(fitScale);
+      raw.scale.setScalar(GALLERY_FIT_SCALE);
       raw.position.set(0, 0.01, 0);
       wrap.add(raw);
       this.house.add(wrap);
 
-      // 大鸟瞰保留主杯、墙体、步道、喷泉与乔木；细节节点近景展开
+      // 大鸟瞰保留奖杯、墙体、步道、喷泉与乔木。
       for (const ch of raw.children) {
-        const name = ch.name || '';
-        const keep = OVERVIEW_KEEP_PREFIXES.some((p) => name.startsWith(p));
-        if (!keep) {
+        if (!OVERVIEW_KEEP_PREFIXES.some((prefix) => ch.name.startsWith(prefix))) {
           this.detailNodes.push(ch);
         }
       }
-
-      raw.traverse((obj) => {
-        const name = obj.name || '';
-        const bind = CLICK_CLIPS.find((b) => b.match.test(name));
-        if (bind) {
-          obj.traverse((m) => {
-            if (m.isMesh) {
-              m.userData.trophyAction = bind;
-              this.clickables.push(m);
-            }
-          });
-        }
-      });
-
-      if (gltf.animations && gltf.animations.length > 0) {
-        this.mixer = new THREE.AnimationMixer(raw);
-        gltf.animations.forEach((c) => this.clipsByName.set(c.name, c));
-        const idleClip = this.clipsByName.get('idle') || gltf.animations[0];
-        if (idleClip) {
-          this.idleAction = this.mixer.clipAction(idleClip);
-          this.idleAction.setLoop(THREE.LoopRepeat, Infinity);
-          this.idleAction.play();
-        }
-        this.mixer.addEventListener('finished', (ev) => {
-          if (ev.action === this.currentOneShot && this.idleAction) {
-            ev.action.fadeOut(0.24);
-            this.idleAction.reset().fadeIn(0.24).play();
-            this.currentOneShot = null;
-          }
-        });
-      }
-
-      // 为放大后的荣耀主杯添加金色柔光、点光与漂浮星芒
-      if (heroCup) {
-        this.house.updateMatrixWorld(true);
-        const box = new THREE.Box3().setFromObject(heroCup);
-        const center = new THREE.Vector3();
-        box.getCenter(center);
-        this.house.worldToLocal(center);
-        const glowMat = new THREE.SpriteMaterial({
-          map: makeGoldenGlowTexture(),
-          transparent: true,
-          opacity: 0.72,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-        });
-        const glow = new THREE.Sprite(glowMat);
-        glow.position.set(center.x, center.y + 0.42, center.z);
-        glow.scale.set(3.8, 3.8, 1);
-        this.house.add(glow);
-        this.trophyGlowSprite = glow;
-
-        const pt = new THREE.PointLight(0xFFD166, 1.7, 7.2, 1.6);
-        pt.position.set(center.x, center.y + 0.9, center.z + 0.7);
-        this.house.add(pt);
-        this.trophyLight = pt;
-
-        const sparkGeo = new THREE.OctahedronGeometry(0.095, 0);
-        const sparkMat = new THREE.MeshBasicMaterial({
-          color: 0xFFF2A6,
-          transparent: true,
-          opacity: 0.92,
-        });
-        for (let i = 0; i < 6; i++) {
-          const sp = new THREE.Mesh(sparkGeo, sparkMat.clone());
-          const ang = (i / 6) * Math.PI * 2;
-          const r = 0.86 + (i % 2) * 0.28;
-          sp.userData = { ang, r, baseY: center.y + 0.12 + (i % 3) * 0.42, phase: i * 1.1 };
-          sp.position.set(center.x + Math.cos(ang) * r, sp.userData.baseY, center.z + Math.sin(ang) * r);
-          this.house.add(sp);
-          this.trophySparkles.push(sp);
-        }
-
-        // 中央主杯正上方悬停小标识（仅移上去时显示，无文字）
-        const heroMarker = new THREE.Group();
-        const hmPin = new THREE.Mesh(
-          new THREE.ConeGeometry(0.20, 0.30, 4),
-          new THREE.MeshBasicMaterial({ color: 0xF09B24, transparent: true, opacity: 0, depthWrite: false })
-        );
-        hmPin.rotation.x = Math.PI;
-        hmPin.rotation.y = Math.PI / 4;
-        const hmDot = new THREE.Mesh(
-          new THREE.OctahedronGeometry(0.11, 0),
-          new THREE.MeshBasicMaterial({ color: 0xFFE378, transparent: true, opacity: 0, depthWrite: false })
-        );
-        hmDot.position.y = 0.24;
-        heroMarker.add(hmPin, hmDot);
-        heroMarker.position.set(center.x, box.max.y / this.scale + 0.48, center.z);
-        heroMarker.userData = { baseY: center.y + 1.48, pinMat: hmPin.material, dotMat: hmDot.material };
-        heroMarker.visible = false;
-        this.house.add(heroMarker);
-        this.heroHoverMarker = heroMarker;
-      }
-
-      const mainHit = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.86, 0.86, 3.2, 12),
-        new THREE.MeshBasicMaterial({ visible: false }),
-      );
-      mainHit.position.set(0, 1.6, -0.81);
-      mainHit.userData.trophyAction = CLICK_CLIPS[0];
-      this.house.add(mainHit);
-      this.clickables.push(mainHit);
-
       this.setDetailLevel(this.detailFactor);
     } catch (err) {
       console.warn('TrophyGallery GLB load error:', err);
@@ -693,41 +531,33 @@ export class TrophyGalleryScene {
     return this;
   }
 
-  _playClip(clipName) {
-    if (!this.mixer) return;
-    const clip = this.clipsByName.get(clipName);
-    if (!clip) return;
-    if (this.currentOneShot) this.currentOneShot.stop();
-    const act = this.mixer.clipAction(clip);
-    act.reset().setLoop(THREE.LoopOnce, 1);
-    act.clampWhenFinished = false;
-    act.fadeIn(0.14).play();
-    this.currentOneShot = act;
-  }
-
   setHoverObject(hitObj) {
-    const info = hitObj?.userData?.trophyAction;
-    if (!info) {
-      this.hoveredTrophyId = null;
-      return;
-    }
-    this.hoveredTrophyId = info.id || (info.title?.includes('2034') ? 'hero_2034' : null);
+    this.hoveredTrophyId = hitObj?.userData?.trophyAction?.id ?? null;
   }
 
   handleClick(hitObj) {
-    const info = hitObj?.userData?.trophyAction;
-    if (!info) return false;
+    const trophy = hitObj?.userData?.trophyAction;
+    if (!trophy) return false;
+    this.selectedTrophyId = trophy.id;
     sfx.cheer?.();
-    this._playClip(info.clip);
+    const ribbonTitle = trophy.id === 'italy'
+      ? '意大利\nSigismondi Cup 奖杯'
+      : trophy.id === 'surf_cup'
+        ? '西班牙 Surf Cup\n女足 U12 奖杯'
+        : trophy.id === 'brava'
+          ? '西班牙 Brava\n奖杯'
+          : trophy.title.startsWith('日本 PORTA FESTA ELITE · ')
+            ? trophy.title.replace('日本 PORTA FESTA ELITE · ', '日本 PORTA FESTA\nELITE · ')
+            : trophy.title;
     getStoryDialogueUI().showDialogue({
-      speaker: info.title,
-      speakerColor: '#C28A32',
-      html: info.text,
-      hint: '点击继续漫步 ▼',
+      speaker: ribbonTitle,
+      html: `<div class="story-trophy-meta">${trophy.date} · ${trophy.team}</div>
+        <div>${trophy.desc}</div>`,
+      hint: '点击继续 ▼',
+      onHide: () => { this.selectedTrophyId = null; },
     });
     return true;
   }
-
   triggerBuild() { this.state = 'ready'; this.syncColliders(true); }
   triggerCollapse() {}
   forceBuilt() { this.state = 'ready'; this.syncColliders(true); }
@@ -737,33 +567,10 @@ export class TrophyGalleryScene {
     this.root.position.set(this.cx, 0, this.cz);
     this.root.rotation.y = this.rotY;
     this.house.scale.setScalar(this.scale);
-    if (this.mixer) this.mixer.update(dt);
-    const pulse = 0.5 + 0.5 * Math.sin(this.time * 2.4);
     const k = Math.min(1, dt * 10);
-    const heroTarget = this.hoveredTrophyId === 'hero_2034' ? 1 : 0;
-    this.heroHoverAmount += (heroTarget - this.heroHoverAmount) * k;
-    const heroHoverBoost = this.heroHoverAmount;
-    if (this.trophyGlowSprite) {
-      const s = 3.5 + pulse * 0.6 + heroHoverBoost * 1.1;
-      this.trophyGlowSprite.scale.set(s, s, 1);
-      this.trophyGlowSprite.material.opacity = Math.min(1, 0.58 + pulse * 0.26 + heroHoverBoost * 0.35);
-    }
-    if (this.trophyLight) {
-      this.trophyLight.intensity = 1.45 + pulse * 0.65 + heroHoverBoost * 1.4;
-    }
-    for (const m of this.goldMats) {
-      m.emissiveIntensity = 0.30 + pulse * 0.16 + heroHoverBoost * 0.26;
-    }
-    if (this.heroHoverMarker) {
-      this.heroHoverMarker.visible = heroHoverBoost > 0.02;
-      this.heroHoverMarker.position.y = this.heroHoverMarker.userData.baseY + Math.sin(this.time * 4.4) * 0.09;
-      this.heroHoverMarker.rotation.y += dt * 1.8;
-      this.heroHoverMarker.userData.pinMat.opacity = heroHoverBoost * 0.96;
-      this.heroHoverMarker.userData.dotMat.opacity = heroHoverBoost * 0.94;
-    }
     // 5 座真实冠军奖杯悬停柔光引导 + 悬浮金标（无文字）
     for (const d of this.trophyDisplays) {
-      const target = this.hoveredTrophyId === d.id ? 1 : 0;
+      const target = (this.selectedTrophyId ?? this.hoveredTrophyId) === d.id ? 1 : 0;
       d.hoverAmount += (target - d.hoverAmount) * k;
       const a = d.hoverAmount;
       const ringPulse = 1.0 + 0.05 * Math.sin(this.time * 4.2);
@@ -782,17 +589,6 @@ export class TrophyGalleryScene {
       d.glowMats.forEach((m, idx) => {
         m.emissiveIntensity = d.baseGlowIntensities[idx] + a * 0.36;
       });
-    }
-    for (const sp of this.trophySparkles) {
-      const ud = sp.userData;
-      const a = ud.ang + this.time * 0.55;
-      const tw = 0.45 + 0.55 * Math.sin(this.time * 3.4 + ud.phase);
-      sp.position.x = (this.trophyGlowSprite?.position.x || 0) + Math.cos(a) * ud.r;
-      sp.position.z = (this.trophyGlowSprite?.position.z || 0) + Math.sin(a) * ud.r;
-      sp.position.y = ud.baseY + Math.sin(this.time * 2.0 + ud.phase) * 0.14;
-      sp.rotation.y += dt * 1.8;
-      sp.scale.setScalar(0.6 + tw * 0.65);
-      sp.material.opacity = 0.35 + tw * 0.6;
     }
     if (this.forecourt) {
       for (const rm of this.forecourt.ripples) {

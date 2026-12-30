@@ -26,7 +26,6 @@ const ZONE_OPTIONS = [
   { id: 'italy_flip', label: '意大利Sigismondi Cup杯' },
   { id: 'surf_cup', label: '西班牙冲浪杯' },
   { id: 'recruit', label: '一纸招募' },
-  { id: 'home', label: '我的家园' },
 ];
 
 export function createMailboxModal({ onSubmitted, onQuotaChange, getCurrentZone, service = mailboxService } = {}) {

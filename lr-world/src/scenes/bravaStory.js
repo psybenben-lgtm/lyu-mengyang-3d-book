@@ -6,8 +6,6 @@ export const bravaStory = {
   date: '2026.09.13',
   place: '西班牙',
   event: 'Brava 杯',
-  source: '赛况来源 · 中国足球小将资料站',
-  sourceUrl: 'https://www.xiaojiangfc.com/events/brava-2026/index.html',
   primaryAction: 'george',
   cueAbove: true,
   cues: { george: '点乔治射门' },
@@ -49,7 +47,6 @@ export const bravaStory = {
         '队友们叫他“乔治”，他叫韩承均。这届比赛，他在九场球里一共打进了 17 球。',
         '颁奖时，乔治带回了两份荣誉。进球最多的他拿到了金靴奖，还当选了本届赛事的最有价值球员（MVP）。',
       ],
-      credit: '球员数据 · 深圳新闻网',
     },
   ],
 };

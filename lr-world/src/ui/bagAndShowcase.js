@@ -1380,9 +1380,11 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
     const hasJersey = inv.some(x => x.id === 'jersey_no9');
     const hasStarCup = inv.some(x => x.id === 'star_cup_2018');
     const hasSurfMedal = inv.some(x => x.id === 'surf_salou_2026');
-    const stamps = inv.filter(x => x.category === 'chronicle_stamp');
+    const stampCount = playerStore.getChronicleStampsCount?.() ?? inv.filter(x => x.category === 'chronicle_stamp').length;
     const gachaCards = inv.filter(x => x.category === 'gacha_card');
-    const visitedCount = (playerStore.profile?.visitedStages || []).length;
+    const explored = playerStore.getExploredStageCounts?.() ?? { visited: (playerStore.profile?.visitedStages || []).length, total: 16 };
+    const visitedCount = explored.visited;
+    const totalStages = explored.total;
     const slotsEl = modal.querySelector('#bag-slots');
 
     const firstCard = gachaCards[gachaCards.length - 1];
@@ -1402,14 +1404,14 @@ export function createBagAndShowcaseUI({ playerStore, onToggleDribble, onSwapCha
       hasJersey
         ? `<div class="bag-slot collected"><img src="${jerseyDataURL}" alt="蓝白条纹球衣"/><span class="slot-name">小将蓝白球衣</span></div>`
         : `<div class="bag-slot"><span class="slot-empty">？</span><span class="slot-name" style="color:#ACA499">更衣室待发现</span></div>`,
-      stamps.length > 0
-        ? `<div class="bag-slot collected"><img src="${starThumbDataURL}" alt="大事记星章"/><span class="slot-name">大事记星章 ${stamps.length}/8</span></div>`
-        : `<div class="bag-slot"><span class="slot-empty">☆</span><span class="slot-name" style="color:#ACA499">大事记星章 0/8</span></div>`,
+      stampCount > 0
+        ? `<div class="bag-slot collected" title="完成北弧 8 个大事件站台互动即可点亮"><img src="${starThumbDataURL}" alt="大事记星章"/><span class="slot-name">大事记星章 ${stampCount}/8</span></div>`
+        : `<div class="bag-slot" title="完成北弧 8 个大事件站台互动即可点亮"><span class="slot-empty">☆</span><span class="slot-name" style="color:#ACA499">大事记星章 0/8</span></div>`,
       firstCard
-        ? `<div class="bag-slot collected"><img src="${firstCard.meta?.image || ''}" alt="${firstCard.name}" style="border-radius:6px;"/><span class="slot-name">球星卡 ×${gachaCards.length}</span></div>`
+        ? `<div class="bag-slot collected" title="已集 ${gachaCards.length}/37 种 · 共 ${playerStore.getTotalCardCopies?.() ?? gachaCards.length} 张"><img src="${firstCard.meta?.image || ''}" alt="${firstCard.name}" style="border-radius:6px;"/><span class="slot-name">球星卡 ${gachaCards.length}/37</span></div>`
         : `<div class="bag-slot"><span class="slot-empty">🃏</span><span class="slot-name" style="color:#ACA499">中央抽卡待抽取</span></div>`,
       `<div class="bag-slot ${playerStore.profile?.serialNo ? 'collected' : ''}"><span class="slot-empty" style="font-size:18px;color:#5A524A;">${playerStore.profile?.serialNo || '🎟️'}</span><span class="slot-name">抽卡券 ×${playerStore.getGachaTickets?.() ?? 0}</span></div>`,
-      `<div class="bag-slot wide ${visitedCount > 0 ? 'collected' : ''}"><div style="font-size:28px;margin-bottom:2px;">🗺️</div><span class="slot-name">已探索展区 ${visitedCount}/11</span></div>`,
+      `<div class="bag-slot wide ${visitedCount > 0 ? 'collected' : ''}"><div style="font-size:28px;margin-bottom:2px;">🗺️</div><span class="slot-name">已探索展区 ${visitedCount}/${totalStages}</span></div>`,
     ];
     slotsEl.innerHTML = defs.join('');
   }

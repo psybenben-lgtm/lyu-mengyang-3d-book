@@ -4,12 +4,31 @@
 // 与 CloudAdapter（未来确定服务器后无缝切换至 Supabase / CloudBase / Node+SQLite）。
 // ============================================================================
 
-import { STARTER_UNLOCKED_HOME_PROPS, STARTER_HOME_ITEMS, HOME_PROPS_CATALOG } from '../home/homeCatalog.js';
 import { ONBOARDING_TASK, FIRST_TOUR_TASK, CREST_VOTE_TASK, CUP2034_YEAR_TASKS, ZONE04_EVENT_TASKS, PARK_SPOT_TASKS } from './rewardTasks.js';
+import { FINISH_TIERS, getTierByCount } from '../config/cardPacks.js';
 
 const PROFILE_KEY = 'lyu_player_profile_v1';
 export const INITIAL_GACHA_TICKETS = 0;
 export const STARDUST_PER_TICKET = 3;
+
+const EXPLORABLE_STAGE_IDS = new Set([
+  'entrance',
+  'gacha',
+  'stadium_2034', // merges 'cup2034' -> 'stadium_2034'
+  'locker',
+  'trophy_gallery',
+  'brand_reserved',
+  'dream_space',
+  'sea_bay',
+  'recruit',
+  'star_cup',
+  'italy_flip',
+  'lamasia_2026',
+  'pitch',
+  'espanyol_2026',
+  'porta_festa',
+  'surf_cup',
+]);
 
 export function getLocalDateKey(d = new Date()) {
   const y = d.getFullYear();
@@ -99,10 +118,6 @@ export class PlayerStore {
         rewardGrants: [],        // 已发放过的抽卡券里程碑键，防止重复刷券
         dailyClaims: createEmptyDailyClaims(),
         adoptedSubmissions: [],
-        home: {
-          unlockedProps: [...STARTER_UNLOCKED_HOME_PROPS],
-          items: STARTER_HOME_ITEMS.map((it) => ({ ...it })),
-        },
       };
       await this.adapter.saveProfile(p);
     } else {
@@ -115,15 +130,6 @@ export class PlayerStore {
         p.dailyClaims = createEmptyDailyClaims();
       }
       if (!Array.isArray(p.adoptedSubmissions)) p.adoptedSubmissions = [];
-      if (!p.home || !Array.isArray(p.home.items)) {
-        p.home = {
-          unlockedProps: [...STARTER_UNLOCKED_HOME_PROPS],
-          items: STARTER_HOME_ITEMS.map((it) => ({ ...it })),
-        };
-      } else {
-        const set = new Set([...(p.home.unlockedProps || []), ...STARTER_UNLOCKED_HOME_PROPS]);
-        p.home.unlockedProps = [...set];
-      }
     }
     this.profile = p;
     return p;
@@ -169,52 +175,12 @@ export class PlayerStore {
 
   async markStageVisited(stageId) {
     if (!this.profile) await this.init();
-    let changed = false;
     if (stageId && !this.profile.visitedStages.includes(stageId)) {
       this.profile.visitedStages.push(stageId);
-      changed = true;
-    }
-    const unlocked = this._unlockHomePropsForStageSync(stageId);
-    if (unlocked.length > 0) changed = true;
-    if (changed) {
       await this.adapter.saveProfile(this.profile);
       this.emit();
     }
-    return unlocked;
-  }
-
-  _unlockHomePropsForStageSync(stageId) {
-    if (!this.profile?.home) return [];
-    const list = this.profile.home.unlockedProps || [];
-    const newly = [];
-    for (const def of HOME_PROPS_CATALOG) {
-      if (def.unlockStage === stageId && !list.includes(def.id)) {
-        list.push(def.id);
-        newly.push(def);
-      }
-    }
-    return newly;
-  }
-
-  getHomeData() {
-    if (!this.profile?.home) {
-      return {
-        unlockedProps: [...STARTER_UNLOCKED_HOME_PROPS],
-        items: STARTER_HOME_ITEMS.map((it) => ({ ...it })),
-      };
-    }
-    return this.profile.home;
-  }
-
-  async saveHomeItems(items) {
-    if (!this.profile) await this.init();
-    this.profile.home = this.profile.home || {
-      unlockedProps: [...STARTER_UNLOCKED_HOME_PROPS],
-      items: [],
-    };
-    this.profile.home.items = items.map((it) => ({ ...it }));
-    await this.adapter.saveProfile(this.profile);
-    this.emit();
+    return [];
   }
 
   getStarterCharacter() {
@@ -267,9 +233,21 @@ export class PlayerStore {
     return { owned: owned.size, total };
   }
 
+  getExploredStageCounts() {
+    const visited = this.profile?.visitedStages || [];
+    const normalized = new Set();
+    for (const rawId of visited) {
+      const id = rawId === 'cup2034' ? 'stadium_2034' : rawId;
+      if (EXPLORABLE_STAGE_IDS.has(id)) normalized.add(id);
+    }
+    return { visited: normalized.size, total: EXPLORABLE_STAGE_IDS.size };
+  }
+
   getChronicleStampsCount() {
     const inv = this.profile?.inventory || [];
-    return inv.filter(x => x.category === 'chronicle_stamp').length;
+    const legacyCount = Math.min(ZONE04_EVENT_TASKS.length, inv.filter(x => x.category === 'chronicle_stamp').length);
+    const doneEvents = ZONE04_EVENT_TASKS.filter((t) => this.hasGranted(t.id)).length;
+    return Math.max(doneEvents, legacyCount);
   }
 
   getCollectedCardIds() {
@@ -277,10 +255,22 @@ export class PlayerStore {
     return new Set(inv.filter(x => x.category === 'gacha_card').map(x => x.id.replace(/^card_/, '')));
   }
 
-  getCardFinish(cardId) {
+  getCardCount(cardId) {
     const inv = this.profile?.inventory || [];
     const found = inv.find((x) => x.category === 'gacha_card' && (x.id === `card_${cardId}` || x.meta?.cardId === cardId));
-    return found?.meta?.finish || 'normal';
+    return found ? Math.max(1, Number(found.meta?.count) || 1) : 0;
+  }
+
+  getTotalCardCopies() {
+    const inv = this.profile?.inventory || [];
+    return inv.filter((x) => x.category === 'gacha_card')
+      .reduce((sum, x) => sum + Math.max(1, Number(x.meta?.count) || 1), 0);
+  }
+
+  getCardFinish(cardId) {
+    const count = this.getCardCount(cardId);
+    if (count <= 0) return 'normal';
+    return getTierByCount(count).key;
   }
 
   async recordCardFinish(cardId, finishKey, rank = 0) {
@@ -454,7 +444,8 @@ export class PlayerStore {
   }
 
   // 一次抽卡只提交一次存档。体验拆包不计入抽数或收藏。
-  async drawPack(card, finish, { guided = false } = {}) {
+  // 规则：全随机可提前重复；重复卡自动累计张数（1→3→5→9 自动进阶为 普通→精良→镭射→钻闪），已取消 3 换 1 返券。
+  async drawPack(card, _finish, { guided = false } = {}) {
     if (!this.profile) await this.init();
     if (this.drawing) throw new Error('Draw in progress');
     if (guided && (this.profile.firstTour?.stop !== 'gacha' || this.profile.firstTour.draw)) {
@@ -463,43 +454,58 @@ export class PlayerStore {
     if (this.getGachaTickets() < 1) {
       // A returning player can elect to try the tour after using all their tickets.
       if (guided) {
-        const draw = { cardId: card.id, finish: finish.key, outcome: 'preview' };
+        const draw = { cardId: card.id, finish: FINISH_TIERS.normal.key, outcome: 'preview', prevCount: 0, newCount: 0, upgraded: false };
         const firstTour = { ...this.profile.firstTour, draw };
         await this.adapter.saveProfile({ ...this.profile, firstTour }, true);
         this.profile.firstTour = firstTour;
       }
-      return 'preview';
+      return { outcome: 'preview', prevCount: 0, newCount: 0, prevTier: null, newTier: FINISH_TIERS.normal, upgraded: false };
     }
-    this.drawing=true;
+    this.drawing = true;
     try {
-      const p=this.profile;
-      const stats={...p.stats,gachaTickets:p.stats.gachaTickets-1,gachaDraws:(p.stats.gachaDraws||0)+1};
-      const inventory=p.inventory.slice();
-      const id='card_'+card.id;
-      const idx=inventory.findIndex(x=>x.category==='gacha_card'&&(x.id===id||x.meta?.cardId===card.id));
-      const foil={finish:finish.key,finishRank:finish.rank};
-      if(idx<0){
-        inventory.push({id,name:card.name,category:'gacha_card',acquiredAt:new Date().toISOString(),
-          meta:{cardId:card.id,image:card.cardImg,grade:card.grade,packId:card.packId||'animal_series',...foil}});
-      }else{
-        const prev=inventory[idx];
-        if(!prev.meta?.finish||finish.rank>(prev.meta.finishRank??0))
-          inventory[idx]={...prev,meta:{...prev.meta,...foil}};
-        stats.stardust=(stats.stardust||0)+1;
-        if(stats.stardust>=STARDUST_PER_TICKET){
-          stats.stardust-=STARDUST_PER_TICKET;
-          stats.gachaTickets++;
-        }
+      const p = this.profile;
+      const stats = { ...p.stats, gachaTickets: p.stats.gachaTickets - 1, gachaDraws: (p.stats.gachaDraws || 0) + 1 };
+      const inventory = p.inventory.slice();
+      const id = 'card_' + card.id;
+      const idx = inventory.findIndex(x => x.category === 'gacha_card' && (x.id === id || x.meta?.cardId === card.id));
+      let prevCount = 0;
+      let newCount = 1;
+      let prevTier = null;
+      let newTier = FINISH_TIERS.normal;
+      if (idx < 0) {
+        inventory.push({
+          id, name: card.name, category: 'gacha_card', acquiredAt: new Date().toISOString(),
+          meta: { cardId: card.id, image: card.cardImg, grade: card.grade, packId: card.packId || 'animal_series', count: 1, finish: newTier.key, finishRank: newTier.rank },
+        });
+      } else {
+        const prev = inventory[idx];
+        prevCount = Math.max(1, Number(prev.meta?.count) || 1);
+        newCount = prevCount + 1;
+        prevTier = getTierByCount(prevCount);
+        newTier = getTierByCount(newCount);
+        inventory[idx] = {
+          ...prev,
+          meta: { ...prev.meta, count: newCount, finish: newTier.key, finishRank: newTier.rank },
+        };
       }
       const outcome = idx < 0 ? 'new' : 'repeat';
+      const upgraded = Boolean(prevTier && newTier.rank > prevTier.rank);
       const changes = { stats, inventory };
       // 结果与扣券一起落盘。撕包动画中刷新也能重新展示同一张卡。
-      if (guided) changes.firstTour = { ...p.firstTour, draw: { cardId: card.id, finish: finish.key, outcome } };
-      await this.adapter.saveProfile({...p,...changes},true);
-      Object.assign(p,changes);
+      if (guided) {
+        changes.firstTour = {
+          ...p.firstTour,
+          draw: {
+            cardId: card.id, finish: newTier.key, prevFinish: prevTier?.key || null,
+            outcome, prevCount, newCount, upgraded,
+          },
+        };
+      }
+      await this.adapter.saveProfile({ ...p, ...changes }, true);
+      Object.assign(p, changes);
       this.emit();
-      return outcome;
-    }finally{ this.drawing=false; }
+      return { outcome, prevCount, newCount, prevTier, newTier, upgraded };
+    } finally { this.drawing = false; }
   }
 
   // 消耗 1 张抽卡券（若券已用完则返回 false，前端仍可降级为体验抽卡不卡流程）

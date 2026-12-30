@@ -222,7 +222,8 @@
   background:repeating-linear-gradient(transparent 0 calc(1.89em - 1px),#baac902e calc(1.89em - 1px) 1.89em);line-height:1.89;
 }
 .exhibit-letter[data-layout=paws] .letter-copy p {margin:0;text-indent:2em;}
-.exhibit-letter[data-layout=paws] .letter-album figure {transform:rotate(-1.7deg);margin:8px 1px 28px;}
+.exhibit-letter[data-layout=paws] .letter-album figure {transform:rotate(-1.7deg);margin:8px 1px 34px;}
+.exhibit-letter[data-layout=paws].single-page .letter-album figure {margin-bottom:14px;}
 .exhibit-letter[data-layout=paws] .letter-album figure::after {display:block; left:29%; top:-10px;transform:rotate(-4deg);}
 
 .exhibit-letter[data-layout=paws] article header .event-binding {display:none;}
@@ -233,11 +234,16 @@
   border-radius:0 0 11px 11px;border:0;box-shadow:0 3px var(--paw-date-edge);
 }
 .exhibit-letter[data-layout=paws] .letter-album figure::before {
-  content:"";position:absolute;bottom:-12px;left:-22px;height:88px;width:88px;
+  content:"";position:absolute;bottom:-24px;left:-32px;height:74px;width:74px;
   background:#fff9ed url('/stickers/doodle_7.png') center/98% auto no-repeat;
   border-radius:50%;border:1.5px dashed #e1b778;
   box-shadow:0 0 0 4px #fffcf5,0 0 0 5px #d8b887,0 5px 5px #79522b49;
   filter:saturate(1.8) contrast(1.09) brightness(.97);transform:rotate(-12deg);
+  pointer-events:none;z-index:1;
+}
+.exhibit-letter[data-layout=paws] .letter-album figcaption {
+  min-height:46px;padding:8px 14px 10px 56px;line-height:1.45;
+  display:flex;align-items:center;justify-content:center;text-align:center;
 }
 .exhibit-letter[data-layout=paws] article .letter-thumbs button[aria-current=true] {
   transform:rotate(-4deg);outline-color:#c55940;
@@ -517,7 +523,9 @@
   .exhibit-letter[data-layout=paws] article .event-heading .event-trim {right:33px;top:-14px;width:25px;height:25px;}
   .exhibit-letter[data-layout=paws] article .event-heading p {margin:12px -29px 0 0;text-align:center;}
   .exhibit-letter[data-layout=paws] .letter-layout .letter-copy {line-height:1.76;background-size:100% 1.76em;background-image:linear-gradient(transparent calc(100% - 1px),#d9ccae74 1px);}
-  .exhibit-letter[data-layout=paws] .letter-album figure::before {width:58px;height:58px;left:-6px;bottom:-4px;}
+  .exhibit-letter[data-layout=paws] .letter-album figure::before {width:52px;height:52px;left:-14px;bottom:-18px;}
+  .exhibit-letter[data-layout=paws] .letter-album figcaption {min-height:40px;padding:7px 10px 8px 48px;font-size:13.5px;line-height:1.42;}
+  .exhibit-letter[data-layout=paws] .letter-layout nav {margin-top:22px;}
   .exhibit-letter[data-layout=sportsday] article .event-heading {padding-right:0;border-bottom:0;padding-bottom:0;max-width:none;}
   .exhibit-letter[data-layout=sportsday] article .event-heading h2 {width:auto;row-gap:.30em;font-size:clamp(16px,5.5vw,27px);}
   .exhibit-letter[data-layout=sportsday] article .event-heading time {font-size:clamp(10.5px,3.01vw,14px);}

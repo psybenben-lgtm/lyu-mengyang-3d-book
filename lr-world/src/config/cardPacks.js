@@ -2,33 +2,51 @@
 // 足球小将十周年 · 3 大卡组统一配置注册表（唯一数据源：cardPacks.js）
 // - 收录 3 个完整卡组共 37 张实体球星卡（小动物全明星典藏卡 9 张 + 2014级夺冠纪念典藏卡 14 张 + 09-10级小将纪念典藏卡 14 张）
 // - 同组卡面共享组内统一卡背；跨系列重名自动格式化为「系列-人物名」便于区分
-// - 内置 4 档卡面闪卡特效（经典 / 金光 / 炫彩光 / 镭射光），无概率公示文案
+// - 4 档重复卡合成进阶：1 张「普通」→ 3 张「进阶」→ 5 张「镭射」→ 9 张「钻闪」（无概率公示文案）
 // ============================================================================
 
 const ANIMALS_BACK = './assets/gacha/cards/animals/back.webp';
 const SERIES14_BACK = './assets/gacha/cards/series14/back.webp';
 const SERIES0910_BACK = './assets/gacha/cards/series0910/back.webp';
 
+export const TIER_ORDER = ['normal', 'rare', 'laser', 'diamond'];
+export const TIER_THRESHOLDS = [1, 3, 5, 9];
+
 export const FINISH_TIERS = {
-  normal: { key: 'normal', label: '经典卡面', badge: '经典收藏', shaderType: 0, rank: 0, weight: 85, accent: '#64748B' },
-  gold:   { key: 'gold',   label: '金光闪卡', badge: '✨ 金光反射', shaderType: 1, rank: 1, weight: 8,  accent: '#F59E0B' },
-  prism:  { key: 'prism',  label: '炫彩闪卡', badge: '🌈 炫彩反射', shaderType: 2, rank: 2, weight: 5,  accent: '#EC4899' },
-  laser:  { key: 'laser',  label: '镭射典藏', badge: '⚡ 镭射反射', shaderType: 3, rank: 3, weight: 2,  accent: '#38BDF8' },
+  normal:  { key: 'normal',  label: '普通', badge: '普通', threshold: 1, shaderType: 0, rank: 0, accent: '#16A34A', color: '#15803D', softBg: '#DCFCE7', desc: '普通卡面' },
+  rare:    { key: 'rare',    label: '进阶', badge: '进阶', threshold: 3, shaderType: 1, rank: 1, accent: '#0284C7', color: '#0369A1', softBg: '#E0F2FE', desc: '进阶卡面' },
+  laser:   { key: 'laser',   label: '镭射', badge: '镭射', threshold: 5, shaderType: 2, rank: 2, accent: '#9333EA', color: '#7E22CE', softBg: '#F3E8FF', desc: '镭射卡面' },
+  diamond: { key: 'diamond', label: '钻闪', badge: '钻闪', threshold: 9, shaderType: 3, rank: 3, accent: '#CA8A04', color: '#A16207', softBg: '#FEF9C3', desc: '钻闪卡面' },
+};
+
+const LEGACY_FINISH_ALIAS = {
+  gold: 'diamond',
+  prism: 'rare',
 };
 
 export function rollCardFinish() {
-  const list = Object.values(FINISH_TIERS);
-  const total = list.reduce((s, it) => s + it.weight, 0);
-  let r = Math.random() * total;
-  for (const it of list) {
-    r -= it.weight;
-    if (r <= 0) return it;
-  }
   return FINISH_TIERS.normal;
 }
 
 export function getFinishInfo(finishKey) {
-  return FINISH_TIERS[finishKey] || FINISH_TIERS.normal;
+  const key = LEGACY_FINISH_ALIAS[finishKey] || finishKey;
+  return FINISH_TIERS[key] || FINISH_TIERS.normal;
+}
+
+export function getTierByCount(count = 1) {
+  const n = Math.max(1, Number(count) || 1);
+  if (n >= 9) return FINISH_TIERS.diamond;
+  if (n >= 5) return FINISH_TIERS.laser;
+  if (n >= 3) return FINISH_TIERS.rare;
+  return FINISH_TIERS.normal;
+}
+
+export function getNextTierInfo(count = 1) {
+  const n = Math.max(1, Number(count) || 1);
+  if (n >= 9) return { current: FINISH_TIERS.diamond, next: null, prevAt: 9, nextAt: 9, remaining: 0, progress: 1 };
+  if (n >= 5) return { current: FINISH_TIERS.laser,   next: FINISH_TIERS.diamond, prevAt: 5, nextAt: 9, remaining: 9 - n, progress: (n - 5) / 4 };
+  if (n >= 3) return { current: FINISH_TIERS.rare,    next: FINISH_TIERS.laser,   prevAt: 3, nextAt: 5, remaining: 5 - n, progress: (n - 3) / 2 };
+  return           { current: FINISH_TIERS.normal,  next: FINISH_TIERS.rare,    prevAt: 1, nextAt: 3, remaining: 3 - n, progress: (n - 1) / 2 };
 }
 
 const RAW_PACKS = [

@@ -1,0 +1,107 @@
+/* 票根亭专属纪念票弹窗：沿用 shareModal.css 奶油薄荷手账语言，固定横向锯齿票根预览 */
+.ticket-modal .share-book {
+  width: min(1190px, 100%, 194dvh);
+  height: min(512px, 100%);
+  grid-template-columns: minmax(0, 2.38fr) minmax(248px, 1fr);
+}
+.ticket-modal .sh-poster-img {
+  aspect-ratio: 1560 / 740;
+  border-radius: 18px;
+  max-width: 100%;
+  max-height: 100%;
+}
+.ticket-stub-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  align-self: center;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: #fffdf5;
+  border: 1.5px dashed #d8a65a;
+  color: #c94438;
+  font-size: clamp(14px, 2.0vh, 17px);
+  letter-spacing: 0.04em;
+  box-shadow: 0 2px 6px rgba(130, 86, 36, 0.12);
+}
+.ticket-modal .share-tools {
+  gap: clamp(14px, 2.6vh, 24px);
+}
+.ticket-modal #tk-download-btn {
+  font-size: clamp(17px, 2.65vh, 23px);
+  min-height: clamp(48px, 7.6vh, 66px);
+  color: #fffce7;
+  background: linear-gradient(#6ad4aba8, #228763ba), var(--pk-grain), linear-gradient(#63cba1, #228763);
+  border-color: #288665;
+  text-shadow: 0 2px 2px #1a614f;
+  box-shadow: var(--pk-raised);
+}
+.ticket-modal #tk-wx-tip { font-size: 13px; color: #704828; text-align: center }
+.ticket-modal #tk-toast:not(:empty) {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  width: max-content;
+  max-width: 96%;
+  transform: translateX(-50%);
+  background: #275842;
+  color: #fff9ea;
+  font-size: 14px;
+  padding: 7px 17px;
+  border-radius: 22px;
+  text-align: center;
+  pointer-events: none;
+  box-shadow: 0 3px 9px #0002;
+}
+.ticket-modal #tk-close-btn {
+  position: absolute;
+  right: 14px;
+  top: -23px;
+  height: 46px;
+  width: 46px;
+  font-size: 19px;
+  padding: 0;
+  z-index: 1;
+}
+.ticket-modal #tk-close-btn svg { stroke-width: 4 }
+.ticket-modal #tk-poster-wrap {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  place-items: center;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  text-align: center;
+  color: #845730;
+}
+
+@media (orientation: landscape) and (max-height: 585px) {
+  .ticket-modal .share-book {
+    width: min(100%, 212dvh);
+    height: 100%;
+    padding: 21px 15px 13px;
+    grid-template-columns: 2.1fr minmax(210px, 1fr);
+    border-width: 5px;
+  }
+  .ticket-modal #tk-close-btn { width: 39px; height: 39px; font-size: 16px; right: 12px; top: -18px }
+  .ticket-modal #tk-download-btn { min-height: 42px; font-size: 17px }
+  .ticket-stub-badge { font-size: 13px; padding: 4px 12px }
+}
+
+@media (orientation: portrait) and (max-width: 740px), (max-width: 560px) {
+  .ticket-modal .share-book {
+    width: min(100%, 560px);
+    height: min(100%, calc(48vw + 240px), 520px);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 12px;
+    padding: 26px 12px 18px;
+    border-width: 5px;
+    border-radius: 28px;
+  }
+  .ticket-modal #tk-close-btn { width: 37px; height: 37px; right: 4px; top: -18px; font-size: 15px }
+  .ticket-stub-badge { display: none }
+  .ticket-modal .share-actions { grid-template-columns: 1fr 1fr; gap: 9px }
+  .ticket-modal #tk-download-btn { grid-column: span 2; min-height: 46px; font-size: 17px }
+  .ticket-modal .share-actions button { padding: 0; gap: .3em; font-size: clamp(12px, 3.4vw, 15px); min-height: 40px }
+}

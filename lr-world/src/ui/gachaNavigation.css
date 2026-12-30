@@ -1,3 +1,4 @@
+@import './cardShowcase.css';
 /* 广场在普通游戏界面中只增加一项操作，周围的场地继续接受移动输入。 */
 #gc-open-packs[hidden], #gc-ov-quests[hidden] {display:none!important}
 #gc-open-packs, #gacha-overlay #gc-pack-confirm {
@@ -119,7 +120,6 @@ body:not([data-first-tour=packs]) #gc-pack-dots button {
   body:not([data-first-tour=packs]) #gc-pack-dots button {white-space:normal;text-wrap:balance;padding:6px 3px;min-height:42px}
   #gacha-overlay:not([data-phase=select]) #gc-ov-pedestal {display:none}
   #gacha-overlay .gc-ov-top:has(#gc-ov-quests:not([hidden])) .gc-wallet img {display:none}
-  #gc-pedestal-modal .ped-title {font-size:16px}
 }
 @media (max-width:720px) and (orientation:portrait) {
   /* 导览的卡包信息还包含张数，三列并排给卡包本体和对话框让出空间。 */
@@ -151,39 +151,24 @@ body:not([data-first-tour=packs]) #gc-pack-dots button {
   #gacha-overlay .gc-ov-top .gc-wallet {padding:0 7px;font-size:12px}
   #gacha-overlay .gc-wallet img {display:none}
 }
-
-/* 展示台把滚动留给卡册，标题和返回键始终可见。 */
-#gc-pedestal-modal .ped-series-tabs {
-  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); align-items:stretch; gap:5px;
+/* 窄屏有领券入口时给五个按钮留出独立触区。 */
+@media (max-width:435px) {
+  #gacha-overlay .gc-ov-top { gap:5px }
+  #gacha-overlay .gc-ov-top :is(.gc-balance,.gc-exits) { gap:5px }
+  #gacha-overlay:not([data-phase=select]) #gc-ov-rules { display:none }
+  #gacha-overlay .gc-ov-top:has(#gc-ov-quests:not([hidden])) .gc-glass-pill,
+  #gacha-overlay .gc-ov-top:has(#gc-ov-quests:not([hidden])) #gc-close-ov {
+    padding:0 6px; font-size:clamp(11px,3.42vw,14px);
+  }
+  #gacha-overlay .gc-ov-top:has(#gc-ov-quests:not([hidden])) .gc-ticket-label { display:none }
+  #gacha-overlay .gc-ov-top:has(#gc-ov-quests:not([hidden])) .gc-wallet img { display:block; width:1.45em }
 }
-#gc-pedestal-modal .ped-series-tab {
-  padding:6px 5px; font-size:12px; border-radius:15px; line-height:1.3;
-  white-space:normal; text-wrap:balance;
+@media (max-width:410px) {
+  #gacha-overlay .gc-ov-top .gc-wallet img { display:none }
 }
-#gc-pedestal-modal .ped-series-tab.active {
-  background:linear-gradient(#25866d,#156c56)!important;color:#fff8de!important;
-  border-color:#155f4a!important;
-}
-#gc-pedestal-modal .ped-main-grid {min-height:0;overflow:auto}
-#gc-pedestal-modal .ped-gallery-col {min-height:0}
-@media (max-width:580px) and (orientation:portrait) {
-  #gc-pedestal-modal .pedestal-sheet {padding:12px;gap:10px}
-  #gc-pedestal-modal .ped-title {gap:4px;font-size:15px}
-  #gc-pedestal-modal .ped-main-grid {gap:10px;grid-template-rows:max-content minmax(225px,1fr)}
-  #gc-pedestal-modal .ped-stage-box {min-height:0;padding:10px}
-  #gc-pedestal-modal .ped-card-hero {flex:none;height:min(26dvh,245px);width:auto;aspect-ratio:244/344}
-  #gc-pedestal-modal .ped-gallery-col {gap:8px}
-  #gc-pedestal-modal .ped-series-tab {font-size:11px;padding:5px 3px}
-}
-@media (max-height:650px) and (orientation:landscape) {
-  #gc-pedestal-modal .pedestal-sheet {padding:9px 14px;gap:9px;height:92dvh}
-  #gc-pedestal-modal .ped-title {font-size:16px}
-  #gc-pedestal-modal .ped-main-grid {flex:1;grid-template-columns:38% 1fr;grid-template-rows:minmax(0,1fr);gap:10px}
-  #gc-pedestal-modal .ped-stage-box {min-height:0;padding:6px}
-  #gc-pedestal-modal .ped-card-hero {height:clamp(80px,calc(92dvh - 208px),330px);width:auto;aspect-ratio:244/344;margin:2px 0}
-  #gc-pedestal-modal .ped-plinth-bar {padding:3px 8px}
-  #gc-pedestal-modal .ped-plinth-name {font-size:13px}
-  #gc-pedestal-modal .ped-gallery-col {gap:7px}
-  #gc-pedestal-modal .ped-shelf {padding:8px;gap:7px;grid-template-columns:repeat(4,minmax(0,1fr))}
-  #gc-pedestal-modal .ped-series-tab,#gc-pedestal-modal .ped-footer-note {font-size:11px}
+@media (max-width:366px) {
+  #gacha-overlay .gc-ov-top .gc-glass-pill, #gacha-overlay .gc-ov-top #gc-close-ov { padding:0 6px; font-size:12px }
+  #gacha-overlay .gc-ov-top:has(#gc-ov-quests:not([hidden])) .gc-glass-pill,
+  #gacha-overlay .gc-ov-top:has(#gc-ov-quests:not([hidden])) #gc-close-ov { padding-inline:5px }
+  #gacha-overlay .gc-ov-top:has(#gc-ov-quests:not([hidden])) #gc-close-ov:before { display:none }
 }

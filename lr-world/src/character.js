@@ -252,7 +252,7 @@ class BaseCharacter {
         const salute = ease(t, land + 0.07, land + 0.20) * (1 - ease(t, duration - 0.28, duration - 0.03));
         const open = ease(t, burst - 0.055, burst + 0.07) * (1 - ease(t, burst + 0.08, land));
         const swing = Math.sin(t * 18);
-        jumpY = hop * (f.reduced ? 0.17 : 0.49);
+        jumpY = hop * (f.reduced ? 0.14 : 0.26);
         squash = -0.16 * prep - 0.13 * impact + 0.045 * hop;
         bodyLean = 0.29 * prep - 0.15 * hop + 0.17 * impact;
         armRaiseL = 0.62 * prep + 0.60 * hop + 0.64 * open + (0.91 + 0.08 * swing) * salute;
@@ -698,10 +698,8 @@ export class RiggedMascotNpc {
       Head.rotation.x = -0.04 * wk + c * 0.03 * w;
     }
     if (Tail) {
-      const tailFreq = moving ? 8.5 : (wk > 0.2 ? 10.0 : 2.8);
-      const tailAmp = moving ? 0.36 : (wk > 0.2 ? 0.44 : 0.18);
-      Tail.rotation.y = Math.sin(this.time * tailFreq) * tailAmp;
-      Tail.rotation.x = Math.abs(c) * 0.08 * w;
+      // 保持尾巴原始造型，不做骨骼扭曲或摆动变形
+      Tail.rotation.set(0, 0, 0);
     }
 
     // 轻微自然步幅起伏与待机呼吸，保持双脚贴地感

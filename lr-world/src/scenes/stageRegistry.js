@@ -239,6 +239,7 @@ function createOutfitExhibit(SceneClass, cfg, ctx, alignCamYawDeg = 0) {
       if (inner.albumGroup) {
         inner.albumGroup.rotation.y = 0;
       }
+      inner.syncStageAnchor?.();
       if (inner.story) {
         inner.story.onAction = (act) => {
           if (act === 'outfit') {
@@ -287,6 +288,7 @@ function createOutfitExhibit(SceneClass, cfg, ctx, alignCamYawDeg = 0) {
         inner.station.root.scale.setScalar(ratio);
       }
       adapter.syncColliders();
+      inner.syncStageAnchor?.();
     },
     bindActors(actors = []) {
       actors.forEach((a) => inner.bindActor?.(a));
@@ -361,6 +363,7 @@ function createOutfitExhibit(SceneClass, cfg, ctx, alignCamYawDeg = 0) {
         xformObj(inner.albumGroup);
       }
       adapter.syncColliders();
+      inner.syncStageAnchor?.();
     },
     triggerOutfit() {
       const st = inner.station;
@@ -398,6 +401,7 @@ function createOutfitExhibit(SceneClass, cfg, ctx, alignCamYawDeg = 0) {
       inner.backdrop?.update?.(dt, player);
       if (player) inner.bindActor?.(player);
       const res = inner.outfitShow?.update?.(dt, showTime, adapter.visible, dt);
+      if (player) inner.syncPlayerFloor?.(player, dt);
       const running = Boolean(inner.outfitShow?.active);
       if (running && !startedRun) {
         startedRun = true;

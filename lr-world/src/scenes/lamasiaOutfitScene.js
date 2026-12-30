@@ -185,8 +185,56 @@ export class LamasiaOutfitScene {
     if (this.withStory) {
       this._createStory();
     }
+    this.syncStageAnchor();
     this._state = 'ready';
     return this;
+  }
+
+  /**
+   * Align the outfit station ring, jersey sign, and standing point cleanly onto
+   * the top center of the low red circular velvet stage (`magic_hats`).
+   */
+  syncStageAnchor() {
+    const bd = this.backdrop;
+    const gMagic = bd?.magicStageGroup;
+    const st = this.station;
+    if (!bd || !gMagic || !st) return;
+    bd.root.updateMatrixWorld(true);
+    const topLocalY = bd.magicStageTopLocalY ?? 0.29;
+    const stageTopWorld = gMagic.localToWorld(new THREE.Vector3(0, topLocalY, 0));
+    const hs = bd.house?.scale?.x ?? bd.scale ?? 1;
+    st.root.position.set(stageTopWorld.x, stageTopWorld.y + 0.008, stageTopWorld.z);
+    st.stageY = stageTopWorld.y;
+    const radWorld = (bd.magicStageRadiusLocal ?? 0.90) * hs;
+    this._stageCenter = { x: stageTopWorld.x, z: stageTopWorld.z, y: stageTopWorld.y, r: radWorld };
+    // Fit the trigger ring snugly on top of the velvet stage surface inside the gold collar
+    if (st.ring) {
+      const ringScale = (radWorld * 0.88) / 0.635;
+      st.ring.scale.setScalar(ringScale);
+    }
+    if (st.shadow) st.shadow.visible = false;
+    // Swaying jersey hovers cleanly above the center of the red circular stage
+    st.signAnchor.set(0, 1.18, 0);
+    st.sign.position.copy(st.signAnchor);
+    if (st.hit) st.hit.position.set(0, 0.72, 0);
+    this.focusTarget.set(stageTopWorld.x, stageTopWorld.y + 0.14, stageTopWorld.z);
+  }
+
+  /** Smoothly elevate player when walking onto the low circular outfit stage. */
+  syncPlayerFloor(player, dt) {
+    if (!player || !this._stageCenter || this.outfitShow?.active) return;
+    const { x, z, y, r } = this._stageCenter;
+    const dist = Math.hypot(player.position.x - x, player.position.z - z);
+    if (dist <= r * 0.98) {
+      this._actorOnStage = true;
+      player.root.position.y = THREE.MathUtils.damp(player.root.position.y, y, 16, dt);
+    } else if (this._actorOnStage) {
+      player.root.position.y = THREE.MathUtils.damp(player.root.position.y, 0, 16, dt);
+      if (Math.abs(player.root.position.y) < 0.008) {
+        player.root.position.y = 0;
+        this._actorOnStage = false;
+      }
+    }
   }
 
   /**

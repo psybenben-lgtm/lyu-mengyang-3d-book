@@ -13,12 +13,25 @@ import {
   CARD_PACKS,
   ALL_GACHA_CARDS,
   FINISH_TIERS,
+  TIER_ORDER,
   getPackById,
   getEffectiveCardsForPack,
-  rollCardFinish,
   getFinishInfo,
+  getTierByCount,
+  getNextTierInfo,
 } from '../config/cardPacks.js';
-import { STARDUST_PER_TICKET, INITIAL_GACHA_TICKETS } from '../services/playerStore.js';
+import { INITIAL_GACHA_TICKETS } from '../services/playerStore.js';
+
+import { cardFinish, cardFragment, finishPreview } from './cardFinish.js';
+
+const finishSymbols = {
+  normal: '<rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 16h6"/>',
+  rare: '<path d="m4 13 8-7 8 7M4 19l8-7 8 7"/>',
+  laser: '<path d="M4 19 13 5m-3 14 7-11m-1 11 5-8"/>',
+  diamond: '<path d="M2 9l5-5h10l5 5-10 12ZM2 9h20M12 4 8 9l4 12 4-12Z"/>',
+};
+const glyph = paths => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${paths}</svg>`;
+const finishIcon = key => glyph(finishSymbols[key]);
 
 const packsIcon = new URL('../parkUI/packs.webp', import.meta.url).href;
 const ticketIcon = new URL('../parkUI/ticket.webp', import.meta.url).href;
@@ -554,204 +567,23 @@ export function createGachaSystemUI({
     .gc-act-btn.primary { background: #E0675A; color: #FFFDF8; border-color: #3A322C; }
     .gc-act-btn.accent { background: #FDE047; color: #3A2E1E; border-color: #3A322C; }
 
-    /* ================= 强化版展示台模态框（突出卡面展示与陈列） ================= */
-    #gc-pedestal-modal {
-      position: fixed; inset: 0; z-index: 54;
-      background: rgba(22, 30, 42, 0.56); backdrop-filter: blur(8px);
-      display: none; align-items: center; justify-content: center; padding: 14px;
-      font-family: ${FONT};
+    /* 揭晓阶段简易进度提示条 */
+    #gc-reveal-prog {
+      display: none; width: min(320px, 86vw); height: 7px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.24); overflow: hidden; margin-bottom: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
     }
-    #gc-pedestal-modal.open { display: flex; }
-    .pedestal-sheet {
-      position: relative; width: min(940px, 96vw); max-height: 92vh; overflow-y: auto;
-      background: #FCF8EE;
-      background-image:
-        linear-gradient(to right, rgba(212, 202, 186, 0.30) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(212, 202, 186, 0.30) 1px, transparent 1px);
-      background-size: 22px 22px;
-      border: 3px solid #3A322C; border-radius: 26px; padding: 18px 22px 20px;
-      box-shadow: 0 8px 0 #3A322C, 0 26px 56px rgba(20, 16, 12, 0.42);
-      color: #3A322C; display: flex; flex-direction: column; gap: 14px;
+    #gc-reveal-prog.show { display: block; }
+    #gc-reveal-prog-fill {
+      height: 100%; width: 0%; border-radius: 999px;
+      background: linear-gradient(90deg, #379978, #88dabb);
+      transition: width 0.28s ease;
     }
-    .ped-head {
-      width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    }
-    .ped-title { font-size: 20px; font-weight: 900; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .ped-meta {
-      font-size: 12.5px; font-weight: 700; color: #746658;
-      background: #F5EBD6; padding: 4px 12px; border-radius: 999px; border: 1.5px solid #DFD2B8;
-    }
-    .ped-close {
-      width: 36px; height: 36px; border-radius: 50%; border: 2px solid #3A322C;
-      background: #FFFDF8; color: #3A322C; font-size: 18px; font-weight: 800; cursor: pointer;
-      flex-shrink: 0;
-    }
-    .ped-close:hover { background: #FEE2E2; }
-
-    .ped-main-grid {
-      display: grid; grid-template-columns: minmax(290px, 370px) 1fr; gap: 18px; align-items: stretch;
+    #gc-reveal-tip.upgraded {
+      background: linear-gradient(135deg, rgba(254, 240, 138, 0.96), rgba(255, 251, 235, 0.96));
+      color: #5B3400; border: 2px solid #D97706;
     }
 
-    /* 左侧：大卡面沉浸展柜 */
-    .ped-stage-box {
-      position: relative; min-height: 456px;
-      display: flex; flex-direction: column; align-items: center; justify-content: space-between;
-      padding: 16px 16px 14px; perspective: 1100px;
-      border-radius: 22px;
-      background: radial-gradient(ellipse at 50% 34%, #FFFDF6 0%, #F4E9D2 58%, #E6D5B8 100%);
-      border: 2.5px solid #3A322C;
-      box-shadow: inset 0 0 34px rgba(255, 248, 220, 0.7), 0 6px 18px rgba(58, 50, 44, 0.12);
-      overflow: hidden;
-    }
-    .ped-spotlight {
-      position: absolute; top: -20px; left: 50%; transform: translateX(-50%);
-      width: 320px; height: 360px; pointer-events: none;
-      background: radial-gradient(ellipse at 50% 12%, rgba(253, 224, 71, 0.36) 0%, rgba(255, 255, 255, 0.25) 42%, transparent 74%);
-    }
-    .ped-stage-topbar {
-      width: 100%; display: flex; align-items: center; justify-content: space-between; z-index: 6;
-    }
-    .ped-drag-hint {
-      font-size: 11.5px; font-weight: 700; color: #7A6B5D;
-      background: rgba(255, 253, 248, 0.78); padding: 4px 10px; border-radius: 999px;
-      border: 1px solid rgba(58, 50, 44, 0.14);
-    }
-    .ped-flip-btn {
-      padding: 5px 12px; border-radius: 999px; border: 2px solid #3A322C;
-      background: #FFFDF8; color: #3A322C; font-family: ${FONT}; font-size: 12px; font-weight: 800; cursor: pointer;
-      box-shadow: 0 2px 0 #3A322C;
-    }
-    .ped-flip-btn:hover { background: #FEF08A; }
-
-    .ped-card-hero {
-      position: relative; width: 244px; height: 344px;
-      transform-style: preserve-3d; z-index: 4; margin: 6px 0;
-      cursor: grab; user-select: none; touch-action: none;
-    }
-    .ped-card-hero:active { cursor: grabbing; }
-    .ped-card-face {
-      position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden;
-      display: flex; align-items: center; justify-content: center;
-      border-radius: 16px;
-    }
-    .ped-card-face.ped-face-back {
-      transform: rotateY(180deg) translateZ(1px);
-    }
-    .ped-card-face img {
-      width: 100%; height: 100%; object-fit: contain; display: block;
-      filter: drop-shadow(0 16px 26px rgba(45, 34, 20, 0.28));
-      pointer-events: none;
-    }
-    .ped-card-face.ped-face-front {
-      --foil-pos: 42% 38%;
-      transform: rotateY(0deg) translateZ(1px);
-    }
-    .ped-card-face.ped-face-front::after {
-      content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; border-radius: 16px;
-      transition: opacity 0.25s ease;
-    }
-    .ped-card-face.ped-face-front.finish-gold::after {
-      opacity: 0.72; mix-blend-mode: screen;
-      background:
-        linear-gradient(122deg, rgba(255,214,102,0) 28%, rgba(255,222,120,0.34) 44%, rgba(255,248,210,0.62) 50%, rgba(255,214,102,0.28) 56%, rgba(255,214,102,0) 72%);
-      background-size: 240% 240%;
-      background-position: var(--foil-pos);
-    }
-    .ped-card-face.ped-face-front.finish-prism::after {
-      opacity: 0.76; mix-blend-mode: screen;
-      background:
-        linear-gradient(120deg, rgba(255,255,255,0) 26%, rgba(255,140,200,0.30) 40%, rgba(96,210,255,0.44) 50%, rgba(253,224,71,0.32) 60%, rgba(255,255,255,0) 74%);
-      background-size: 250% 250%;
-      background-position: var(--foil-pos);
-    }
-    .ped-card-face.ped-face-front.finish-laser::after {
-      opacity: 0.82; mix-blend-mode: screen;
-      background:
-        linear-gradient(118deg, rgba(255,255,255,0) 28%, rgba(125,211,252,0.38) 43%, rgba(255,255,255,0.72) 50%, rgba(244,114,182,0.34) 57%, rgba(255,255,255,0) 72%),
-        radial-gradient(circle at var(--foil-pos), rgba(224,242,254,0.28) 0%, rgba(255,255,255,0) 58%);
-      background-size: 250% 250%, 100% 100%;
-      background-position: var(--foil-pos), center;
-    }
-    .ped-plinth-bar {
-      width: 100%; z-index: 5;
-      background: #FFFDF8; border: 2px solid #3A322C; border-radius: 14px;
-      padding: 8px 14px; box-sizing: border-box;
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      box-shadow: 0 3px 0 rgba(58, 50, 44, 0.22);
-    }
-    .ped-plinth-name { font-size: 15px; font-weight: 900; color: #3A322C; }
-    .ped-plinth-sub { font-size: 11.5px; color: #7A6B5D; font-weight: 700; }
-    .ped-rarity-pill {
-      background: linear-gradient(135deg, #F59E0B, #E0675A); color: #FFFDF8;
-      padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 800; white-space: nowrap;
-    }
-
-    /* 右侧：多系列卡册展架 */
-    .ped-gallery-col {
-      display: flex; flex-direction: column; gap: 12px; min-width: 0;
-    }
-    .ped-series-tabs {
-      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-    }
-    .ped-series-tab {
-      border: 2px solid #3A322C; background: #FFFDF8; color: #5C4E42;
-      font-family: ${FONT}; font-size: 12.5px; font-weight: 800;
-      padding: 6px 14px; border-radius: 999px; cursor: pointer;
-      transition: transform 0.14s ease, background 0.14s ease;
-    }
-    .ped-series-tab.active {
-      background: #FDE047; color: #3A2E1E; box-shadow: 0 2px 0 #3A322C;
-    }
-    .ped-series-tab.coming {
-      border-style: dashed; color: #8C7D6E;
-    }
-    .ped-shelf {
-      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: max-content; gap: 12px;
-      background: #F4EAD6; padding: 14px; border-radius: 20px; border: 2px solid #DFD2B8;
-      align-content: start; max-height: 420px; overflow-y: auto;
-    }
-    .ped-slot {
-      position: relative; width: 100%; aspect-ratio: 600 / 850; border-radius: 14px; overflow: hidden;
-      border: 2.5px solid #C8BBA4; background: #FFFDF8; cursor: pointer;
-      transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.16s ease, box-shadow 0.16s ease;
-      box-shadow: 0 4px 10px rgba(58, 50, 44, 0.08);
-    }
-    .ped-slot-foil {
-      position: absolute; top: 5px; right: 5px; font-size: 10px; font-weight: 900;
-      padding: 2px 6px; border-radius: 999px; color: #FFFDF8; background: rgba(30,28,32,0.75);
-      border: 1px solid rgba(255,255,255,0.55); pointer-events: none;
-    }
-    .ped-slot:hover:not(.locked):not(.reserved) {
-      transform: translateY(-4px) scale(1.02);
-      box-shadow: 0 10px 20px rgba(58, 50, 44, 0.16);
-    }
-    .ped-slot.active {
-      border-color: #E0675A;
-      box-shadow: 0 0 0 3px rgba(224, 103, 90, 0.32), 0 8px 18px rgba(224, 103, 90, 0.22);
-    }
-    .ped-slot.locked {
-      cursor: default;
-      border-color: #C8BBA4;
-      background: #ECE6DA;
-      box-shadow: 0 3px 8px rgba(58, 50, 44, 0.08);
-    }
-    .ped-slot.locked img {
-      width: 100%; height: 100%; object-fit: cover; display: block;
-      image-rendering: auto; pointer-events: none;
-    }
-    .ped-locked-veil {
-      position: absolute; inset: 0; pointer-events: none;
-      background: linear-gradient(180deg, rgba(242, 237, 228, 0.28) 0%, rgba(242, 237, 228, 0.06) 35%, rgba(242, 237, 228, 0.12) 72%, rgba(92, 84, 74, 0.26) 100%);
-    }
-    .ped-slot.locked .ped-slot-tag {
-      display: flex; align-items: center; justify-content: center; gap: 3px;
-      padding: 12px 3px 5px;
-      background: linear-gradient(180deg, transparent 0%, rgba(74, 67, 60, 0.76) 56%);
-      font-size: 11px; letter-spacing: 0.04em;
-    }
-    .ped-slot.locked .ped-slot-tag svg {
-      width: 11px; height: 11px; flex-shrink: 0; opacity: 0.94;
-    }
     .ped-hero-mystery {
       position: absolute;
       inset: 0;
@@ -815,32 +647,6 @@ export function createGachaSystemUI({
       color: #887E72;
       line-height: 1.5;
     }
-    .ped-slot img {
-      width: 100%; height: 100%; object-fit: cover; display: block;
-    }
-    .ped-slot-tag {
-      position: absolute; bottom: 0; left: 0; right: 0;
-      background: linear-gradient(180deg, transparent 0%, rgba(36, 28, 22, 0.84) 48%);
-      color: #FFFDF8; font-size: 11.5px; font-weight: 800; text-align: center;
-      padding: 14px 4px 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
-    .ped-slot.reserved {
-      border: 2px dashed #C2B39B; background: rgba(255, 253, 248, 0.58);
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      gap: 6px; padding: 10px; text-align: center; cursor: default; color: #8C7D6E;
-    }
-    .ped-reserved-icon { font-size: 24px; opacity: 0.72; }
-    .ped-reserved-txt { font-size: 11.5px; font-weight: 800; line-height: 1.35; }
-    .ped-footer-note {
-      font-size: 12px; color: #7A6B5D; text-align: center;
-    }
-
-    @media (max-width: 780px) {
-      .ped-main-grid { grid-template-columns: 1fr; }
-      .ped-stage-box { min-height: 410px; }
-      .ped-card-hero { width: 210px; height: 296px; }
-      .ped-shelf { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 10px; }
-    }
   `;
   document.head.appendChild(style);
 
@@ -861,9 +667,10 @@ export function createGachaSystemUI({
           <button class="gc-glass-pill" id="gc-back-select" type="button" style="display:none">‹ 换个卡包</button>
           <div class="gc-glass-pill gc-wallet">
             <img alt="" src="${ticketIcon}">
-            <span>抽卡券 <b id="gc-ov-tickets">${INITIAL_GACHA_TICKETS}</b> 张</span>
-            <span class="gc-totals">星光 <b id="gc-ov-stardust">0</b>/${STARDUST_PER_TICKET} · 已集 <b id="gc-ov-col">0</b>/${ALL_GACHA_CARDS.length}</span>
+            <span><span class="gc-ticket-label">抽卡券 </span><b id="gc-ov-tickets">${INITIAL_GACHA_TICKETS}</b> 张</span>
+            <span class="gc-totals">已集 <b id="gc-ov-col">0</b>/${ALL_GACHA_CARDS.length}</span>
           </div>
+          <button class="gc-glass-pill" id="gc-ov-rules" type="button">抽卡规则</button>
           <button class="gc-glass-pill" id="gc-ov-quests" type="button" hidden>领券任务</button>
         </div>
         <div class="gc-exits">
@@ -914,7 +721,8 @@ export function createGachaSystemUI({
           <button class="gc-skip-btn" id="gc-skip-btn" type="button">直接看卡面 ⏭</button>
         </div>
 
-        <!-- 展示阶段提示 + 底部操作栏 -->
+        <!-- 展示阶段提示 + 进阶进度条 + 底部操作栏 -->
+        <div id="gc-reveal-prog" aria-hidden="true"><div id="gc-reveal-prog-fill"></div></div>
         <div class="gc-reveal-tip" id="gc-reveal-tip">✋ 按住卡片左右拖拽可 360° 自由翻看正反面</div>
         <div class="gc-action-bar" id="gc-action-bar">
           <button class="gc-act-btn" id="gc-flip-side" type="button">翻面</button>
@@ -925,19 +733,21 @@ export function createGachaSystemUI({
       </div>
     </div>
 
-    <!-- 强化卡面展示台模态框 -->
-    <div id="gc-pedestal-modal">
+    <!-- 卡面展示台 -->
+    <div id="gc-pedestal-modal" role="dialog" aria-modal="true" aria-label="小将球星卡展示台">
       <div class="pedestal-sheet">
         <div class="ped-head">
-          <div class="ped-title">🏛 小将球星卡展示台 <span class="ped-meta" id="ped-progress">已收集 0/${ALL_GACHA_CARDS.length}</span></div>
-          <button class="ped-close" id="ped-close-btn" type="button">‹ 返回</button>
+          <div class="ped-title"><img src="${collectionIcon}" alt=""><span>小将球星卡展示台</span><span class="ped-meta" id="ped-progress">已收集 0/${ALL_GACHA_CARDS.length}</span></div>
+          <div class="ped-head-actions">
+            <button class="ped-rules-btn" id="ped-rules-btn" type="button">抽卡规则</button>
+            <button class="ped-close" id="ped-close-btn" type="button">‹ 返回</button>
+          </div>
         </div>
         <div class="ped-main-grid">
           <div class="ped-stage-box">
-            <div class="ped-spotlight"></div>
             <div class="ped-stage-topbar">
-              <span class="ped-drag-hint">✋ 拖拽卡片 360° 赏析</span>
-              <button type="button" class="ped-flip-btn" id="ped-flip-btn">翻面</button>
+              <span class="ped-drag-hint">${glyph('<path d="M4 8h12l-3-3M20 16H8l3 3"/>')}拖动卡面旋转</span>
+              <button type="button" class="ped-flip-btn" id="ped-flip-btn">${glyph('<path d="M8 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3M16 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M12 3v18"/>')}翻面</button>
             </div>
             <div class="ped-card-hero" id="ped-card-hero">
               <div class="ped-card-face ped-face-front" id="ped-face-front">
@@ -963,11 +773,14 @@ export function createGachaSystemUI({
               </div>
             </div>
             <div class="ped-plinth-bar">
-              <div>
-                <div class="ped-plinth-name" id="ped-plinth-name">尚未解锁卡片</div>
-                <div class="ped-plinth-sub" id="ped-plinth-sub">去拆一包星光卡包吧</div>
+              <div class="ped-plinth-top">
+                <div>
+                  <div class="ped-plinth-name" id="ped-plinth-name">尚未解锁卡片</div>
+                  <div class="ped-plinth-sub" id="ped-plinth-sub">拆开本系列卡包，收集第一张球星卡</div>
+                </div>
+                <span class="ped-rarity-pill" id="ped-plinth-rarity">待收集</span>
               </div>
-              <span class="ped-rarity-pill" id="ped-plinth-rarity">待收集</span>
+              <div class="ped-tier-caption" id="ped-tier-caption" hidden></div>
             </div>
           </div>
 
@@ -976,10 +789,24 @@ export function createGachaSystemUI({
             <div class="ped-shelf" id="ped-shelf"></div>
           </div>
         </div>
-        <div class="ped-footer-note">
-          提示：完成入园指引、每日登录及各展区互动均可直接获赠抽卡券；重复卡片自动转化为 +1 ✨星光值（满 ${STARDUST_PER_TICKET} 颗兑换 1 张）。
-        </div>
       </div>
+    </div>
+
+    <div id="gc-rules-modal" role="dialog" aria-modal="true" aria-labelledby="gc-rules-title">
+      <section class="gc-rules-card">
+        <button class="ped-close" id="gc-rules-close" type="button" aria-label="关闭抽卡规则">×</button>
+        <h3 id="gc-rules-title"><img src="${packsIcon}" alt="">抽卡规则</h3>
+        <p>每次随机抽取 1 张卡，可能抽到重复卡。</p>
+        <p>集齐以下数量的同款卡，自动解锁对应卡面。</p>
+        <ol class="gc-rules-tiers">
+          ${TIER_ORDER.map(key => {
+            const tier = FINISH_TIERS[key];
+            return `<li class="tier-${key}"><span class="gc-finish-sample">${finishIcon(key)}</span>
+              <b>${tier.label}</b><span>${tier.threshold} 张</span></li>`;
+          }).join('')}
+        </ol>
+        <p class="gc-rules-note">解锁钻闪后，卡面不再升级，张数继续累计。</p>
+      </section>
     </div>
   `;
   document.body.appendChild(root);
@@ -1017,6 +844,10 @@ export function createGachaSystemUI({
 
   const revealTip = root.querySelector('#gc-reveal-tip');
   const actionBar = root.querySelector('#gc-action-bar');
+  const revealProg = root.querySelector('#gc-reveal-prog');
+  const revealProgFill = root.querySelector('#gc-reveal-prog-fill');
+  const rulesModal = root.querySelector('#gc-rules-modal');
+  const pedTierCaption = root.querySelector('#ped-tier-caption');
   const flipSideBtn = root.querySelector('#gc-flip-side');
   const pedestalModal = root.querySelector('#gc-pedestal-modal');
 
@@ -1177,7 +1008,8 @@ export function createGachaSystemUI({
   burstPoints.visible = false;
   scene.add(burstPoints);
 
-  function resetBurstParticles(originY = 1.05) {
+  function resetBurstParticles(originY = 1.05, colorHex = 0xFDE047) {
+    burstMat.color.set(colorHex);
     const arr = burstGeo.attributes.position.array;
     for (let i = 0; i < burstCount; i++) {
       arr[i * 3] = (Math.random() - 0.5) * 1.6;
@@ -1596,82 +1428,17 @@ export function createGachaSystemUI({
         uOpacity: { value: 1.0 },
         uTilt: { value: new THREE.Vector2(0, 0) },
         uFinishType: { value: 0.0 },
+        uFoil: { value: null },
         uTime: { value: 0.0 },
       },
       vertexShader: `
         varying vec2 vUv;
-        varying vec3 vNormalW;
-        varying vec3 vPosW;
         void main() {
           vUv = uv;
-          vec4 wp = modelMatrix * vec4(position, 1.0);
-          vPosW = wp.xyz;
-          vNormalW = normalize(mat3(modelMatrix) * normal);
-          gl_Position = projectionMatrix * viewMatrix * wp;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
         }
       `,
-      fragmentShader: `
-        precision highp float;
-        uniform sampler2D uMap;
-        uniform float uOpacity;
-        uniform vec2 uTilt;
-        uniform float uFinishType;
-        uniform float uTime;
-        varying vec2 vUv;
-        varying vec3 vNormalW;
-        varying vec3 vPosW;
-        float hash21(vec2 p) {
-          p = fract(p * vec2(123.34, 456.21));
-          p += dot(p, p + 45.32);
-          return fract(p.x * p.y);
-        }
-        vec3 rainbowRamp(float t) {
-          return 0.54 + 0.46 * cos(6.28318 * (t + vec3(0.0, 0.33, 0.67)));
-        }
-        void main() {
-          vec4 texCol = texture2D(uMap, vUv);
-          if (texCol.a < 0.06) discard;
-          vec3 N = normalize(vNormalW);
-          vec3 V = normalize(cameraPosition - vPosW);
-          vec3 R = reflect(-V, N);
-          float fresnel = pow(max(1.0 - max(dot(N, V), 0.0), 0.0), 3.4);
-          float diag = dot(vUv - 0.5, vec2(0.82, 0.57));
-          float tiltShift = uTilt.x * 0.56 - uTilt.y * 0.42;
-          float sheenPos = diag + tiltShift;
-
-          // 真实光滑卡面反光带（宽柔光 + 窄镜面高光，其余区域 100% 保持原画干净通透）
-          float broadSpec = exp(-pow((sheenPos - 0.06) / 0.21, 2.0));
-          float sharpSpec = exp(-pow((sheenPos - 0.06) / 0.068, 2.0));
-          vec3 holo = vec3(0.0);
-
-          if (uFinishType < 0.5) {
-            // 经典卡面：仅克制柔光与边缘微反光
-            holo = vec3(1.0, 0.99, 0.96) * (broadSpec * 0.11 + fresnel * 0.08);
-          } else if (uFinishType < 1.5) {
-            // 1: 金光反射（香槟金光滑卡面镜面反光 + 柔和金边）
-            vec3 goldTint = vec3(1.0, 0.87, 0.44);
-            holo = goldTint * (broadSpec * 0.22 + fresnel * 0.34)
-                 + vec3(1.0, 0.96, 0.78) * (sharpSpec * 0.30);
-          } else if (uFinishType < 2.5) {
-            // 2: 炫彩反射（仅在受光反光带与边缘呈丝滑珠光彩虹渐变）
-            float phase = sheenPos * 1.9 + dot(R.xy, vec2(0.8, 0.6)) * 1.35 + uTime * 0.08;
-            vec3 prCol = rainbowRamp(phase);
-            float mask = broadSpec * 0.32 + sharpSpec * 0.22 + fresnel * 0.36;
-            holo = prCol * mask + vec3(1.0, 0.99, 1.0) * (sharpSpec * 0.18);
-          } else {
-            // 3: 镭射反射（全息光刻微衍射反光带 + 锐利冷白镜面线）
-            float groove = 0.64 + 0.36 * cos((vUv.x * 28.0 + vUv.y * 18.0 + uTilt.x * 9.0) * 1.35);
-            vec3 laserCol = rainbowRamp(sheenPos * 2.2 + dot(R.xy, vec2(1.0, -0.7)) * 1.4 + uTime * 0.10);
-            float env = clamp(broadSpec * 0.42 + sharpSpec * 0.36 + fresnel * 0.44, 0.0, 1.0);
-            holo = laserCol * (env * groove * 0.76)
-                 + vec3(0.92, 0.98, 1.0) * (sharpSpec * 0.32 + fresnel * 0.14);
-          }
-
-          vec3 col = texCol.rgb + holo;
-          col = col / (1.0 + max(vec3(0.0), col - 0.96) * 0.30);
-          gl_FragColor = vec4(col, texCol.a * uOpacity);
-        }
-      `,
+      fragmentShader: cardFragment,
     });
   }
 
@@ -1686,9 +1453,53 @@ export function createGachaSystemUI({
   cardBackMesh.rotation.y = Math.PI;
   revealCardGroup.add(cardFrontMesh, cardBackMesh);
 
+  // 合成撞击残影卡（仅在重复卡达成 3/5/9 进阶时从右侧飞入撞击主卡）
+  const mergeGhostMat = new THREE.MeshBasicMaterial({
+    map: getTrimmedCardTexture(currentCard.cardImg),
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+  });
+  const mergeGhostMesh = new THREE.Mesh(cardGeo, mergeGhostMat);
+  mergeGhostMesh.visible = false;
+  scene.add(mergeGhostMesh);
+  let lastDrawResult = null;
+  let mergeAnim = null; // { active, impacted, t, prevTier, newTier, newCount }
+
   function setRevealCardOpacity(a) {
     cardFrontMat.uniforms.uOpacity.value = a;
     cardBackMat.uniforms.uOpacity.value = a;
+  }
+
+  function tierProgressPct(count) {
+    const n = Math.max(1, Number(count) || 1);
+    if (n >= 9) return 100;
+    if (n >= 5) return (2 / 3 + (n - 5) / 12) * 100;
+    if (n >= 3) return (1 / 3 + (n - 3) / 6) * 100;
+    return ((n - 1) / 6) * 100;
+  }
+
+  function applyRevealProgressUI(res, upgradedDone = false) {
+    if (!revealProg || !revealProgFill) return;
+    if (!res || res.outcome === 'preview') {
+      revealProg.classList.remove('show');
+      revealTip.classList.remove('upgraded');
+      return;
+    }
+    const count = res.newCount || 1;
+    const info = getNextTierInfo(count);
+    revealProg.classList.add('show');
+    revealProgFill.style.width = `${Math.round(tierProgressPct(count))}%`;
+    revealTip.classList.toggle('upgraded', Boolean(upgradedDone && res.upgraded));
+    if (upgradedDone && res.upgraded) {
+      revealTip.textContent = `${currentCard.name} · 已解锁「${res.newTier.label}」卡面`;
+    } else if (res.outcome === 'repeat') {
+      revealTip.textContent = info.next
+        ? `${currentCard.name} · 已有 ${count} 张，再集 ${info.remaining} 张解锁「${info.next.label}」`
+        : `${currentCard.name} · 钻闪卡面 · 已有 ${count} 张`;
+    } else {
+      revealTip.textContent = `新卡入册 · ${currentCard.name} · 再集 ${info.remaining} 张解锁「${info.next.label}」`;
+    }
   }
 
   // ============================================================================
@@ -1697,13 +1508,12 @@ export function createGachaSystemUI({
   function syncPackSelectionUI() {
     const pack = CARD_PACKS[selectedPackIdx];
     const tickets = playerStore.getGachaTickets?.() ?? INITIAL_GACHA_TICKETS;
-    const dust = playerStore.getStardust?.() ?? 0;
     selectTitle.textContent = pack.name;
     selectSub.textContent = tickets > 0
-      ? `${pack.subtitle} · 拖拽可 360° 预览卡包 · 概率获稀有闪卡`
-      : '体验试拆不消耗券，也不计入收藏。点「领券任务」获取抽卡券。';
+      ? `共 ${pack.cards.length} 款 · 累计同款卡，解锁更稀有的卡面`
+      : '免费试拆不计入收藏，可到「领券任务」领券。';
     if (guided && tickets > 0) {
-      selectSub.textContent = `${CARD_PACKS.length} 款卡包任选一款 · 本系列 ${pack.cards.length} 张 · ${Object.keys(FINISH_TIERS).length} 种卡面工艺`;
+      selectSub.textContent = `${CARD_PACKS.length} 款卡包任选一款 · 本系列 ${pack.cards.length} 款卡面`;
     } else if (guided) selectSub.textContent = '暂无抽卡券，先体验拆包。本次不计入收藏。';
 
     packDotsEl.innerHTML = '';
@@ -1732,46 +1542,47 @@ export function createGachaSystemUI({
     emitGuidedState();
   }
 
+  // 全随机抽取（未集齐前也可能抽到重复卡，重复卡自动累计 1/3/5/9 进阶）
   function pickCardFromPack(packId) {
     const pool = getEffectiveCardsForPack(packId);
-    const owned = playerStore.getCollectedCardIds();
-    const unowned = pool.filter((c) => !owned.has(c.id));
-    if (unowned.length > 0) {
-      return unowned[Math.floor(Math.random() * unowned.length)];
-    }
     return pool[Math.floor(Math.random() * pool.length)];
   }
 
   function syncCardVisuals(card, finishInfo = FINISH_TIERS.normal) {
     currentCard = card;
-    currentFinish = finishInfo || FINISH_TIERS.normal;
+    currentFinish = typeof finishInfo === 'string' ? getFinishInfo(finishInfo) : getFinishInfo(finishInfo?.key || 'normal');
     const fTex = getTrimmedCardTexture(card.cardImg);
     const bTex = getTrimmedCardTexture(card.backImg || card.cardImg);
     cardFrontMat.uniforms.uMap.value = fTex;
     cardBackMat.uniforms.uMap.value = bTex;
-    cardFrontMat.uniforms.uFinishType.value = currentFinish.shaderType ?? 0.0;
-    cardBackMat.uniforms.uFinishType.value = Math.min(1.0, (currentFinish.shaderType ?? 0.0) * 0.45);
+    mergeGhostMat.map = fTex;
+    mergeGhostMat.needsUpdate = true;
+    const foilTexture = cardFinish(currentFinish.key)?.texture ?? null;
+    for (const material of [cardFrontMat, cardBackMat]) {
+      material.uniforms.uFinishType.value = currentFinish.shaderType ?? 0.0;
+      material.uniforms.uFoil.value = foilTexture;
+    }
     // 动态微调卡片宽高比以完全契合裁切后的卡面
     getTrimmedCardAsset(card.cardImg).then(({ aspect }) => {
+      if (cardFrontMat.uniforms.uMap.value !== fTex) return;
       if (aspect && Math.abs(aspect - CARD_BASE_W / CARD_BASE_H) > 0.02) {
         const scaleX = (CARD_BASE_H * aspect) / CARD_BASE_W;
         cardFrontMesh.scale.set(scaleX, 1, 1);
         cardBackMesh.scale.set(scaleX, 1, 1);
+        mergeGhostMesh.scale.set(scaleX, 1, 1);
       } else {
         cardFrontMesh.scale.set(1, 1, 1);
         cardBackMesh.scale.set(1, 1, 1);
+        mergeGhostMesh.scale.set(1, 1, 1);
       }
     });
   }
 
   function syncStatsUI() {
     const tickets = playerStore.getGachaTickets?.() ?? INITIAL_GACHA_TICKETS;
-    const dust = playerStore.getStardust?.() ?? 0;
     const ownedCount = playerStore.getCollectedCardIds().size;
     root.querySelector('#gc-ov-quests').hidden = tickets > 0;
     root.querySelector('#gc-ov-tickets').textContent = tickets;
-    const ovDust = root.querySelector('#gc-ov-stardust');
-    if (ovDust) ovDust.textContent = dust;
     root.querySelector('#gc-ov-col').textContent = ownedCount;
   }
 
@@ -1791,8 +1602,10 @@ export function createGachaSystemUI({
       tickets: playerStore.getGachaTickets?.() ?? INITIAL_GACHA_TICKETS,
       litStars,
       cardName: currentCard?.name || '',
-      cardFinish: currentFinish?.label || '经典卡面',
+      cardFinish: currentFinish?.label || '普通',
       outcome: saved?.outcome || (preview ? 'preview' : null),
+      newCount: saved?.newCount ?? lastDrawResult?.newCount ?? 0,
+      upgraded: Boolean(saved?.upgraded ?? lastDrawResult?.upgraded),
       preview,
       error: guidedError,
       busy: drawing,
@@ -2024,6 +1837,12 @@ export function createGachaSystemUI({
 
     revealTip.classList.toggle('show', next === 'reveal');
     actionBar.classList.toggle('show', next === 'reveal');
+    if (next !== 'reveal') {
+      revealProg?.classList.remove('show');
+      revealTip.classList.remove('upgraded');
+      mergeAnim = null;
+      mergeGhostMesh.visible = false;
+    }
 
     if (next === 'select') {
       burstPoints.visible = false;
@@ -2089,15 +1908,42 @@ export function createGachaSystemUI({
       cardCurRotX = 0;
       revealCardGroup.rotation.set(0, 0, 0);
       const isRare = currentFinish.rank > 0;
-      goldAuraEl.style.opacity = isRare ? '0.46' : '0.22';
-      goldAuraEl.style.transform = isRare ? 'scale(1.06)' : 'scale(0.95)';
-      revealTip.textContent = isRare
-        ? `${currentFinish.badge}！「${currentCard.name}」 · 拖拽卡片 360° 欣赏闪光反射`
-        : `🃏 获得「${currentCard.name}」 · 按住左右拖拽可 360° 自由翻看正反面`;
+      goldAuraEl.style.opacity = isRare ? '0.32' : '0.18';
+      goldAuraEl.style.transform = isRare ? 'scale(1.03)' : 'scale(0.95)';
+      if (lastDrawResult?.upgraded && lastDrawResult.prevTier && lastDrawResult.newTier && !preview) {
+        // 先以旧等级亮相，再触发重复卡飞入撞击 → 升级新等级
+        syncCardVisuals(currentCard, lastDrawResult.prevTier);
+        mergeAnim = {
+          active: true, impacted: false, t: 0,
+          prevTier: lastDrawResult.prevTier,
+          newTier: lastDrawResult.newTier,
+          newCount: lastDrawResult.newCount,
+        };
+        mergeGhostMesh.visible = true;
+        mergeGhostMat.opacity = 0.92;
+        mergeGhostMesh.position.set(3.4, 0.36, 0.65);
+        mergeGhostMesh.rotation.set(0.05, -0.25, -0.18);
+        revealTip.classList.remove('upgraded');
+        revealTip.textContent = `正在解锁「${lastDrawResult.newTier.label}」卡面…`;
+        revealProg?.classList.add('show');
+        if (revealProgFill) revealProgFill.style.width = `${Math.round(tierProgressPct(lastDrawResult.prevCount))}%`;
+      } else if (lastDrawResult && !preview) {
+        applyRevealProgressUI(lastDrawResult, false);
+      } else if (preview) {
+        revealProg?.classList.remove('show');
+        revealTip.classList.remove('upgraded');
+        revealTip.textContent = `本次为试拆，体验卡不计入收藏`;
+      } else {
+        revealProg?.classList.remove('show');
+        revealTip.classList.remove('upgraded');
+        revealTip.textContent = `${currentFinish.label}「${currentCard.name}」 · 左右拖拽翻看正反面`;
+      }
       if (guided) {
-        const outcome = playerStore.profile.firstTour.draw.outcome;
-        const result = preview ? '体验卡，不计入收藏' : outcome === 'repeat' ? '重复卡，获得 1 星光' : '已收入卡面展示台';
-        revealTip.textContent = `${currentCard.name} · ${currentFinish.label}　${result}`;
+        const saved = playerStore.profile.firstTour.draw;
+        const result = preview ? '体验卡，不计入收藏' : saved.upgraded ? `进阶成功（共 ${saved.newCount || 1} 张）` : saved.outcome === 'repeat' ? `重复卡累计 ${saved.newCount || 1} 张` : '已收入卡面展示台';
+        if (!lastDrawResult?.upgraded) {
+          revealTip.textContent = `${currentCard.name} · ${currentFinish.label}　${result}`;
+        }
         root.querySelector('#gc-draw-again').textContent = '下一站 · 2034杯 ›';
         root.querySelector('#gc-to-pedestal').hidden = preview;
         root.querySelector('#gc-to-pedestal').textContent = '查看展示台';
@@ -2284,6 +2130,7 @@ export function createGachaSystemUI({
   // ============================================================================
   const pedHero = root.querySelector('#ped-card-hero');
   const pedFaceFront = root.querySelector('#ped-face-front');
+  const pedFaceBack = root.querySelector('.ped-face-back');
   const pedHeroImg = root.querySelector('#ped-hero-img');
   const pedHeroBackImg = root.querySelector('#ped-hero-back-img');
   const pedHeroMysteryFront = root.querySelector('#ped-hero-mystery-front');
@@ -2315,6 +2162,7 @@ export function createGachaSystemUI({
       const fx = clamp01(0.45 + (pedRotY % 90) / 140) * 100;
       const fy = clamp01(0.42 - pedRotX / 90) * 100;
       pedFaceFront.style.setProperty('--foil-pos', `${fx.toFixed(1)}% ${fy.toFixed(1)}%`);
+      pedFaceBack.style.setProperty('--foil-pos', `${(100 - fx).toFixed(1)}% ${fy.toFixed(1)}%`);
     }
   }
 
@@ -2324,6 +2172,7 @@ export function createGachaSystemUI({
     pedRotY = 0;
     pedRotX = 0;
     applyPedHeroTransform(true);
+    pedHero.style.removeProperty('--card-aspect');
     pedHeroImg.style.display = 'none';
     pedHeroBackImg.style.display = 'none';
     pedHeroImg.removeAttribute('src');
@@ -2333,16 +2182,41 @@ export function createGachaSystemUI({
     }
     pedHeroMysteryFront?.classList.add('show');
     pedHeroMysteryBack?.classList.add('show');
-    if (pedFaceFront) {
-      pedFaceFront.classList.remove('finish-normal', 'finish-gold', 'finish-prism', 'finish-laser');
+    for (const face of [pedFaceFront, pedFaceBack]) {
+      face.classList.remove('finish-normal', 'finish-rare', 'finish-laser', 'finish-diamond');
+      face.querySelector('.ped-foil')?.remove();
     }
     pedPlinthName.textContent = '尚未解锁卡片';
-    pedPlinthSub.textContent = '去拆一包星光卡包吧';
+    pedPlinthSub.textContent = '拆开本系列卡包，收集第一张球星卡';
+    pedPlinthRarity.className = 'ped-rarity-pill';
     pedPlinthRarity.textContent = '待收集';
+    pedTierCaption.hidden = true;
+    pedPlinthRarity.hidden = true;
     pedShelf.querySelectorAll('.ped-slot').forEach((el) => el.classList.remove('active'));
   }
 
-  function selectPedestalCard(card) {
+  function displayFinish(count) {
+    const { current, next, remaining } = getNextTierInfo(count);
+    const finish = cardFinish(current.key);
+    for (const [face, side] of [[pedFaceFront, 'front'], [pedFaceBack, 'back']]) {
+      face.className = `ped-card-face ped-face-${side} finish-${current.key}`;
+      face.querySelector('.ped-foil')?.remove();
+      if (finish) {
+        if (side === 'back' && !finish.backCanvas) {
+          finish.backCanvas = finish.canvas.cloneNode(false);
+          finish.backCanvas.getContext('2d').drawImage(finish.canvas, 0, 0);
+        }
+        face.appendChild(side === 'front' ? finish.canvas : finish.backCanvas);
+      }
+    }
+    pedPlinthRarity.className = `ped-rarity-pill tier-${current.key}`;
+    pedPlinthRarity.hidden = false;
+    pedPlinthRarity.innerHTML = finishIcon(current.key) + current.label;
+    pedTierCaption.hidden = !next;
+    pedTierCaption.textContent = next ? `再集 ${remaining} 张同款，解锁【${next.label}】卡牌` : '';
+  }
+
+  function selectPedestalCard(card, overrideCount = null) {
     if (!card || !pedOwnedSet.has(card.id)) {
       showLockedPedestalHero();
       return;
@@ -2359,27 +2233,25 @@ export function createGachaSystemUI({
     pedHeroImg.src = card.cardImg;
     pedHeroBackImg.src = card.backImg || card.cardImg;
     // 用裁切后的无留白图替换，保证展示台主卡干净饱满（带序号防快速切换串图）
-    getTrimmedCardAsset(card.cardImg).then(({ dataUrl }) => {
-      if (seq === pedSelectSeq) pedHeroImg.src = dataUrl;
+    getTrimmedCardAsset(card.cardImg).then(({ dataUrl, aspect }) => {
+      if (seq !== pedSelectSeq) return;
+      pedHero.style.setProperty('--card-aspect', String(aspect));
+      if (dataUrl !== card.cardImg) pedHeroImg.src = dataUrl;
     });
     getTrimmedCardAsset(card.backImg || card.cardImg).then(({ dataUrl }) => {
       if (seq === pedSelectSeq) pedHeroBackImg.src = dataUrl;
     });
 
-    const finishKey = (card.id === currentCard?.id && currentFinish?.key)
-      ? currentFinish.key
-      : (playerStore.getCardFinish?.(card.id) || 'normal');
-    const finishInfo = getFinishInfo(finishKey);
-    if (pedFaceFront) {
-      pedFaceFront.classList.remove('finish-normal', 'finish-gold', 'finish-prism', 'finish-laser');
-      pedFaceFront.classList.add(`finish-${finishInfo.key}`);
-    }
-
-    pedPlinthName.textContent = card.name;
-    pedPlinthSub.textContent = `${card.seriesName || ''} · ${card.grade} · #${card.num}`;
-    pedPlinthRarity.textContent = finishInfo.badge;
+    const count = overrideCount != null
+      ? Math.max(1, Number(overrideCount) || 1)
+      : Math.max(1, playerStore.getCardCount?.(card.id) || 1);
+    pedPlinthName.textContent = card.baseName || card.name;
+    pedPlinthSub.textContent = [card.grade, card.num === 'COACH' ? '' : `${card.num} 号`].filter(Boolean).join(' · ');
+    displayFinish(count);
     pedShelf.querySelectorAll('.ped-slot').forEach((el) => {
-      el.classList.toggle('active', Boolean(el.dataset.cid) && el.dataset.cid === card.id);
+      const selected = el.dataset.cid === card.id;
+      el.classList.toggle('active', selected);
+      if (el.dataset.cid) el.setAttribute('aria-pressed', String(selected));
     });
   }
 
@@ -2420,7 +2292,9 @@ export function createGachaSystemUI({
       }
     }
   });
-  pedHero.addEventListener('pointerup', () => { pedDragging = false; });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    pedHero.addEventListener(type, () => { pedDragging = false; });
+  }
   pedHero.addEventListener('pointerleave', () => {
     if (!pedDragging) {
       pedRotX = 0;
@@ -2442,30 +2316,41 @@ export function createGachaSystemUI({
       btn.className = 'ped-series-tab'
         + (p.id === packId ? ' active' : '')
         + (p.status !== 'ready' ? ' coming' : '');
-      btn.textContent = p.status === 'ready'
-        ? `${p.name} (${pOwned}/${p.cards.length})`
+      btn.setAttribute('aria-pressed', String(p.id === packId));
+      btn.title = p.name;
+      btn.setAttribute('aria-label', `${p.name}，已收集 ${pOwned}/${p.cards.length}`);
+      btn.innerHTML = p.status === 'ready'
+        ? `<span>${p.id === 'animal_series' ? '小动物全明星' : p.id === 'series_14' ? '2014级夺冠' : '09-10级小将'}</span><small>${pOwned} / ${p.cards.length}</small>`
         : `系列 0${idx + 1} · 预留`;
       btn.onclick = () => {
+        if (p.id === activePedestalPackId) return;
         sfx.pop?.(1);
-        renderPedestalShelf(p.id, owned, selectedPedCardId);
-        if (!selectedPedCardId && pedHeroMysteryFrontImg) {
-          pedHeroMysteryFrontImg.src = `./assets/gacha/cards/locked/${p.id}_01.webp`;
-        }
+        const first = p.cards.find(c => owned.has(c.id));
+        renderPedestalShelf(p.id, owned, first?.id);
+        selectPedestalCard(first);
       };
       pedSeriesTabs.appendChild(btn);
     });
 
-    // 渲染卡面格 + 闪卡角标（未解锁使用预烘焙柔雾灰影缩略图，零卡顿、零文字泄露、无原图 URL）
+    // 数量放在缩略图下方，避开印在卡面上的姓名和号码。
     pedShelf.innerHTML = '';
+    pedShelf.scrollTop = 0;
     pack.cards.forEach((c, idx) => {
       const has = owned.has(c.id);
-      const slot = document.createElement('div');
+      const slot = document.createElement(has ? 'button' : 'div');
       if (has) {
-        const finishKey = playerStore.getCardFinish?.(c.id) || 'normal';
-        const fBadge = finishKey === 'laser' ? '⚡' : finishKey === 'prism' ? '🌈' : finishKey === 'gold' ? '✨' : '';
-        slot.className = 'ped-slot' + (c.id === focusId ? ' active' : '');
+        slot.type = 'button';
+        const count = Math.max(1, playerStore.getCardCount?.(c.id) || 1);
+        const tier = getTierByCount(count);
+        slot.className = `ped-slot tier-${tier.key}` + (c.id === focusId ? ' active' : '');
         slot.dataset.cid = c.id;
-        slot.innerHTML = `<img loading="lazy" decoding="async" src="${c.cardImg}" alt="${c.name}" />${fBadge ? `<span class="ped-slot-foil">${fBadge}</span>` : ''}<div class="ped-slot-tag">${c.name}</div>`;
+        slot.setAttribute('aria-pressed', String(c.id === focusId));
+        slot.setAttribute('aria-label', `${c.name}，${tier.label}，${count} 张`);
+        const variable = '--preview-' + tier.key;
+        if (!pedShelf.style.getPropertyValue(variable)) pedShelf.style.setProperty(variable, finishPreview(tier.key));
+        slot.style.setProperty('--slot-finish', 'var(' + variable + ')');
+        slot.innerHTML = `<span class="ped-art"><img loading="lazy" decoding="async" src="${c.cardImg}" alt="${c.name}" /></span>
+          <span class="ped-slot-tag">${finishIcon(tier.key)}${tier.label}${count > 1 ? `<b class="ped-slot-foil">×${count}</b>` : ''}</span>`;
         slot.onclick = () => {
           sfx.pop?.(2);
           selectPedestalCard(c);
@@ -2475,7 +2360,7 @@ export function createGachaSystemUI({
         slot.className = 'ped-slot locked';
         slot.setAttribute('aria-disabled', 'true');
         slot.setAttribute('aria-label', `未解锁卡片 #${slotNo}`);
-        slot.innerHTML = `<img loading="lazy" decoding="async" src="./assets/gacha/cards/locked/${pack.id}_${slotNo}.webp" alt="未解锁" /><div class="ped-locked-veil"></div><div class="ped-slot-tag">${LOCK_TAG_SVG}<span>未解锁</span></div>`;
+        slot.innerHTML = `<span class="ped-art"><img loading="lazy" decoding="async" src="./assets/gacha/cards/locked/${pack.id}_${slotNo}.webp" alt="未解锁" /><span class="ped-locked-caption">${LOCK_TAG_SVG}<span>未解锁</span></span></span>`;
       }
       pedShelf.appendChild(slot);
     });
@@ -2493,7 +2378,7 @@ export function createGachaSystemUI({
     }
   }
 
-  function openPedestal(focusCard = null, { forceUnlockId = null } = {}) {
+  function openPedestal(focusCard = null, { forceUnlockId = null, forceCount = null } = {}) {
     const owned = new Set(playerStore.getCollectedCardIds());
     if (forceUnlockId) owned.add(forceUnlockId);
     pedOwnedSet = owned;
@@ -2511,9 +2396,11 @@ export function createGachaSystemUI({
 
     const initialPackId = initial?.packId || focusCard?.packId || activePedestalPackId || CARD_PACKS[0].id;
     renderPedestalShelf(initialPackId, owned, initial?.id || null);
-    selectPedestalCard(initial);
+    selectPedestalCard(initial, forceCount);
     root.querySelector('#ped-close-btn').textContent = !overlayOpen ? '‹ 返回乐园' : stage === 'select' ? '‹ 返回选包' : '‹ 返回卡面';
     pedestalModal.classList.add('open');
+    const active = pedShelf.querySelector('.ped-slot.active');
+    if (active) pedShelf.scrollTop = Math.max(0, active.offsetTop + active.offsetHeight + 12 - pedShelf.clientHeight);
     emitGuidedState();
   }
 
@@ -2538,6 +2425,27 @@ export function createGachaSystemUI({
     sfx.pop?.(1);
     onOpenQuestCenter?.();
   });
+  let rulesTrigger;
+  const openRules = (e) => {
+    e.stopPropagation();
+    rulesTrigger = e.currentTarget;
+    sfx.pop?.(1);
+    rulesModal.classList.add('open');
+    root.querySelector('#gc-rules-close').focus({preventScroll:true});
+  };
+  const closeRules = () => {
+    rulesModal.classList.remove('open');
+    rulesTrigger?.focus({preventScroll:true});
+  };
+  rulesModal.addEventListener('keydown', e => {
+    if (e.key === 'Tab') e.preventDefault();
+    if (e.key === 'Escape') { e.stopPropagation(); closeRules(); }
+  });
+  root.querySelector('#gc-ov-rules')?.addEventListener('click', openRules);
+  root.querySelector('#ped-rules-btn')?.addEventListener('click', openRules);
+  root.querySelector('#gc-rules-close')?.addEventListener('click', closeRules);
+  rulesModal.addEventListener('pointerdown', (e) => e.stopPropagation());
+  rulesModal.addEventListener('click', (e) => { if (e.target === rulesModal) closeRules(); });
   root.querySelector('#ped-close-btn').onclick = () => closePedestal();
   pedestalModal.onclick = (e) => { if (e.target === pedestalModal) closePedestal(); };
   root.querySelector('#gc-close-ov').onclick = () => guided ? exitGuidedPack(false) : closePackOverlay();
@@ -2558,7 +2466,7 @@ export function createGachaSystemUI({
     syncPackSelectionUI();
   };
   window.addEventListener('keydown', (e) => {
-    if (drawing || !overlayOpen || stage !== 'select' || document.querySelector('.qc-backdrop.open,.mb-backdrop.open,.ob-backdrop.open,.sh-backdrop.open,#gc-pedestal-modal.open')) return;
+    if (drawing || !overlayOpen || stage !== 'select' || rulesModal.classList.contains('open') || document.querySelector('.qc-backdrop.open,.mb-backdrop.open,.ob-backdrop.open,.sh-backdrop.open,#gc-pedestal-modal.open')) return;
     if (e.key === 'ArrowLeft') {
       sfx.swap?.();
       selectedPackIdx = (selectedPackIdx - 1 + CARD_PACKS.length) % CARD_PACKS.length;
@@ -2584,8 +2492,10 @@ export function createGachaSystemUI({
     overlayEl.inert = true;
     emitGuidedState();
     try {
-      const outcome = await playerStore.drawPack(currentCard, currentFinish, { guided: true });
-      preview = outcome === 'preview';
+      const res = await playerStore.drawPack(currentCard, null, { guided: true });
+      lastDrawResult = res;
+      preview = res.outcome === 'preview';
+      syncCardVisuals(currentCard, res.upgraded ? res.prevTier : res.newTier);
       enterStage('tear_burst');
       onCollectionChanged?.();
     } catch {
@@ -2608,39 +2518,39 @@ export function createGachaSystemUI({
   }
 
   async function startTearCurrentPack() {
-    if(drawing || !overlayOpen || !['select','reveal'].includes(stage)) return;
+    if (drawing || !overlayOpen || !['select', 'reveal'].includes(stage)) return;
     const pack = CARD_PACKS[selectedPackIdx];
     const card = pickCardFromPack(pack.id);
-    const finishInfo = rollCardFinish();
     if (guided) {
       if (stage !== 'select') return;
       guidedError = null;
-      syncCardVisuals(card, finishInfo);
+      lastDrawResult = null;
+      syncCardVisuals(card, FINISH_TIERS.normal);
       enterStage('tear');
       return;
     }
-    const attempt=stage;
-    drawing=true;
-    overlayEl.inert=true;
-    try{
+    const attempt = stage;
+    drawing = true;
+    overlayEl.inert = true;
+    try {
       initAudio();
-      syncCardVisuals(card,finishInfo);
-      const outcome=await playerStore.drawPack(card,finishInfo);
-      if(!overlayOpen || stage!==attempt) return;
-      preview=outcome==='preview';
-      revealTip.textContent=(preview?'体验卡 · 不计入收藏':outcome==='repeat'?'重复卡 · 星光 +1':'已收入展示台')+'  ·  左右拖动查看背面';
-      root.querySelector('#gc-to-pedestal').textContent=preview?'去领券':'查看展示台';
-      root.querySelector('#gc-draw-again').textContent=playerStore.getGachaTickets()>0?'再拆一包 · 1 券':'再试拆一次';
+      const res = await playerStore.drawPack(card);
+      if (!overlayOpen || stage !== attempt) return;
+      lastDrawResult = res;
+      preview = res.outcome === 'preview';
+      syncCardVisuals(card, res.upgraded ? res.prevTier : res.newTier);
+      root.querySelector('#gc-to-pedestal').textContent = preview ? '去领券' : '查看展示台';
+      root.querySelector('#gc-draw-again').textContent = playerStore.getGachaTickets() > 0 ? '再拆一包 · 1 券' : '再试拆一次';
       enterStage('tear');
       onCollectionChanged?.();
-    }catch(err){
+    } catch (err) {
       console.error(err);
       enterStage('select');
-      selectSub.textContent='未能确认保存结果，请先刷新查看收藏';
-      packConfirmBtn.disabled=true;
-    }finally{
-      drawing=false;
-      overlayEl.inert=false;
+      selectSub.textContent = '未能确认保存结果，请先刷新查看收藏';
+      packConfirmBtn.disabled = true;
+    } finally {
+      drawing = false;
+      overlayEl.inert = false;
     }
   }
 
@@ -2690,7 +2600,9 @@ export function createGachaSystemUI({
 
   function animate(now) {
     requestAnimationFrame(animate);
-    if (!overlayOpen) {
+    // 只暂停被面板盖住的稳定画面，保留撕包、入场和升级时序。
+    const covered = pedestalModal.classList.contains('open') || rulesModal.classList.contains('open');
+    if (!overlayOpen || (covered && (stage === 'select' || (stage === 'reveal' && !mergeAnim?.active)))) {
       prevNow = now;
       return;
     }
@@ -2831,12 +2743,43 @@ export function createGachaSystemUI({
       cardFrontMat.uniforms.uTilt.value.set(Math.sin(revealCardGroup.rotation.y), revealCardGroup.rotation.x);
       cardBackMat.uniforms.uTilt.value.set(-Math.sin(revealCardGroup.rotation.y), revealCardGroup.rotation.x);
     } else if (stage === 'reveal') {
-      // 用户自由 360° 交互翻动 + 柔和悬浮感
+      // 用户自由 360° 交互翻动 + 重复卡合成撞击升级动效
+      let impactScale = 1.0;
+      let impactShakeX = 0;
+      if (mergeAnim?.active) {
+        mergeAnim.t += dt;
+        const mt = mergeAnim.t;
+        if (mt < 0.28) {
+          const p = clamp01(mt / 0.28);
+          const easeIn = p * p * p;
+          mergeGhostMesh.visible = true;
+          mergeGhostMesh.position.set(3.4 * (1 - easeIn), 0.36 * (1 - easeIn) + 0.16 * easeIn, 0.65 - 0.15 * easeIn);
+          mergeGhostMesh.rotation.set(0.05 * (1 - easeIn), -0.25 * (1 - easeIn), -0.18 * (1 - easeIn));
+          mergeGhostMat.opacity = 0.92 * (1 - p * 0.15);
+          impactScale = 1.0 - p * 0.04;
+        } else {
+          if (!mergeAnim.impacted) {
+            mergeAnim.impacted = true;
+            mergeGhostMesh.visible = false;
+            syncCardVisuals(currentCard, mergeAnim.newTier);
+            resetBurstParticles(0.16, new THREE.Color(mergeAnim.newTier.accent).getHex());
+            sfx.starDetent?.(3);
+            sfx.sparkle?.();
+            applyRevealProgressUI(lastDrawResult, true);
+            emitGuidedState();
+          }
+          const post = clamp01((mt - 0.28) / 0.42);
+          impactScale = 1.0 + Math.sin(post * Math.PI) * 0.14 * (1 - post * 0.45);
+          impactShakeX = post < 0.38 ? Math.sin(post * 90) * 0.085 * (1 - post / 0.38) : 0;
+          if (post >= 1) mergeAnim.active = false;
+        }
+      }
       const idleY = cardDragging ? 0 : Math.sin(elapsed * 1.15) * 0.08 + cardHoverX * 0.22;
       const idleX = cardDragging ? 0 : Math.cos(elapsed * 0.9) * 0.045 - cardHoverY * 0.16;
       cardCurRotY += ((cardTargetRotY + idleY) - cardCurRotY) * Math.min(1, dt * 9);
       cardCurRotX += ((cardTargetRotX + idleX) - cardCurRotX) * Math.min(1, dt * 9);
-      revealCardGroup.position.set(0, 0.16 + Math.sin(elapsed * 1.8) * 0.035, 0.45);
+      revealCardGroup.scale.setScalar(impactScale);
+      revealCardGroup.position.set(impactShakeX, 0.16 + Math.sin(elapsed * 1.8) * 0.035, 0.45);
       revealCardGroup.rotation.set(cardCurRotX, cardCurRotY, 0);
       cardFrontMat.uniforms.uTilt.value.set(Math.sin(cardCurRotY), cardCurRotX);
       cardBackMat.uniforms.uTilt.value.set(-Math.sin(cardCurRotY), cardCurRotX);
@@ -2875,7 +2818,8 @@ export function createGachaSystemUI({
     const saved = guided && playerStore.profile.firstTour?.draw;
     if (saved) {
       preview = saved.outcome === 'preview';
-      syncCardVisuals(findCardByIdOrAlias(saved.cardId), FINISH_TIERS[saved.finish]);
+      lastDrawResult = null;
+      syncCardVisuals(findCardByIdOrAlias(saved.cardId), getFinishInfo(saved.finish));
       enterStage('reveal');
       return;
     }
@@ -2894,6 +2838,9 @@ export function createGachaSystemUI({
     stage = 'idle';
     overlayEl.classList.remove('visible');
     pedestalModal.classList.remove('open');
+    rulesModal.classList.remove('open');
+    mergeAnim = null;
+    mergeGhostMesh.visible = false;
   }
 
   syncStatsUI();
@@ -2905,7 +2852,8 @@ export function createGachaSystemUI({
     closePackOverlay,
     back() {
       if(drawing)return;
-      if(pedestalModal.classList.contains('open')) closePedestal();
+      if(rulesModal.classList.contains('open')) closeRules();
+      else if(pedestalModal.classList.contains('open')) closePedestal();
       else if (guided && stage === 'tear') backSelectBtn.click();
       else if (guided) exitGuidedPack(false);
       else closePackOverlay();
@@ -2937,29 +2885,30 @@ export function createGachaSystemUI({
       setPlazaVisible(false);
       overlayEl.classList.add('visible');
       const card = pickCardFromPack(CARD_PACKS[packIdx].id);
-      syncCardVisuals(card, FINISH_TIERS.gold);
+      syncCardVisuals(card, FINISH_TIERS.normal);
       enterStage('tear');
       if (demoStars > 0) {
         updateTearProgress(STAR_THRESHOLDS[Math.min(1, demoStars - 1)] + 0.04);
       }
     },
-    openRevealForQA(cardId = 'ani_lyumengyang', rotYDeg = 0) {
+    openRevealForQA(cardId = 'ani_lyumengyang', rotYDeg = 0, tierKey = 'laser') {
       const card = findCardByIdOrAlias(cardId);
       overlayOpen = true;
       setPlazaVisible(false);
       overlayEl.classList.add('visible');
-      syncCardVisuals(card, FINISH_TIERS.laser);
+      lastDrawResult = null;
+      syncCardVisuals(card, getFinishInfo(tierKey));
       enterStage('reveal');
       cardTargetRotY = THREE.MathUtils.degToRad(rotYDeg);
       cardCurRotY = cardTargetRotY;
     },
-    playCollectForQA(cardId = 'ani_lyumengyang') {
+    playCollectForQA(cardId = 'ani_lyumengyang', forceCount = 5) {
       const card = findCardByIdOrAlias(cardId);
       overlayOpen = true;
       setPlazaVisible(false);
       overlayEl.classList.add('visible');
-      syncCardVisuals(card, FINISH_TIERS.prism);
-      openPedestal(card, { forceUnlockId: card.id });
+      syncCardVisuals(card, getTierByCount(forceCount));
+      openPedestal(card, { forceUnlockId: card.id, forceCount });
     },
   };
 }

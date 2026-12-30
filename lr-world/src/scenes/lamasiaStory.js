@@ -10,8 +10,6 @@ export const lamasiaStory = {
   subtitle: '李昊炎签约拉玛西亚，成为巴萨青训首位中国球员。',
   place: '西班牙',
   event: '拉玛西亚青训营',
-  source: '来源 · 辽宁日报 2026.06.04',
-  sourceUrl: 'https://www.sohu.com/a/1032242894_162758',
   primaryAction: 'outfit',
   cues: { outfit: '点我看换装' },
   replay: '再看换装',
@@ -21,7 +19,6 @@ export const lamasiaStory = {
     tab: '签约',
     alt: '李昊炎在巴塞罗那俱乐部会议室内手持红蓝相间的巴塞罗那队旗留影，身后可见球队队徽',
     caption: '李昊炎手持巴萨队旗留影',
-    credit: '图源 · 直播吧（李昊炎社媒签约照）',
     heading: '从大连到拉玛西亚',
     body: [
       '北京时间 6 月 3 日 22 时，14 岁的大连金普新区小将李昊炎正式签约拉玛西亚青训营，将代表巴萨 U15 梯队出战，成为这座青训营历史上第一位中国球员。',

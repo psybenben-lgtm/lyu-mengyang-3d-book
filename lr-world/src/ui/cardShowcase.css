@@ -1,0 +1,392 @@
+/* 展示台和规则共用乐园的奶油纸张与薄荷缝边，滚动仅留在卡册里。 */
+#gc-pedestal-modal, #gc-rules-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 54;
+  display: none;
+  place-items: center;
+  background: #31382b6b;
+  backdrop-filter: blur(4px);
+  font: 750 16px/1.35 var(--font-display, "975Maru SC", sans-serif);
+  color: var(--pk-ink);
+  padding: max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(15px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+  overscroll-behavior: contain;
+}
+:is(#gc-pedestal-modal, #gc-rules-modal).open { display: grid; grid-template: minmax(0,1fr) / minmax(0,1fr) }
+:is(#gc-pedestal-modal, #gc-rules-modal) * { box-sizing: border-box }
+:is(#gc-pedestal-modal, #gc-rules-modal) button { font-family: inherit; cursor: pointer; touch-action: manipulation }
+:is(#gc-pedestal-modal, #gc-rules-modal) [hidden] { display: none }
+.pedestal-sheet {
+  display: grid;
+  grid-template-rows: auto minmax(0,1fr);
+  width: min(1010px,100%);
+  height: min(738px,94dvh,100%);
+  padding: clamp(15px, 2.7vh, 25px) clamp(16px, 2.1vw, 30px);
+  gap: clamp(14px, 2.5vh, 24px);
+}
+.ped-head, .ped-title, .ped-head-actions, .ped-stage-topbar, .ped-flip-btn, .ped-drag-hint,
+.ped-rarity-pill, .ped-plinth-top, .ped-slot-tag, #gc-rules-title {
+  display: flex; align-items: center; gap: 9px;
+}
+.ped-head, .ped-stage-topbar { justify-content: space-between }
+.ped-title { font-size: clamp(18px,2.1vw,24px); white-space: nowrap }
+.ped-title img { width: 1.7em; height: 1.7em; object-fit: contain }
+.ped-meta { color: #38755f; font-size: .64em; padding-left: 5px }
+.ped-head-actions { gap: 12px }
+.ped-rules-btn, .ped-flip-btn, #gc-rules-close {
+  background: var(--pk-warm);
+  box-shadow: var(--pk-depth);
+  color: #67472b;
+  border: 1px solid #d7b788;
+  border-radius: 99px;
+  padding: 0 1.18em;
+  min-height: var(--pk-tool);
+  font: inherit;
+  white-space: nowrap;
+}
+.ped-rules-btn:active, .ped-flip-btn:active, #gc-rules-close:active { transform: translateY(2px) }
+.ped-main-grid {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 41% minmax(0,1fr);
+  grid-template-rows: minmax(0,1fr);
+  gap: clamp(17px, 2.1vw, 30px);
+}
+.ped-stage-box {
+  container-type: inline-size;
+  position: relative;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  justify-items: center;
+  gap: clamp(12px,2.1vh,21px);
+  padding: 14px 15px 16px;
+  border-radius: 23px;
+  background: radial-gradient(ellipse at 48% 40%, #fffdfa 18%, #fff6de 64%, #f9e7c4);
+  box-shadow: inset 0 2px 8px #b6813730;
+  perspective: 1150px;
+}
+.ped-stage-topbar { width: 100%; z-index: 2 }
+.ped-drag-hint { color: #856344; font-size: 14px; gap: 4px }
+.ped-flip-btn { font-size: 14px; gap: 5px; padding: 0 13px; min-height: 34px }
+.ped-flip-btn svg { width: 16px }
+.ped-card-hero {
+  height: 100%;
+  max-height: calc(94cqw / var(--card-aspect,.70588));
+  aspect-ratio: var(--card-aspect,.70588);
+  align-self: center;
+  position: relative;
+  transform-style: preserve-3d;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+.ped-card-hero:active { cursor: grabbing }
+.ped-card-face {
+  --foil-pos: 45% 42%;
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform: translateZ(.5px);
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: 4% / 2.82%;
+  box-shadow: 0 9px 16px #69462533, 0 2px 3px #60431f22;
+}
+.ped-face-back { transform: rotateY(180deg) translateZ(.5px) }
+.ped-card-face > img, .ped-foil {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ped-foil { pointer-events: none }
+.ped-card-face:is(.finish-rare,.finish-laser,.finish-diamond)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(124deg, transparent 39%, #e2ffffad 47%, white 49%, transparent 52%, #fff9 54%, transparent 61%);
+  background-size: 245% 155%;
+  background-position: var(--foil-pos);
+  mask-image: radial-gradient(ellipse 57% 68% at 49% 51%, transparent 43%, #0001 61%, #0008 95%),
+    linear-gradient(transparent 14%,#000 22% 68%,transparent 77% 94%,#000 100%);
+  mask-composite: intersect;
+  transition: background-position .16s ease-out;
+}
+.ped-card-face.finish-laser::after {
+  background-image: linear-gradient(124deg,transparent 25%,#86faff 33%,#9a8cff 42%,#ff9fe3 48%,#ffffcc 53%,#6bfaf6 59%,transparent 73%);
+}
+.ped-card-face.finish-diamond::after {
+  background-image: repeating-linear-gradient(125deg,transparent 0 12%, #ffeca23d 15%,#fff9d8ed 17%,transparent 19%);
+}
+@media (prefers-reduced-motion:no-preference) {
+  .finish-laser .ped-foil { animation: ped-spectrum 5s ease-in-out infinite alternate }
+  .finish-diamond .ped-foil { animation: ped-glimmer 2.4s ease-in-out infinite alternate }
+  @keyframes ped-spectrum { from {filter:hue-rotate(-19deg)} to {filter:hue-rotate(42deg)} }
+  @keyframes ped-glimmer { from {opacity:.78} to {opacity:1} }
+}
+.ped-plinth-bar { width: 100%; text-align: center }
+.ped-plinth-top { justify-content: center; flex-wrap: wrap; gap: 5px 10px }
+.ped-plinth-top > div { display: contents }
+.ped-plinth-name { font-size: clamp(19px, 2.9vh, 25px); line-height: 1.18 }
+.ped-plinth-sub { flex-basis: 100%; order: 3; font-size: 14px; color: #815f40 }
+.ped-tier-caption { margin-top: 4px; font-size: 14px; color: #386d59 }
+.ped-plinth-bar { align-self: center }
+@media (min-height:621px) and (min-width:746px) {
+  .ped-stage-box { grid-template-rows:auto minmax(0,1fr) 78px }
+}
+.tier-normal { --tone:#326755; --tint:#d9efde; --sample:linear-gradient(140deg,#8cd3b3,#3d9475) }
+.tier-rare { --tone:#255d8b; --tint:#dceefa; --sample:linear-gradient(135deg,#8bdaef,#c6eff6 29%,#6ba7d6 31%,#428fca 72%,#8adcea 74%) }
+.tier-laser { --tone:#734389; --tint:#f5e1fb; --sample:linear-gradient(125deg,#6ccbe1 5%,#8c85dc 38%,#d387cf 60%,#efad72 80%,#86d8c7) }
+.tier-diamond { --tone:#865009; --tint:#ffe49b; --sample:conic-gradient(from 14deg,#df8521,#ffda77,#e8961d,#ffdf81,#c67713,#ffdf81,#df8521) }
+.ped-rarity-pill, .ped-slot-tag {
+  color: var(--tone);
+  background: var(--tint);
+  justify-content: center;
+  border-radius: 30px;
+  white-space: nowrap;
+  font-size: 14px;
+  padding: 4px 11px 4px 8px;
+  gap: 4px;
+}
+.ped-rarity-pill svg, .ped-slot-tag svg { height: 1.14em; width: 1.14em; flex: none }
+.ped-gallery-col {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 17px;
+  min-height: 0;
+  min-width: 0;
+  padding: 3px 2px 0;
+}
+.ped-series-tabs { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px }
+#gc-pedestal-modal .ped-series-tab {
+  padding: 8px 4px;
+  border-radius: 18px!important;
+  display: grid;
+  place-content: center;
+  gap: 2px;
+  font-size: clamp(13px, 1.23vw, 16px);
+  line-height: 1.32;
+  white-space: nowrap;
+}
+.ped-series-tab small { font-size: .88em; font-weight: 650; opacity: .87 }
+#gc-pedestal-modal .ped-series-tab.active {
+  color: #fffbe6!important; background: linear-gradient(#3a9a7b,#21745d)!important;
+  border-color: #27765f!important; box-shadow: var(--pk-raised)!important;
+}
+.ped-shelf {
+  container-type: size;
+  position: relative;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 13px;
+  align-content: start;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  background: #f4e6ca91;
+  box-shadow: inset 0 2px 6px #a26f3530;
+  padding: 15px;
+  border-radius: 19px;
+  scrollbar-width: thin;
+  scrollbar-color: #b09b72 #0000;
+  scroll-snap-type: y proximity;
+  scroll-padding-block: 13px;
+}
+.ped-slot {
+  position: relative;
+  scroll-snap-align: start;
+  width: 100%;
+  display: grid;
+  grid-template-rows: auto auto;
+  align-content: start;
+  justify-items: center;
+  gap: 6px;
+  border: 0;
+  padding: 0;
+  border-radius: 9px;
+  background: none;
+  font-weight: 750;
+  min-width: 0;
+  transition: transform .15s;
+}
+.ped-art {
+  width: min(100%,max(120px,calc((50cqh - 38px) * .706)));
+  position: relative;
+  aspect-ratio: 600/850;
+  border-radius: 4% / 2.82%;
+  display: block;
+  box-shadow: 0 3px 6px #6546262b;
+}
+.ped-art img { display:block; width:100%; height:100%; border-radius:inherit }
+.ped-slot[data-cid] .ped-art::after {
+  content:'';
+  position:absolute;
+  inset:0;
+  border-radius:inherit;
+  background: var(--slot-finish) center/100% 100% no-repeat;
+}
+.ped-slot-tag { font-size: 13px; line-height: 1.2; padding: 3px 8px; gap: 3px; max-width: 100% }
+.ped-slot-foil { font: inherit }
+.ped-slot.active .ped-art { outline: 3px solid #32926d; outline-offset: 2px }
+.ped-slot.active .ped-slot-tag { color: white; background: #237254 }
+@media (hover:hover) {
+  .ped-slot[data-cid]:hover { transform: translateY(-2px) }
+}
+.ped-slot.locked { grid-template-rows: auto }
+.ped-slot.locked .ped-art {
+  overflow: hidden;
+  border: 2px solid #c9bba4;
+  border-radius: 8% / 5.65%;
+  background: #e8dfce;
+  box-shadow: 0 2px 4px #65462633, inset 0 1px 0 #fff9;
+}
+.ped-slot.locked img { opacity: .72 }
+.ped-locked-caption {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  gap: 4px;
+  min-height: 22%;
+  padding: 16px 3px 5px;
+  background: linear-gradient(transparent, #4d4738bf 53%, #39362ce8);
+  color: #fff9ec;
+  font-size: clamp(10px, 1.1vw, 13px);
+  line-height: 1.2;
+  text-shadow: 0 1px 2px #29251f99;
+}
+.ped-locked-caption svg { width: 1.08em; height: 1.08em; flex: none }
+.ped-locked-veil { position: absolute; inset: 0; background: #866c4b18; border-radius: inherit }
+.ped-slot.reserved { color: #947450; align-content: center; text-align: center; font-size: 13px }
+
+/* 抽卡规则 */
+#gc-rules-modal { z-index: 68 }
+.gc-rules-card {
+  position: relative;
+  width: min(506px,100%);
+  max-height: 100%;
+  overflow-y: auto;
+  touch-action: pan-y;
+  padding: 25px 30px;
+  text-align: center;
+  color: var(--pk-ink);
+}
+#gc-rules-title { justify-content: center; margin: 0 0 14px; font-size: 26px; gap: 8px }
+#gc-rules-title img { width: 42px; height: 42px; object-fit: contain }
+#gc-rules-close {
+  position: absolute; top: 15px; right: 16px; padding: 0;
+  width: 38px; min-height: 38px; line-height: 1; font-size: 23px;
+}
+.gc-rules-card p { margin: 4px 0; font-size: 16px; line-height: 1.65; text-wrap: balance }
+.gc-rules-tiers {
+  display: grid;
+  grid-template-columns: repeat(4,1fr);
+  gap: 6px;
+  list-style: none;
+  margin: 19px 0 16px;
+  padding: 17px 0;
+  border-block: 1.5px dashed #dbbf8b;
+}
+.gc-rules-tiers li {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  font-size: 15px;
+}
+.gc-rules-tiers b { font-size: 18px; color: var(--tone) }
+.gc-finish-sample {
+  display: grid; place-items: center;
+  width: 43px; height: 53px;
+  margin-bottom: 4px;
+  color: white;
+  background: var(--sample);
+  border-radius: 9px;
+  border: 2px solid #fff9e9;
+  transform: rotate(-7deg);
+  box-shadow: -3px 2px 0 var(--tint), 0 3px 6px #81521b40;
+}
+.gc-finish-sample svg { width: 27px; height: 27px; filter: drop-shadow(0 1px 1px #5b342a50) }
+.gc-rules-card .gc-rules-note { font-size: 14px; color: #765a3e }
+
+@media (max-width: 745px), (max-height: 620px) {
+  .pedestal-sheet { padding: 13px; gap: 14px }
+  .ped-title { font-size: 16px; gap: 5px }
+  .ped-meta { font-size: 13px }
+  .ped-head-actions { gap: 8px }
+  .ped-rules-btn, #gc-pedestal-modal .ped-head-actions #ped-close-btn { min-height: 34px; font-size: 13px; padding: 0 11px; height: 34px }
+  .ped-main-grid { gap: 12px }
+  .ped-stage-box { padding: 9px; gap: 9px }
+  .ped-drag-hint { font-size: 12px }
+  .ped-flip-btn { min-height: 30px; font-size: 13px }
+  .ped-series-tabs { gap: 6px }
+  .ped-gallery-col { gap: 11px; padding: 0 2px }
+  #gc-pedestal-modal .ped-series-tab { padding: 5px 1px; font-size: 12px; border-radius: 15px!important }
+  .ped-shelf { gap: 10px; padding: 11px }
+  .ped-slot-tag { font-size: 12px; padding: 3px 4px; gap: 2px }
+  .ped-plinth-name { font-size: 17px }
+  .ped-plinth-sub, .ped-tier-caption { font-size: 12px }
+  .ped-rarity-pill { font-size: 12px; padding: 3px 8px }
+}
+@media (max-width: 745px) and (orientation: portrait), (max-width: 510px) {
+  #gc-pedestal-modal { padding: 9px 7px 13px }
+  .pedestal-sheet { height: min(100%, 960px); padding: 12px; gap: 13px }
+  .ped-head { gap: 4px }
+  .ped-title { display: grid; grid-template-columns: auto auto; gap: 1px 4px }
+  .ped-title img { grid-row: span 2 }
+  .ped-meta { font-size: 12px; padding: 0 }
+  .ped-main-grid {
+    grid-template-columns: minmax(0,1fr);
+    grid-template-rows: minmax(0, 1.12fr) minmax(0, 1fr);
+  }
+  .ped-stage-box { grid-template-rows: minmax(0,1fr) auto; gap: 11px; padding: 12px }
+  .ped-stage-topbar { position: absolute; top: 8px; right: 9px; width: auto }
+  .ped-drag-hint { display: none }
+  .ped-card-hero { max-height: calc((100cqw - 86px) / var(--card-aspect,.70588)) }
+  .ped-flip-btn { padding: 0 8px; font-size: 12px }
+  .ped-flip-btn svg { display:none }
+  .ped-plinth-top { gap: 4px 8px }
+  .ped-tier-caption { margin-top: 2px }
+  .ped-plinth-sub { flex-basis: auto }
+}
+@media (max-width: 387px) {
+  .ped-title img, .ped-slot-tag svg { display: none }
+  .ped-title { display: flex; flex-direction: column; align-items: start; font-size: 14px }
+  .ped-rules-btn, #gc-pedestal-modal .ped-head-actions #ped-close-btn { padding: 0 7px; font-size: 12px }
+  .ped-head-actions { gap: 6px }
+  #gc-pedestal-modal .ped-series-tab { font-size: 11px }
+}
+@media (max-height: 620px) and (orientation:landscape) {
+  #gc-pedestal-modal { padding-top: 7px; padding-bottom: 10px }
+  .pedestal-sheet { height: 100%; padding: 8px 13px 12px; gap: 11px }
+  .ped-shelf { grid-template-columns: repeat(4,minmax(0,1fr)) }
+  .ped-stage-box { padding: 8px 4px; grid-template-rows: minmax(0,1fr) auto }
+  .ped-card-hero { max-height: calc((100cqw - 100px) / var(--card-aspect,.70588)) }
+  .ped-stage-topbar { position: absolute; width: auto; top: 6px; right: 7px }
+  .ped-drag-hint, .ped-flip-btn svg { display: none }
+  .ped-flip-btn { padding: 0 8px; font-size: 12px }
+  .ped-plinth-top { gap: 3px 6px }
+  .ped-plinth-sub { flex-basis: auto; font-size: 11px }
+  .ped-tier-caption { margin-top: 2px }
+}
+@media (max-width: 700px) and (orientation:landscape) {
+  .ped-shelf { grid-template-columns: repeat(3,minmax(0,1fr)) }
+}
+@media (max-width: 540px), (max-height: 425px) {
+  .gc-rules-card { padding: 16px 14px }
+  #gc-rules-title { font-size: 21px; margin-bottom: 10px; gap: 4px }
+  #gc-rules-title img { width: 32px; height: 32px }
+  #gc-rules-close { width: 33px; min-height: 33px; top: 11px; right: 11px }
+  .gc-rules-tiers { margin: 12px 0; padding: 12px 0 }
+  .gc-rules-tiers b { font-size: 16px }
+  .gc-rules-tiers li, .gc-rules-card p { font-size: 14px }
+  .gc-rules-card .gc-rules-note { font-size: 13px }
+  .gc-finish-sample { height: 41px; width: 33px }
+  .gc-finish-sample svg { width: 23px }
+}
+

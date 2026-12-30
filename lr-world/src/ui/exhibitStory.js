@@ -45,7 +45,6 @@ export class ExhibitStory {
               <h3></h3>
             </div>
             <div class="letter-copy"></div>
-            <footer></footer>
           </section>
         </div>
       </article>`;
@@ -53,18 +52,9 @@ export class ExhibitStory {
     const heading = makeEventHeading(data);
     heading.append(find('.letter-close'));
     find('article').prepend(heading);
-    this.credit = document.createElement('span');
-    const source = document.createElement(data.sourceUrl ? 'a' : 'span');
-    if (data.sourceUrl) {
-      source.href = data.sourceUrl;
-      source.target = '_blank';
-      source.rel = 'noopener noreferrer';
-    }
-    source.textContent = data.source || '';
-    find('footer').append(this.credit, source);
-    find('footer').hidden = !data.source && !data.pages.some(p => p.credit);
-    this.footer = find('footer');
     if (data.yearTabs) this.dialog.classList.add('year-album');
+    const isSinglePage = data.pages.length <= 1;
+    this.dialog.classList.toggle('single-page', isSinglePage);
     this.thumbs = data.pages.map((page, i) => {
       const thumb = document.createElement('button');
       thumb.type = 'button';
@@ -81,6 +71,8 @@ export class ExhibitStory {
       find('.letter-thumbs').append(thumb);
       return thumb;
     });
+    const nav = find('nav');
+    nav.hidden = isSinglePage;
     find('.letter-close').onclick = () => this.dialog.close();
     find('nav > button:first-child').onclick = () => this.show(this.index - 1);
     find('nav > button:last-child').onclick = () => this.show(this.index + 1);
@@ -90,7 +82,7 @@ export class ExhibitStory {
     this.onKey = e => {
       if (!this.isOpen) return;
       e.stopPropagation();
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      if (!isSinglePage && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
         e.preventDefault();
         this.show(this.index + (e.key === 'ArrowLeft' ? -1 : 1));
       }
@@ -101,11 +93,12 @@ export class ExhibitStory {
     let start;
     const figure = find('figure');
     figure.onpointerdown = e => {
+      if (isSinglePage) return;
       figure.setPointerCapture(e.pointerId);
       start = [e.clientX, e.clientY];
     };
     figure.onpointerup = e => {
-      if (!start) return;
+      if (isSinglePage || !start) return;
       const dx = e.clientX - start[0], dy = e.clientY - start[1];
       if (Math.abs(dx) > Math.max(32, Math.abs(dy))) this.show(this.index - Math.sign(dx));
       start = null;
@@ -181,21 +174,6 @@ export class ExhibitStory {
     photo.src = page.img;
     photo.alt = page.alt;
     find('figcaption').textContent = page.caption;
-    this.credit.textContent = page.credit || '';
-    if (this.data.yearTabs) {
-      this.footer.replaceChildren();
-      const link = (title, url) => {
-        const a = document.createElement('a');
-        a.textContent = title;
-        a.href = url;
-        a.target = '_blank';
-        a.rel = 'noopener noreferrer';
-        this.footer.append(a);
-      };
-      if (page.photoUrl) link('图片 · ' + page.credit, page.photoUrl);
-      if (page.sourceUrl && page.sourceUrl !== page.photoUrl) link('赛况 · ' + page.source, page.sourceUrl);
-      this.footer.hidden = !this.footer.childElementCount;
-    }
     find('.letter-index span').textContent = page.chapter || [this.data.place, this.data.event].filter(Boolean).join(' · ');
     find('.letter-index strong').textContent = (this.index + 1) + ' / ' + pages.length;
     find('h3').textContent = page.heading;

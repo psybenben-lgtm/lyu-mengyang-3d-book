@@ -6,8 +6,6 @@ export const italyStory = {
   date: '2026.06.02',
   place: '意大利',
   event: 'Sigismondi Cup',
-  source: '赛况来源 · 江苏广电荔枝新闻 2026.06.02',
-  sourceUrl: 'https://m.jstv.com/news/2026/6/2/1511491126775287808.html',
   primaryAction: 'meng',
   cues: { meng: '点我看后空翻' },
   replay: '再看后空翻',
@@ -17,7 +15,6 @@ export const italyStory = {
       kind: 'photo',
       alt: '领奖台上，红衣小将们举起冠军奖杯，身后腾起红色彩烟',
       caption: '夺冠后，小将们一起捧杯',
-      credit: '图源 · @董路，荔枝新闻刊载',
       tab: '决胜球',
       heading: '球进了，他翻了个跟头',
       body: [
@@ -31,7 +28,6 @@ export const italyStory = {
       kind: 'photo',
       alt: '小将们围在银色奖杯旁，举起双手欢呼',
       caption: '小将们手中的冠军奖杯',
-      credit: '图源 · 项目留存的颁奖现场照片',
       tab: '七战全胜',
       heading: '从小组赛到决赛，七场全赢',
       body: [

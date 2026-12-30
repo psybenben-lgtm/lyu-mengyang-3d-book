@@ -5,8 +5,6 @@ export const starCupStory = {
   subtitle:'邝兆镭头球破门，4 比 1 锁定胜局。',
   place:'德国',
   event:'Star Movement',
-  source:'赛况来源 · 新浪体育 2018.08.28',
-  sourceUrl:'https://sports.sina.com.cn/china/other/2018-08-28/doc-ihikcahe7421073.shtml',
   primaryAction:'goal',
   cueAbove:true,
   cues:{ goal:'点我看头球' },

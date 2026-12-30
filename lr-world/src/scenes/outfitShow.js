@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { blobShadowTexture, canvasTexture, FONT, rng } from '../textures.js';
+import { blobShadowTexture, canvasTexture, rng } from '../textures.js';
 import { sfx } from '../audio.js';
 import { OUTFIT_SHOW_TIMING } from '../config/bookManifest.js';
 import { OUTFITS, attachOutfits } from '../outfits.js';
@@ -10,11 +10,11 @@ const {takeoff, revealStart, burst, revealEnd, land, duration} = OUTFIT_SHOW_TIM
 
 function shirtSign(kit) {
   const canvas = document.createElement('canvas');
-  canvas.width = 480;
-  canvas.height = 386;
+  canvas.width = 380;
+  canvas.height = 250;
   const ctx = canvas.getContext('2d');
   ctx.save();
-  ctx.translate(240, 10);
+  ctx.translate(190, 14);
   const silhouette = new Path2D();
   silhouette.moveTo(-66, 5);
   silhouette.quadraticCurveTo(0, 38, 66, 5);
@@ -76,22 +76,6 @@ function shirtSign(kit) {
   ctx.lineCap = ctx.lineJoin = 'round';
   ctx.stroke(silhouette);
   ctx.restore();
-
-  ctx.fillStyle = '#FFF2D8';
-  ctx.strokeStyle = kit.secondary;
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.roundRect(6, 241, 468, 130, 30);
-  ctx.fill();
-  ctx.stroke();
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#293140';
-  ctx.font = '41px ' + FONT;
-  ctx.fillText(kit.title, 240, 283, 432);
-  ctx.fillStyle = '#665246';
-  ctx.font = '31px ' + FONT;
-  ctx.fillText(kit.player + ' · 换装', 240, 332);
   return canvasTexture(canvas);
 }
 
@@ -119,17 +103,31 @@ function createStation(owner, cfg) {
   shadow.position.y = .018;
   root.add(shadow);
 
-  const sign = new THREE.Sprite(new THREE.SpriteMaterial({map: shirtSign(kit), transparent: true, depthWrite: false}));
+  const sign = new THREE.Sprite(new THREE.SpriteMaterial({map: shirtSign(kit), transparent: true, depthWrite: false, depthTest: false}));
   sign.material.opacity = 0;
-  sign.position.set(0, 1.02, -.59);
-  sign.scale.set(1.13, .91, 1);
-  sign.renderOrder = 14;
+  const defaultSignAnchor = new THREE.Vector3(0, 1.06, -.36);
+  sign.position.copy(defaultSignAnchor);
+  sign.scale.set(.78, .51, 1);
+  sign.renderOrder = 20;
   root.add(sign);
   const hit = new THREE.Mesh(new THREE.BoxGeometry(1.25, 1.42, 1.30), new THREE.MeshBasicMaterial({visible: false}));
   hit.position.set(0, .66, -.32);
   hit.userData.outfitId = cfg.id;
   root.add(hit);
-  return {id: cfg.id, stage: cfg.stage, owner, root, hit, kit, sign, ring, scale: 0};
+  return {
+    id: cfg.id,
+    stage: cfg.stage,
+    owner,
+    root,
+    hit,
+    kit,
+    sign,
+    ring,
+    shadow,
+    signAnchor: defaultSignAnchor,
+    stageY: 0,
+    scale: 0,
+  };
 }
 
 function confettiShape(star) {
@@ -241,17 +239,17 @@ export class OutfitShow {
     scene.add(this.fx);
     this.fx.visible = false;
     const glintMap = glintTexture();
-    this.ribbons = Array.from({length: 3}, () => makeRibbon(this.fx, glintMap));
+    this.ribbons = Array.from({length: 2}, () => makeRibbon(this.fx, glintMap));
     this.flash = makeGlint(this.fx, glintMap);
-    this.flash.position.y = .92;
+    this.flash.position.y = .68;
     this.pulses = [
-      makePulse(this.fx, .025, .29, .84, .43, .064),
-      makePulse(this.fx, burst, .41, .39, 1.55, .088),
-      makePulse(this.fx, land, .40, .67, 1.67, .048),
+      makePulse(this.fx, .025, .29, .86, .48, .055),
+      makePulse(this.fx, burst, .41, .52, 1.50, .072),
+      makePulse(this.fx, land, .40, .70, 1.60, .042),
     ];
     const random = rng(91406);
     this.sparks = [true, false].map(star => {
-      const count = star ? 32 : 64;
+      const count = star ? 12 : 20;
       const cloud = new THREE.InstancedMesh(confettiShape(star),
         new THREE.MeshBasicMaterial({side: THREE.DoubleSide, transparent: true, depthWrite: false, toneMapped: false}), count);
       cloud.frustumCulled = false;
@@ -260,25 +258,26 @@ export class OutfitShow {
       const pieces = Array.from({length: count}, (_, i) => {
         const onLanding = i % 2 === 1;
         return {
-          start: (onLanding ? land : burst) + random() * (onLanding ? .10 : .19),
-          y: onLanding ? .15 : .91,
-          angle: random() * TAU, speed: .6 + random() * 1.38, rise: 1.5 + random() * 1.3,
-          index: i % 4, scale: .049 + random() * (star ? .13 : .087), spin: (random() - .5) * 14,
+          start: (onLanding ? land : burst) + random() * (onLanding ? .08 : .14),
+          y: onLanding ? .18 : .78,
+          angle: (i / count) * TAU + (random() - .5) * .35,
+          speed: .72 + random() * .95,
+          rise: 1.05 + random() * .85,
+          index: i % 4,
+          scale: .045 + random() * (star ? .075 : .052),
+          spin: (random() - .5) * 10,
         };
       });
       return {cloud, pieces};
     });
     const streaks = new THREE.InstancedMesh(new THREE.OctahedronGeometry(.5), new THREE.MeshBasicMaterial({
       transparent: true, depthWrite: false, toneMapped: false,
-    }), 24);
-    streaks.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    }), 1);
+    streaks.visible = false;
     streaks.frustumCulled = false;
     this.fx.add(streaks);
     this.streaks = streaks;
-    this.streakDirections = Array.from({length: streaks.count}, (_, i) => {
-      const a = (i + random() * .72) * TAU / streaks.count;
-      return new THREE.Vector3(Math.cos(a), (random() - .33) * 1.15, Math.sin(a)).normalize();
-    });
+    this.streakDirections = [];
     this.up = new THREE.Vector3(0, 1, 0);
     this.dummy = new THREE.Object3D();
     this.stationPoint = new THREE.Vector3();
@@ -291,7 +290,8 @@ export class OutfitShow {
   }
 
   getSpot(station, target = new THREE.Vector3()) {
-    return station.root.getWorldPosition(target).setY(0);
+    const p = station.root.getWorldPosition(target);
+    return p.setY(station.stageY || 0);
   }
 
   allowReplay(station) {
@@ -310,24 +310,21 @@ export class OutfitShow {
     const wearer = this.wearers.get(actor);
     if (!wearer || this.active || actor.forced || station.owner.state !== 'ready') return false;
     const spot = this.getSpot(station, this.stationPoint);
+    const stageY = station.stageY || 0;
     const kit = station.kit;
-    actor.setPosition(spot.x, spot.z);
+    actor.root.position.set(spot.x, stageY, spot.z);
     actor.faceTowards(Math.sin(yaw), Math.cos(yaw));
     actor.gesture = null;
     actor.dribbleFlick = null;
     actor.forced = {type: 'outfit', t: 0, reduced: this.reduced.matches};
-    this.active = {station, actor, wearer, yaw, t: 0};
+    this.active = {station, actor, wearer, yaw, stageY, t: 0};
     this.blockedStation = station;
-    this.fx.position.copy(spot);
+    this.fx.position.set(spot.x, stageY, spot.z);
     this.fx.visible = true;
     const hues = [kit.primary, kit.secondary, kit.trim, '#FFE8A3'];
     const colors = hues.map(hue => new THREE.Color(hue));
     this.ribbons.forEach(({mesh}, i) => mesh.material.uniforms.uTint.value.copy(colors[i]));
     this.pulses.forEach(({mesh}, i) => mesh.material.color.copy(colors[i]));
-    for (let i = 0; i < this.streakDirections.length; i++) {
-      this.streaks.setColorAt(i, colors[i % colors.length]);
-    }
-    this.streaks.instanceColor.needsUpdate = true;
     for (const {cloud, pieces} of this.sparks) {
       pieces.forEach(({index}, i) => cloud.setColorAt(i, colors[index]));
       cloud.instanceColor.needsUpdate = true;
@@ -344,7 +341,14 @@ export class OutfitShow {
       station.root.visible = station.scale > .025;
       station.sign.material.opacity = THREE.MathUtils.damp(station.sign.material.opacity,
         this.active ? 0 : station.scale, 17, dt);
-      station.sign.position.y = .96 + Math.sin(time * 2.5) * .055 + .07 * station.scale;
+      const phase = station.id === 'espanyol' ? 1.4 : 0.0;
+      const anchor = station.signAnchor;
+      station.sign.position.set(
+        anchor.x,
+        anchor.y + Math.sin(time * 2.7 + phase) * .055 + .04 * station.scale,
+        anchor.z,
+      );
+      station.sign.material.rotation = Math.sin(time * 2.2 + phase) * .19;
       station.ring.material.opacity = station.scale * (.50 + .13 * Math.sin(time * 2.5));
     }
     if (!this.active) return null;
@@ -359,6 +363,7 @@ export class OutfitShow {
       this.active = null;
       return null;
     }
+    play.actor.root.position.y = play.stageY;
     play.actor.forced.t = t;
     const reduced = play.actor.forced.reduced;
     play.wearer.reveal(play.station.kit.pattern, ramp(t, revealStart, revealEnd));
@@ -371,43 +376,42 @@ export class OutfitShow {
     this.drawSparks(t, reduced);
     this.drawPulses(t, reduced);
 
-    const orbit = reduced ? 0 : 9 * ramp(t, takeoff, land + .13);
     const punch = reduced ? 0 : ramp(t, burst - .10, burst + .06) * (1 - ramp(t, burst + .10, land + .13));
     const yawDeg = 0;
-    this.cameraPoint.set(play.actor.position.x, .77 + .16 * punch, play.actor.position.z);
+    this.cameraPoint.set(play.actor.position.x, play.stageY + .76 + .12 * punch, play.actor.position.z);
     return {
       target: this.cameraPoint,
       yawDeg,
-      pitchDeg: 34 - 5 * punch,
-      zoom: (window.innerWidth < window.innerHeight ? 2.19 : 2.28) + .26 * punch,
+      pitchDeg: 34 - 4 * punch,
+      zoom: (window.innerWidth < window.innerHeight ? 2.02 : 2.10) + .20 * punch,
       damp: reduced ? 6.5 : 11,
     };
   }
 
   drawRibbons(t, reduced) {
     for (const [i, {mesh, pos, segments, head}] of this.ribbons.entries()) {
-      const lag = i * .052;
-      const rise = ramp(t, .018 + lag, burst + .15 + lag);
-      const opacity = ramp(t, .035 + lag, takeoff + lag) * (1 - ramp(t, burst + .12 + lag, land + .09 + lag));
+      const lag = i * .08;
+      const rise = ramp(t, .02 + lag, burst + .16 + lag);
+      const opacity = ramp(t, .04 + lag, takeoff + lag) * (1 - ramp(t, burst + .10 + lag, land + .08 + lag));
       mesh.visible = opacity > .006 && (!reduced || i === 0);
       head.visible = mesh.visible && !reduced;
       if (!mesh.visible) continue;
-      mesh.material.uniforms.uOpacity.value = opacity * (reduced ? .48 : .96 - .09 * i);
+      mesh.material.uniforms.uOpacity.value = opacity * (reduced ? .42 : .72 - .10 * i);
       for (let j = 0; j < segments; j++) {
         const u = j / (segments - 1);
-        const a = TAU * (i / 3 + u * .64 + rise * (reduced ? .34 : 1.32));
-        const radius = .47 + .26 * rise + .075 * Math.sin(u * TAU + i);
-        const y = Math.max(.061 + i * .012, 1.94 * rise - (1 - u) * (.69 + .13 * i) + .065 * Math.cos(a * 2));
-        const width = (.026 + (i ? .050 : .073) * Math.sin(u * Math.PI)) * Math.min(1, rise * 5);
+        const a = TAU * (i / 2 + u * .60 + rise * (reduced ? .32 : 1.05));
+        const radius = .88 + .20 * rise + .04 * Math.sin(u * TAU + i);
+        const y = Math.max(.09 + i * .02, 1.30 * rise - (1 - u) * (.44 + .09 * i) + .045 * Math.cos(a * 2));
+        const width = (.020 + (i ? .030 : .040) * Math.sin(u * Math.PI)) * Math.min(1, rise * 5);
         const x = Math.cos(a), z = Math.sin(a);
         pos.setXYZ(2 * j, x * radius, y - width, z * radius);
-        pos.setXYZ(2 * j + 1, x * (radius + .035), y + width, z * (radius + .035));
+        pos.setXYZ(2 * j + 1, x * (radius + .025), y + width, z * (radius + .025));
         if (j === segments - 1) head.position.set(x * radius, y, z * radius);
       }
       pos.needsUpdate = true;
-      head.scale.setScalar(.27 + rise * .10);
-      head.material.opacity = opacity;
-      head.material.rotation = -rise * 3 + i;
+      head.scale.setScalar(.20 + rise * .07);
+      head.material.opacity = opacity * .9;
+      head.material.rotation = -rise * 2.5 + i;
     }
   }
 
@@ -420,26 +424,12 @@ export class OutfitShow {
       mesh.scale.setScalar(THREE.MathUtils.lerp(startRadius, endRadius, travel));
       mesh.material.opacity = (reduced ? .29 : .87) * ramp(age, 0, .052) * (1 - ramp(age, .09, life));
     }
-    const flash = ramp(t, burst - .035, burst + .018) * (1 - ramp(t, burst + .018, burst + .19));
+    const flash = ramp(t, burst - .03, burst + .018) * (1 - ramp(t, burst + .018, burst + .17));
     this.flash.visible = !reduced && flash > .01;
-    this.flash.material.opacity = flash * .86;
-    this.flash.material.rotation = .20 + 1.6 * (t - burst);
-    this.flash.scale.setScalar(.26 + 1.31 * ramp(t, burst - .035, burst + .19));
-    const age = t - burst;
-    this.streaks.visible = !reduced && age > 0 && age < .38;
-    if (!this.streaks.visible) return;
-    this.streaks.material.opacity = ramp(age, 0, .045) * (1 - ramp(age, .14, .38));
-    const part = this.dummy;
-    for (const [i, direction] of this.streakDirections.entries()) {
-      const speed = 1.38 + .31 * (i % 5);
-      part.position.copy(direction).multiplyScalar(.23 + speed * age);
-      part.position.y = Math.max(.07, part.position.y + .87);
-      part.quaternion.setFromUnitVectors(this.up, direction);
-      part.scale.set(.039, (.22 + .072 * (i % 4)) * (1 - age / .66), .039);
-      part.updateMatrix();
-      this.streaks.setMatrixAt(i, part.matrix);
-    }
-    this.streaks.instanceMatrix.needsUpdate = true;
+    this.flash.material.opacity = flash * .42;
+    this.flash.material.rotation = .20 + 1.2 * (t - burst);
+    this.flash.scale.setScalar(.24 + .62 * ramp(t, burst - .03, burst + .17));
+    this.streaks.visible = false;
   }
 
   drawSparks(t, reduced) {
@@ -455,8 +445,8 @@ export class OutfitShow {
         if (age <= 0 || age >= .82) {
           part.scale.setScalar(0);
         } else {
-          const spread = .28 + c.speed * age;
-          const height = Math.max(.04, c.y + c.rise * age - 2.85 * age * age);
+          const spread = .65 + c.speed * age;
+          const height = Math.max(.06, c.y + c.rise * age - 2.45 * age * age);
           part.position.set(spread * Math.cos(c.angle), height, spread * Math.sin(c.angle));
           part.rotation.set(c.angle + age * c.spin, age * 3, c.spin * age);
           part.scale.setScalar(c.scale * ramp(age, 0, .065) * (1 - ramp(age, .54, .82)));

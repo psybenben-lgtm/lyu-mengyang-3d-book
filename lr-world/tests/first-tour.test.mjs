@@ -31,10 +31,14 @@ test('welcome, reload while revealing a card, backtracking and one final gift', 
   assert.equal(await store.claimTourGift(),false);
   await store.setStarterCharacter('lion');
   await store.saveTourStep('gacha');
-  assert.equal(await store.drawPack(card,finish,guided),'new');
+  const first = await store.drawPack(card,finish,guided);
+  assert.equal(first.outcome,'new');
+  assert.equal(first.newTier.key,'normal');
   store = await player();
   assert.equal(store.getGachaTickets(),4);
-  assert.deepEqual(store.profile.firstTour.draw,{cardId:card.id,finish:'gold',outcome:'new'});
+  assert.deepEqual(store.profile.firstTour.draw,{
+    cardId:card.id,finish:'normal',prevFinish:null,outcome:'new',prevCount:0,newCount:1,upgraded:false
+  });
   await assert.rejects(store.drawPack(card,finish,guided));
   await store.saveTourStep('stadium_2034');
   await store.saveTourStep('gacha');
@@ -68,13 +72,32 @@ test('a returning player keeps earlier grants, can try a free pack when out of t
   assert.equal(store.getStarterCharacter(),'mouse');
   assert.equal(store.getGachaTickets(),0);
   await store.saveTourStep('gacha');
-  assert.equal(await store.drawPack(card,finish,guided),'preview');
+  const preview = await store.drawPack(card,finish,guided);
+  assert.equal(preview.outcome,'preview');
+  assert.equal(preview.newCount,0);
   assert.equal(store.profile.stats.gachaDraws,0);
   assert.equal(store.getCollectedCardIds().size,0);
   await store.saveTourStep('stadium_2034');
   await store.saveTourStep('gift');
   assert.equal(await store.claimTourGift(),true);
   assert.equal(store.getGachaTickets(),5);
+});
+
+test('same-card counts unlock new finishes and continue beyond diamond without extra rewards', async () => {
+  memory();
+  let store = await player();
+  store.profile.stats.gachaTickets = 11;
+  const labels = ['普通','普通','进阶','进阶','镭射','镭射','镭射','镭射','钻闪','钻闪','钻闪'];
+  for (const [i, label] of labels.entries()) {
+    const result = await store.drawPack(card);
+    assert.equal(result.newCount,i+1);
+    assert.equal(result.newTier.label,label);
+    assert.equal(result.upgraded,[3,5,9].includes(i+1));
+    store = await player();
+    assert.equal(store.getCardCount(card.id),i+1);
+    assert.equal(store.getCollectedCardIds().size,1);
+    assert.equal(store.getGachaTickets(),10-i);
+  }
 });
 
 test('one local crest choice and one ticket, including save error, quick taps and reload', async () => {

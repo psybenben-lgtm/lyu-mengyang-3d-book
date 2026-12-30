@@ -97,6 +97,22 @@ export function getStoryDialogueUI() {
       font-size: 3.05cqw;
       letter-spacing: 0.01em;
     }
+    .story-speaker-label.speaker-wrap {
+      width: 28.5cqw;
+      white-space: pre-line;
+      text-wrap: balance;
+      line-height: 1.08;
+      font-size: 2.75cqw;
+      letter-spacing: 0.005em;
+    }
+    .story-speaker-label.speaker-wrap-sm {
+      width: 29.5cqw;
+      white-space: pre-line;
+      text-wrap: balance;
+      line-height: 1.06;
+      font-size: 2.30cqw;
+      letter-spacing: 0;
+    }
 
     /* 球门米白内部纯净安全区：top>=40% 严防碰撞绿色笔刷斜边，right>=15.2% 严防碰撞右上足球 */
     .story-dialogue-body {
@@ -301,6 +317,23 @@ export function getStoryDialogueUI() {
         font-size: 13.5px;
       }
     }
+    /* 奖杯日期和赛况共用原球门内框（比赛名已移至左上斜绿笔刷）。 */
+    .story-dialogue-card:has(.story-trophy-meta) .story-dialogue-text {
+      font-size: clamp(11.5px, 3.3cqw, 21px);
+      line-height: 1.32;
+      letter-spacing: 0;
+    }
+    .story-trophy-meta {
+      color: #63583f;
+      font-size: .92em;
+      margin-bottom: .18em;
+    }
+    @media (max-width: 680px) {
+      .story-dialogue-card:has(.story-trophy-meta) .story-dialogue-text {
+        font-size: clamp(10.5px, 2.95cqw, 16px);
+        line-height: 1.30;
+      }
+    }
   `;
   document.head.appendChild(style);
 
@@ -383,11 +416,21 @@ export function getStoryDialogueUI() {
 
     const cleanSpeaker = String(speaker || '小将讲解员').trim();
     speakerEl.textContent = cleanSpeaker;
-    // 按字符视觉宽度估算档位，确保任意说话人名字都优雅居中在斜绿笔刷条内
-    const visualUnits = [...cleanSpeaker].reduce((acc, ch) => acc + (/[\u4e00-\u9fff]/.test(ch) ? 1 : 0.56), 0);
-    speakerEl.classList.remove('speaker-md', 'speaker-lg');
-    if (visualUnits > 7.2) speakerEl.classList.add('speaker-lg');
-    else if (visualUnits > 5.4) speakerEl.classList.add('speaker-md');
+    // 按字符视觉宽度估算档位，确保任意说话人名字（含双行长赛名）都居中在斜绿笔刷条内
+    const lines = cleanSpeaker.split('\n');
+    const maxLineUnits = Math.max(
+      ...lines.map((ln) => [...ln].reduce((acc, ch) => acc + (/[\u4e00-\u9fff]/.test(ch) ? 1 : /[A-Z]/.test(ch) ? 0.66 : 0.56), 0)),
+    );
+    speakerEl.classList.remove('speaker-md', 'speaker-lg', 'speaker-wrap', 'speaker-wrap-sm');
+    if (lines.length > 1) {
+      speakerEl.classList.add(maxLineUnits > 9.4 ? 'speaker-wrap-sm' : 'speaker-wrap');
+    } else if (maxLineUnits > 9.2) {
+      speakerEl.classList.add(maxLineUnits > 13.5 ? 'speaker-wrap-sm' : 'speaker-wrap');
+    } else if (maxLineUnits > 7.2) {
+      speakerEl.classList.add('speaker-lg');
+    } else if (maxLineUnits > 5.4) {
+      speakerEl.classList.add('speaker-md');
+    }
 
     if (html !== null) textEl.innerHTML = html;
     else textEl.textContent = text;

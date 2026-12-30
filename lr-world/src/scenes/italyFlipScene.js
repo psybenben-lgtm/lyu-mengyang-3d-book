@@ -599,6 +599,24 @@ export class ItalyFlipScene {
     return this.state === 'lap' || this.state === 'backflip' || this.story.busy || !!this.claiming;
   }
 
+  handleClick(hitObj, actor) {
+    const action = hitObj?.userData?.action;
+    if (!action || this.state !== 'ready' || !this.onlookersActive || this.isStoryBusy()) return false;
+    if (action === 'mail') {
+      this.story.open();
+      this.onComplete?.(this.toWorld(MAIL[0], 1.2, MAIL[2]));
+      return true;
+    }
+    if (action === 'meng') {
+      return this.interactWithMeng(actor);
+    }
+    if (Object.hasOwn(ITEMS, action) && this.awards?.ready && !this.ownsReward(action)) {
+      this.claimReward(action).catch(console.error);
+      return true;
+    }
+    return false;
+  }
+
   interactWithMeng(lyu) {
     if (this.state !== 'ready' || !this.onlookersActive || this.isStoryBusy()) return false;
     const point = this.meng.root.getWorldPosition(new THREE.Vector3());

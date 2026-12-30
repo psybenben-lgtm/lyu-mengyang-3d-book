@@ -1127,45 +1127,60 @@ export class AnniversaryStage {
     });
 
     const gMagic = this.addAssemblyGroup('magic_hats', [0, 0.05, 0.75], 0.95, 0.60, 'clatter', [0, 1, 0]);
-    addMesh(gMagic, new THREE.CylinderGeometry(0.82, 0.88, 0.66, 24), M.crimson, [0, 0.33, 0]);
-    addMesh(gMagic, new THREE.CylinderGeometry(0.84, 0.84, 0.08, 24), M.gold, [0, 0.66, 0]);
-    addMesh(gMagic, new THREE.CylinderGeometry(0.80, 0.80, 0.04, 24), M.crimson, [0, 0.70, 0]);
-    const makeTopHat = (parent, x, y, z, rotZ = 0) => {
-      const hg = new THREE.Group(); hg.position.set(x, y, z); hg.rotation.z = rotZ;
-      addMesh(hg, new THREE.CylinderGeometry(0.32, 0.32, 0.05, 20), M.navy, [0, 0.025, 0]);
-      addMesh(hg, new THREE.CylinderGeometry(0.22, 0.20, 0.34, 20), M.navy, [0, 0.20, 0]);
-      addMesh(hg, new THREE.CylinderGeometry(0.212, 0.206, 0.07, 20), M.gold, [0, 0.09, 0]);
-      parent.add(hg);
-    };
-    makeTopHat(gMagic, -0.34, 0.72, 0.16, 0.08);
-    makeTopHat(gMagic, 0.34, 0.72, 0.14, -0.10);
-    makeTopHat(gMagic, 0.00, 0.72, -0.26, 0.04);
+    // Sleek low circular velvet show stage: unobstructed flat top so the player stands cleanly on it
+    addMesh(gMagic, new THREE.CylinderGeometry(0.90, 0.96, 0.24, 32), M.crimson, [0, 0.12, 0]);
+    addMesh(gMagic, new THREE.CylinderGeometry(0.92, 0.92, 0.055, 32), M.gold, [0, 0.24, 0]);
+    addMesh(gMagic, new THREE.CylinderGeometry(0.88, 0.88, 0.03, 32), M.crimson, [0, 0.275, 0]);
+    this.magicStageGroup = gMagic;
+    this.magicStageTopLocalY = 0.29;
+    this.magicStageRadiusLocal = 0.90;
 
-    const popItems = [];
+    // 3 magic top hats + bobbing soccer balls + twinkling stars lifted high overhead in a wide canopy arc
+    const floatingItems = [];
+    const makeFloatingHat = (parent, x, y, z, rotZ = 0, phase = 0) => {
+      const hg = new THREE.Group();
+      hg.position.set(x, y, z);
+      hg.rotation.z = rotZ;
+      addMesh(hg, new THREE.CylinderGeometry(0.29, 0.29, 0.045, 20), M.navy, [0, 0.022, 0]);
+      addMesh(hg, new THREE.CylinderGeometry(0.20, 0.18, 0.30, 20), M.navy, [0, 0.18, 0]);
+      addMesh(hg, new THREE.CylinderGeometry(0.192, 0.186, 0.06, 20), M.gold, [0, 0.08, 0]);
+      parent.add(hg);
+      floatingItems.push({ mesh: hg, baseY: y, phase, kind: 'hat' });
+    };
+    const canopySpecs = [
+      [-1.08, 2.22, -0.14, 0.16, 0.0],
+      [0.00, 2.52, -0.38, 0.00, 1.3],
+      [1.08, 2.22, -0.14, -0.16, 2.6],
+    ];
+
     const miniStarShape = new THREE.Shape();
     for (let k = 0; k < 10; k++) {
-      const r = k % 2 === 0 ? 0.10 : 0.045;
+      const r = k % 2 === 0 ? 0.095 : 0.042;
       const a = (k * Math.PI) / 5;
       if (k === 0) miniStarShape.moveTo(Math.cos(a) * r, Math.sin(a) * r);
       else miniStarShape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
     }
     miniStarShape.closePath();
-    const miniStarGeo = new THREE.ExtrudeGeometry(miniStarShape, { depth: 0.03, bevelEnabled: true, bevelSize: 0.01, bevelThickness: 0.01 });
+    const miniStarGeo = new THREE.ExtrudeGeometry(miniStarShape, { depth: 0.028, bevelEnabled: true, bevelSize: 0.009, bevelThickness: 0.009 });
     miniStarGeo.center();
 
-    [[-0.34, 1.38, 0.16], [0.34, 1.46, 0.14], [0.00, 1.56, -0.26]].forEach(([bx, by, bz], i) => {
-      const mb = addMesh(gMagic, new THREE.SphereGeometry(0.14, 16, 12), M.ball, [bx, by, bz]);
-      popItems.push({ mesh: mb, baseY: by, phase: i * 1.3, isStar: false });
-      const st = addMesh(gMagic, miniStarGeo, M.gold, [bx + (i - 1) * 0.18, by + 0.28, bz + 0.08]);
-      popItems.push({ mesh: st, baseY: by + 0.28, phase: i * 1.3 + 0.6, isStar: true });
+    canopySpecs.forEach(([hx, hy, hz, rotZ, phase], i) => {
+      makeFloatingHat(gMagic, hx, hy, hz, rotZ, phase);
+      const mb = addMesh(gMagic, new THREE.SphereGeometry(0.13, 16, 12), M.ball, [hx, hy + 0.56, hz]);
+      floatingItems.push({ mesh: mb, baseY: hy + 0.56, phase: phase + 0.4, kind: 'ball' });
+      const st = addMesh(gMagic, miniStarGeo, M.gold, [hx + (i - 1) * 0.24, hy + 0.78, hz + 0.08]);
+      floatingItems.push({ mesh: st, baseY: hy + 0.78, phase: phase + 0.9, kind: 'star' });
     });
     let magicBurst = 0;
     this.markClickable(gMagic, () => { magicBurst = 1.0; sfx.chime(4); });
     this.updaters.push((t) => {
       if (magicBurst > 0.01) magicBurst *= 0.90;
-      popItems.forEach((p) => {
-        p.mesh.position.y = p.baseY + Math.sin(t * 2.8 + p.phase) * 0.12 + magicBurst * 0.45;
-        p.mesh.rotation.y += p.isStar ? 0.04 : 0.02;
+      floatingItems.forEach((p) => {
+        const amp = p.kind === 'hat' ? 0.045 : 0.085;
+        const speed = p.kind === 'hat' ? 2.0 : 2.6;
+        p.mesh.position.y = p.baseY + Math.sin(t * speed + p.phase) * amp + magicBurst * (p.kind === 'hat' ? 0.18 : 0.34);
+        if (p.kind === 'star') p.mesh.rotation.y += 0.035;
+        else if (p.kind === 'ball') p.mesh.rotation.y += 0.018;
       });
     });
 
@@ -1236,7 +1251,6 @@ export class AnniversaryStage {
 
     this.addLocalCollider(-1.20, -1.65, 0.65);
     this.addLocalCollider(1.20, -1.65, 0.65);
-    this.addLocalCollider(0, 0.75, 0.95);
     this.addLocalCollider(2.55, 0.55, 0.55);
   }
 

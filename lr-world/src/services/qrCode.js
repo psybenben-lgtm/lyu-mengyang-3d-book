@@ -62,6 +62,8 @@ const VERSION_SPECS = [
   { ver: 8, size: 49, ec: 22, g1: 2, d1: 38, g2: 2, d2: 39, cap: 152, align: [6, 24, 42] },
 ];
 
+export const QR_MAX_BYTES = VERSION_SPECS[VERSION_SPECS.length - 1].cap;
+
 function bchFormatBits(mask) {
   // EC Level M = 0b00
   const data = mask & 0b111;
@@ -175,7 +177,8 @@ function makeBaseMatrix(spec) {
   for (let i = 0; i < a.length; i++) {
     for (let j = 0; j < a.length; j++) {
       const cr = a[i], cc = a[j];
-      if (reserved[cr][cc]) continue;
+      // 只避开三个定位符。V7 起，中间的校正图形需要覆盖第 6 行/列的时序点。
+      if ((i === 0 && (j === 0 || j === a.length - 1)) || (j === 0 && i === a.length - 1)) continue;
       for (let dr = -2; dr <= 2; dr++) {
         for (let dc = -2; dc <= 2; dc++) {
           const dist = Math.max(Math.abs(dr), Math.abs(dc));
@@ -231,14 +234,14 @@ function applyFormatBits(mod, N, maskId) {
   const f = bchFormatBits(maskId);
   const bit = (i) => ((f >>> i) & 1);
   // Top-left around finder
-  for (let i = 0; i <= 5; i++) mod[8][i] = bit(i);
-  mod[8][7] = bit(6);
+  for (let i = 0; i <= 5; i++) mod[i][8] = bit(i);
+  mod[7][8] = bit(6);
   mod[8][8] = bit(7);
-  mod[7][8] = bit(8);
-  for (let i = 9; i <= 14; i++) mod[14 - i][8] = bit(i);
+  mod[8][7] = bit(8);
+  for (let i = 9; i <= 14; i++) mod[8][14 - i] = bit(i);
   // Bottom-left & top-right
-  for (let i = 0; i <= 6; i++) mod[N - 1 - i][8] = bit(i);
-  for (let i = 7; i <= 14; i++) mod[8][N - 15 + i] = bit(i);
+  for (let i = 0; i <= 7; i++) mod[8][N - 1 - i] = bit(i);
+  for (let i = 8; i <= 14; i++) mod[N - 15 + i][8] = bit(i);
 }
 
 function penaltyScore(mod, N) {

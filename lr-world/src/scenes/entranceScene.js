@@ -2210,6 +2210,7 @@ export class EntranceScene {
     }
     if (act === 'checkin') {
       sfx.pop?.(2);
+      const alreadyCheckedIn = Boolean(playerStore.profile?.rewardGrants?.includes('exp_entrance_checkin'));
       playerStore.ensureSerialNumber().then((serial) => {
         if (this.serialPlateFace) {
           this.serialPlateFace.material.map = makeSignTex([serial], {
@@ -2217,12 +2218,43 @@ export class EntranceScene {
           });
           this.serialPlateFace.material.needsUpdate = true;
         }
-        getStoryDialogueUI().showDialogue({
-          speaker: '十周年南门签到票亭',
-          speakerColor: '#C94438',
-          html: `叮铃！签到盖章完成！你的专属十周年纪念编号为 <b>${serial}</b>。<br/>前方穿过双检票闸机即可直达<b>星光抽卡广场</b>，畅游全园七大主题板块！`,
-          hint: '点击继续游园 ▼',
-        });
+        const dialogue = getStoryDialogueUI();
+        const showTicketModal = typeof this.onOpenTicket === 'function'
+          ? () => {
+              dialogue.hideDialogue({ silent: true });
+              this.onOpenTicket(serial, showAfterTicket);
+            }
+          : null;
+        const showAfterTicket = () => {
+          dialogue.showDialogue({
+            speaker: '十周年南门票亭',
+            html: `票根已收好 <span class="hl">${serial}</span>，点票亭随时可看可分享。<br/>穿过检票闸机，去星光抽卡广场逛逛吧！`,
+            hint: '',
+            buttons: [
+              ...(showTicketModal ? [{ label: '再次查看票根', kind: 'gold', onClick: showTicketModal }] : []),
+              { label: '继续探索乐园', kind: 'primary', onClick: () => dialogue.hideDialogue() },
+            ],
+          });
+        };
+        if (showTicketModal) {
+          dialogue.showDialogue({
+            speaker: '十周年南门票亭',
+            html: alreadyCheckedIn
+              ? `欢迎回到南门票亭！你的专属编号是 <span class="hl">${serial}</span>。<br/>要打开入园票根查看保存，还是继续探索乐园？`
+              : `叮铃！签到盖章完成，已签发专属编号 <span class="hl">${serial}</span>。<br/>点击下方即可领取并分享你的专属入园票根！`,
+            hint: '',
+            buttons: [
+              { label: alreadyCheckedIn ? '查看专属票根' : '领取专属票根', kind: 'primary', onClick: showTicketModal },
+              { label: '继续探索乐园', kind: 'ghost', onClick: () => dialogue.hideDialogue() },
+            ],
+          });
+        } else {
+          dialogue.showDialogue({
+            speaker: '十周年南门票亭',
+            html: `叮铃！签到盖章完成！你的专属十周年纪念编号为 <span class="hl">${serial}</span>。<br/>前方穿过双检票闸机即可直达星光抽卡广场，畅游全园主题板块！`,
+            hint: '点击继续游园 ▼',
+          });
+        }
       });
       return true;
     }

@@ -14,8 +14,6 @@ export const portaStory = {
   subtitle: '黄予韬制胜球，两场决赛都 1 比 0 胜 FC PORTA。',
   place: '日本 · 茨城县矢田部球场',
   event: 'PORTA FESTA ELITE',
-  source: '赛况来源 · 三亚市人民政府网 2026.10.08',
-  sourceUrl: 'https://www.sanya.gov.cn/sanyasite/syyw/202610/2af03a41107d4e5b9a19e33fc0778b71.shtml',
   primaryAction: 'shot',
   cues: { shot: '点我看射门' },
   replay: '再看射门',
@@ -25,7 +23,6 @@ export const portaStory = {
       img: './stickers/porta_trophy.jpg',
       alt: '一只手举着金色奖杯，底座铭牌写着 PORTA FESTA U-10 CHAMPIONS',
       caption: '冠军奖杯，底座铭牌写着 PORTA FESTA U-10 CHAMPIONS',
-      credit: '图源 · 今日头条用户贴文（授权待确认）',
       tab: '决赛',
       heading: '一天四场，决赛一剑封喉',
       body: [
@@ -38,7 +35,6 @@ export const portaStory = {
       img: './stickers/porta_team_1004.jpg',
       alt: '球场上，中国足球小将 2016 梯队与家长、教练合影，挥舞五星红旗，拉着应援横幅',
       caption: '10 月 4 日赛后合影，挥舞五星红旗',
-      credit: '图源 · 抖音用户视频截图（授权待确认）',
       tab: '次日',
       heading: '第二天，再赢一次同一个对手',
       body: [

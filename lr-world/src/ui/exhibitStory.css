@@ -11,7 +11,7 @@
 }
 .exhibit-labels { position: fixed; inset: 0; z-index: 12; pointer-events: none; }
 .exhibit-labels *, .exhibit-letter * { box-sizing: border-box; }
-.exhibit-labels [hidden], .exhibit-labels[hidden] { display: none; }
+.exhibit-labels [hidden], .exhibit-labels[hidden], .exhibit-letter [hidden] { display: none; }
 .exhibit-letter h2 { font: bold clamp(28px,2.6vw,39px)/1.15 var(--display); margin: 0; letter-spacing:.025em; }
 .letter-album figure::after {
   content: ""; background: repeating-linear-gradient(110deg,#ffdf86cc 0 7px,#ffcf56cc 7px 14px);

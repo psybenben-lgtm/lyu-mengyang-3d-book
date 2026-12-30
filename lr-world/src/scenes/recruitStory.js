@@ -10,8 +10,6 @@ export const recruitStory = {
   subtitle: '董路线上发布招募，首批 2009 级小将由此聚齐，共同启程',
   place: '中国',
   event: '一纸招募',
-  source: '来源 · 乐播足球 2017.08.31',
-  sourceUrl: 'https://www.163.com/dy/article/CT6F1Q8E0529A8UK.html',
   primaryAction: 'recruit',
   cues: { recruit: '点我翻开招募令' },
   replay: '再看集结',
@@ -21,7 +19,6 @@ export const recruitStory = {
     tab: '起点',
     alt: '2017年8月，董路与中国足球小将的小球员及家长在场边交流',
     caption: '2017年8月，董路与小将们在一起',
-    credit: '图源 · 乐播足球（网易号）',
     heading: '从一纸招募开始',
     body: [
       '2017 年 8 月，足球评论员董路决定发起中国足球小将项目。他把目光放在 8 至 10 岁的孩子身上，希望让青少年比赛被更多人看见。',

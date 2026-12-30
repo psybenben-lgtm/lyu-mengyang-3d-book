@@ -7,6 +7,7 @@ import {
 } from './clayHelpers.js';
 import { sfx } from '../audio.js';
 import { getStoryDialogueUI } from '../ui/dialogueBox.js';
+import { createExpeditionMist } from './expeditionMist.js';
 
 function createClayLocomotive() {
   const loco = new THREE.Group();
@@ -188,12 +189,14 @@ export function buildNorthExpeditionRailway(scene, railwayCfg) {
     return { wrap, offsetDist: idx * 2.48 };
   });
 
+  const mist = createExpeditionMist(railGroup, trackCurve);
   let progress = 0.06;
   let elapsed = 0;
   const speed = 2.85; // units/sec
 
-  function update(dt) {
+  function update(dt, camera, playerPosition) {
     elapsed += dt;
+    mist.update(elapsed, dt, camera, playerPosition);
     progress = (progress + (speed * dt) / len) % 1;
 
     for (const item of wrappedCars) {
@@ -224,6 +227,7 @@ export function buildNorthExpeditionRailway(scene, railwayCfg) {
   return {
     railGroup,
     trackCurve,
+    landingAtSign: mist.landingAtSign,
     update,
     setDetailLevel,
   };

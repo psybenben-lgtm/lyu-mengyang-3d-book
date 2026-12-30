@@ -224,12 +224,14 @@ export function createFirstTour({ playerStore: store, expedition, hasPier, canva
     } else if (state.phase === 'reveal') {
       artName = 'collected';
       tag = `${stepBase} · 已收卡`;
-      title = `${state.cardName || '球星卡'} · ${state.cardFinish || '经典卡面'}`;
+      title = `${state.cardName || '球星卡'} · ${state.cardFinish || '普通'}`;
       desc = state.preview
         ? '这是体验卡，不计入收藏。领完游园礼就能用券抽卡，先看下一站吧。'
-        : state.outcome === 'repeat'
-          ? '抽到重复卡，已自动转为 +1 星光！左右拖动可翻看背面。'
-          : '已收入「卡面展示台」！左右拖动可翻看背面，也可以先继续逛下一站。';
+        : state.upgraded
+          ? '同款卡已自动累计，新卡面解锁啦！左右拖动可翻看背面。'
+          : state.outcome === 'repeat'
+            ? `这张卡你已经有 ${state.newCount || 1} 张了，去展示台看看吧！`
+            : '已收入「卡面展示台」！左右拖动可翻看背面，也可以先继续逛下一站。';
       prevText = '翻面';
       visitText = '查看展示台';
       visitHidden = !!state.preview;
